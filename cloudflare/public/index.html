@@ -7111,6 +7111,7 @@ function wuerfel(k) { let s = 2166136261; for (const c of k) s = Math.imul(s ^ c
 // ---------- Bausteine: einfache Körper, zu einem Netz verschmolzen ----------
 const formen = {};
 function form(id, mk) {
+  if (id === 'k' && !mk) mk = () => new T.BoxGeometry(1, 1, 1).translate(0, .5, 0);
   if (!formen[id]) { const a = mk(), b = a.index ? a.toNonIndexed() : a; formen[id] = b.attributes.position.array; }
   return formen[id];
 }
@@ -7234,7 +7235,7 @@ const WUNDER = {
   liederhalle(b) { b.kasten(.52, .07, .38, '#f4ead6'); for (let i = -2; i <= 2; i++) b.rund(.025, .028, .28, 6, '#ffffff', i * .11, .07, .15); b.kasten(.44, .28, .22, '#d9c9a8', 0, .07, -.05).dach(.58, .17, .44, GOLD, 0, .35, 0); },
   bernsteinhof(b) { b.kasten(.5, .3, .4, '#f4ead6'); b.leucht(() => b.ball(.2, '#ffab1a', 0, .34, 0, 1.1)); for (const [x, z] of [[-.22, .17], [.22, .17], [-.22, -.17], [.22, -.17]]) b.turm(.05, .42, '#fff3d8', x, 0, z, '#ffab1a'); },
   sternwarte(b) { b.rund(.2, .24, .3, 10, '#e4e7ee').ball(.2, '#5673b8', 0, .3, 0); b.setz(form('r1.000/6', () => new T.CylinderGeometry(1, 1, 1, 6).translate(0, .5, 0)), GOLD, 0, .4, 0, .04, .36, .04, .8, .4, 0); },
-  muehlenwerk(b) { b.rund(.13, .19, .5, 8, '#f0e6d2').kegel(.17, .16, 8, '#a5432f', 0, .5, 0); for (let i = 0; i < 4; i++) b.setz(form('k', null), '#fff', 0, .48, .19, .06, .34, .015, 0, 0, i * Math.PI / 2 + .4); },
+  muehlenwerk(b) { b.rund(.13, .19, .5, 8, '#f0e6d2').kegel(.17, .16, 8, '#a5432f', 0, .5, 0); for (let i = 0; i < 4; i++) b.setz(form('blatt', () => new T.BoxGeometry(1, 1, 1).translate(0, .5, 0)), '#fff', 0, .48, .19, .06, .34, .015, 0, 0, i * Math.PI / 2 + .4); },
   uhrenturm(b) { b.kasten(.22, .72, .22, '#d8cbb0').kasten(.27, .05, .27, '#a98d5c', 0, .7, 0).kegel(.2, .3, 4, '#3f6f86', 0, .75, 0, Math.PI / 4); b.leucht(() => b.setz(form('r1.000/12', () => new T.CylinderGeometry(1, 1, 1, 12).translate(0, .5, 0)), '#fff6d0', 0, .56, .1, .08, .03, .08, Math.PI / 2)); },
   leuchtfeuer(b) { b.rund(.09, .15, .6, 9, '#f4f0e6').rund(.115, .125, .12, 9, '#c94a3b', 0, .22, 0).rund(.13, .13, .03, 9, '#59606a', 0, .6, 0); b.leucht(() => b.ball(.09, '#ffdf6b', 0, .7, 0)); b.kegel(.12, .1, 9, '#c94a3b', 0, .78, 0); },
   salzspeicher(b) { b.haus(.24, .34, .34, '#7d3f2e', -.16, 0, 0, Math.PI / 2, '#b9805a').haus(.24, .34, .34, '#7d3f2e', .16, 0, 0, Math.PI / 2, '#c98e66').kegel(.13, .15, 7, '#ffffff', 0, 0, .3); },
@@ -7250,13 +7251,96 @@ const BEZIRK = {
   bau(b, f) { b.haus(.36, .22, .28, f, -.08, 0, -.05, .1, '#c9a274').kasten(.08, .42, .08, '#7b6a5c', .06, 0, -.12); for (let i = 0; i < 3; i++) b.kasten(.24, .05, .05, HOLZ, .26, i * .05, .16 + (i % 2) * .02, .4); },
   wehr(b, f) { b.kasten(.5, .16, .06, STEIN, 0, 0, .2).kasten(.5, .16, .06, STEIN, 0, 0, -.2).kasten(.06, .16, .4, STEIN, -.24, 0, 0).kasten(.06, .16, .4, STEIN, .24, 0, 0).turm(.09, .38, STEIN2, -.22, 0, -.18).haus(.2, .14, .16, f, .05, 0, 0, 0, HOLZ); },
 };
+/** Freie Orte: je Ort eine eigene kleine Szene auf eigenem Grund. */
 const ORTSBAU = {
-  kultur(b) { b.haus(.3, .22, .24, '#c9683f', 0, 0, -.08, 0); b.rund(.12, .14, .06, 8, '#d9c9a8', .1, 0, .24); },
-  wissen(b) { b.rund(.15, .17, .34, 9, PUTZ, 0, 0, -.06).ball(.16, '#5673b8', 0, .34, -.06); },
-  handel(b) { b.kasten(.3, .16, .2, HOLZ, 0, 0, -.06).dach(.38, .16, .3, '#e9b84a', 0, .2, -.06); b.kasten(.09, .09, .09, '#c08a4d', .2, 0, .2, .4); },
-  bau(b) { b.haus(.3, .22, .24, '#6b5a50', 0, 0, -.06, 0, '#b9805a').kasten(.08, .44, .08, '#7b6a5c', .12, 0, -.14); },
-  wehr(b) { b.kasten(.28, .34, .28, STEIN, 0, 0, -.06).kasten(.34, .06, .34, STEIN2, 0, .34, -.06); },
+  bardenhof(b) {
+    b.rund(.66, .7, .05, 14, '#dcc79a');
+    for (let ring = 0; ring < 3; ring++) for (let i = 0; i < 7; i++) { const a = Math.PI + .2 + i / 6 * (Math.PI - .4), q = .34 + ring * .11; b.kasten(.2 + ring * .05, .07 + ring * .075, .1, ring % 2 ? '#c9683f' : '#efe4cc', Math.cos(a) * q, .05, Math.sin(a) * q, -a + Math.PI / 2); }
+    b.rund(.22, .24, .07, 10, HOLZ, 0, .05, .1);      // Bühne mit großer Harfe
+    b.leucht(() => { b.setz(form('k', null), GOLD, -.09, .12, .1, .035, .42, .035, 0, 0, .16).setz(form('k', null), GOLD, .12, .12, .1, .03, .34, .03, 0, 0, -.12).setz(form('k', null), GOLD, -.17, .5, .1, .34, .035, .035, 0, 0, -.12); for (let i = 0; i < 4; i++) b.kasten(.008, .3, .008, '#fff6d0', -.06 + i * .045, .15, .1); });
+    for (const [x, z, f] of [[-.46, .3, '#e5394d'], [.46, .3, '#3f8fd0']]) b.kegel(.15, .24, 8, f, x, .05, z).fahne(f, x, .27, z, .2, .13);
+  },
+  sternenhaus(b) {
+    b.rund(.62, .68, .07, 6, '#cfd6e6').rund(.46, .5, .07, 6, '#e4e9f4', 0, .07, 0); for (let i = 0; i < 3; i++) b.kasten(.24, .045 * (3 - i), .08, '#f4f7ff', 0, .02, .46 + i * .07);
+    b.rund(.25, .27, .3, 12, '#f1ecdf', -.02, .14, -.04).ball(.26, '#4a63b5', -.02, .44, -.04, .95); b.leucht(() => b.kasten(.05, .2, .1, '#ffe38a', -.02, .5, .14));
+    b.setz(form('rohr', () => new T.CylinderGeometry(1, .7, 1, 8).translate(0, .5, 0)), GOLD, -.02, .56, .08, .055, .4, .055, .85, 0, 0);
+    for (const [x, z] of [[-.42, .1], [.42, .1]]) { b.rund(.05, .06, .44, 7, '#e4e9f4', x, .07, z); b.leucht(() => b.ball(.07, '#fff3b0', x, .57, z, 1, 0, 0)); }
+  },
+  salzmarkt(b) {
+    b.rund(.68, .7, .04, 14, '#e8dcc0'); b.rund(.1, .13, .12, 8, STEIN, 0, .04, .06).rund(.08, .08, .02, 8, '#6fc3da', 0, .15, .06);
+    [[-.36, -.2, .5, '#e5394d'], [0, -.4, 0, '#2f9e8f'], [.37, -.18, -.5, '#e9b84a'], [-.38, .24, 1.1, '#3f8fd0']].forEach(([x, z, w, f]) => b.bei(x, .04, z, w, 1, () => { b.kasten(.26, .09, .14, HOLZ, 0, 0, .02); for (const q of [-.13, .13]) b.kasten(.018, .27, .018, '#5b3d26', q, 0, .1).kasten(.018, .32, .018, '#5b3d26', q, 0, -.08); for (let i = 0; i < 5; i++) b.setz(form('k', null), i % 2 ? '#fff8ea' : f, -.13 + i * .065, .29, .01, .066, .02, .26, .22); }));
+    for (const [x, z, h] of [[.3, .24, .3], [.46, .14, .2], [.42, .36, .22], [.17, .4, .16]]) b.kegel(h * .55, h, 9, '#ffffff', x, .04, z);
+    for (const [x, z] of [[-.1, .36], [-.02, .46], [-.16, .48]]) b.kasten(.09, .09, .09, '#c08a4d', x, .04, z, x * 9);
+  },
+  hammerwerk(b) {
+    b.rund(.66, .7, .05, 12, '#8d7c6a'); b.haus(.42, .3, .32, '#4f4138', -.12, .05, -.12, 0, '#b9805a').kasten(.12, .68, .12, '#6d5b50', -.24, .05, -.26).kasten(.16, .05, .16, '#4f4138', -.24, .71, -.26);
+    b.leucht(() => b.kasten(.14, .16, .02, '#ff8a3c', -.12, .05, .05).ball(.055, '#ffb45c', -.24, .77, -.26, 1, 0, 0));
+    b.kasten(.12, .03, .9, '#4aa3c4', .27, .05, 0);      // Mühlbach mit Wasserrad
+    for (let i = 0; i < 8; i++) b.setz(form('blatt', () => new T.BoxGeometry(1, 1, 1).translate(0, .5, 0)), i % 2 ? '#8a6242' : HOLZ, .27, .26, -.08, .09, .22, .045, i / 8 * TAU, 0, 0);
+    b.bei(-.24, .05, .36, .3, 1, () => { b.kasten(.24, .1, .16, HOLZ).setz(form('k', null), '#9a7148', -.02, .1, 0, .04, .34, .04, 0, 0, -.5).kasten(.19, .13, .13, '#5d6875', .16, .3, 0); });      // Riesenhammer
+    for (let i = 0; i < 3; i++) b.kasten(.26, .06, .06, '#8a6242', .46, .05 + i * .055, .26 + (i % 2) * .03, 1.3);
+  },
+  eisenfeste(b) {
+    b.rund(.66, .72, .1, 6, '#6f7885'); for (let i = 0; i < 6; i++) { const [x, z] = ECKE[i], [u, v] = ECKE[i + 1]; if (i !== 2) b.kasten(.5, .2, .07, '#59626f', (x + u) * .29, .1, (z + v) * .29, -Math.atan2(v - z, u - x)); b.rund(.085, .1, .34, 6, '#4a525e', x * .58, .1, z * .58).kegel(.1, .2, 6, '#2e353f', x * .58, .44, z * .58); }
+    b.kasten(.32, .46, .32, '#7f8894', 0, .1, -.04).kasten(.38, .06, .38, '#4a525e', 0, .56, -.04); for (const [x, z] of [[-.15, .11], [.15, .11], [-.15, -.19], [.15, -.19]]) b.kegel(.045, .2, 4, '#2e353f', x, .62, z);
+    b.kasten(.12, .18, .03, DUNKEL, 0, .1, .13); b.leucht(() => b.kasten(.05, .08, .02, '#ffb45c', -.08, .38, .125).kasten(.05, .08, .02, '#ffb45c', .08, .38, .125));
+  },
+  lotsenhafen(b) {
+    b.rund(.68, .7, .05, 14, '#d9c9a0'); b.leucht(() => b.rund(.4, .4, .012, 14, '#3f9dbd', .16, .05, .22)); b.kasten(.09, .05, .5, HOLZ, .1, .07, .2).kasten(.3, .05, .08, HOLZ, .25, .07, .36);
+    b.rund(.09, .15, .62, 9, '#f6f1e6', -.36, .05, -.16).rund(.12, .132, .12, 9, '#c94a3b', -.36, .22, -.16).rund(.098, .108, .1, 9, '#c94a3b', -.36, .48, -.16).rund(.14, .14, .03, 9, '#59606a', -.36, .67, -.16); b.leucht(() => b.ball(.085, '#ffe06e', -.36, .77, -.16)); b.kegel(.12, .12, 9, '#c94a3b', -.36, .84, -.16);
+    b.haus(.34, .18, .2, '#3f7f95', .14, .05, -.36, 0, '#efe4cc').haus(.16, .14, .16, '#3f7f95', -.4, .05, .22, .5);
+    for (const [x, z, w, f] of [[.34, .18, .4, '#fff8ea'], [-.06, .3, -.3, '#e9b84a']]) boot(b, x, .06, z, w, f, 1);
+  },
 };
+function boot(b, x, y, z, w, segel, s) { b.bei(x, y, z, w, s, () => { b.setz(form('rumpf', () => new T.CylinderGeometry(1, .55, 1, 6)), '#8a5a38', 0, .035, 0, .15, .07, .06).kasten(.012, .3, .012, '#3a2b1c', 0, .06, 0); b.setz(form('segel', () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, .25, 0, 1, 0]), 3)); return g; }), segel, .012, .11, 0, .13, .24, .13); }); }
+
+/** Baustile der Clans. haus: Wohnhaus, wahr: Wahrzeichen der Stadt, burg: Hauptstadt, wehr: Farbe und Art der Mauern. Dächer tragen immer die Clanfarbe. */
+const STIL = {
+  morgenflut: {      // Seefahrer: weiße Häuser mit Zeltdach, Leuchtturm, Masten
+    grund: '#e6d7ae', wehr: ['#dfe6ea', '#b9c6cf', 0],
+    haus(b, f, s) { b.kasten(.2 * s, .17 * s, .18 * s, '#fbf8f0').kegel(.17 * s, .12 * s, 4, f, 0, .17 * s, 0, Math.PI / 4).kasten(.05 * s, .09 * s, .01, '#2f5f86', 0, 0, .092 * s); },
+    wahr(b, f) { b.rund(.075, .12, .46, 9, '#fbf8f0').rund(.094, .104, .1, 9, f, 0, .16, 0).rund(.115, .115, .025, 9, '#59606a', 0, .46, 0); b.leucht(() => b.ball(.07, '#ffe06e', 0, .54, 0)); b.kegel(.1, .11, 9, f, 0, .59, 0); },
+    burg(b, f) { b.kasten(.42, .3, .28, '#fbf8f0', .06, 0, -.12).kasten(.48, .04, .34, '#d5dde2', .06, .3, -.12).kasten(.22, .2, .2, '#fbf8f0', .06, .34, -.12).ball(.13, f, .06, .54, -.12, 1.05); b.bei(-.32, 0, -.14, 0, 1.45, () => this.wahr(b, f)); boot(b, -.22, .02, .38, .3, f, 1.35); boot(b, .16, .02, .44, -.35, '#fff8ea', 1.15); },
+  },
+  hainbund: {      // Waldvolk: runde Hütten mit hohen Hüten, Baumhaus im Riesenbaum
+    grund: '#7f9a58', wehr: ['#6a4a2e', '#7d9a4c', 1],
+    haus(b, f, s) { b.rund(.085 * s, .095 * s, .13 * s, 7, '#b98f5e').kegel(.155 * s, .27 * s, 7, f, 0, .11 * s, 0); b.leucht(() => b.kasten(.035 * s, .05 * s, .01, '#ffd873', 0, .04 * s, .09 * s)); },
+    wahr(b, f) { b.rund(.06, .1, .4, 6, '#6a472b'); b.weh = .012; b.ball(.21, '#5c9a4d', 0, .52, 0, .8).ball(.14, '#7db552', .13, .46, .07, .8); b.weh = 0; b.rund(.12, .12, .02, 7, HOLZ, -.02, .24, .08).rund(.06, .06, .09, 6, '#b98f5e', -.02, .26, .1).kegel(.1, .13, 6, f, -.02, .35, .1); },
+    burg(b, f) { b.rund(.15, .27, .68, 8, '#6a472b', 0, 0, -.1); b.weh = .012; b.ball(.34, '#4b8a50', 0, .92, -.12, .72).ball(.24, '#5c9a4d', .27, .78, -.06, .8).ball(.23, '#73b257', -.27, .8, -.14, .8); b.weh = 0;
+      b.rund(.34, .3, .03, 9, HOLZ, 0, .38, -.04); for (const [x, z] of [[-.2, .1], [.2, .08], [.02, .2]]) b.bei(x, .41, z, 0, .95, () => this.haus(b, f, 1)); b.kasten(.1, .17, .04, DUNKEL, 0, 0, .13); b.leucht(() => { for (let i = 0; i < 5; i++) b.ball(.028, '#ffd873', Math.cos(i * 1.3) * .32, .3, Math.sin(i * 1.3) * .28 - .02, 1, 0, 0); }); },
+  },
+  erzsippe: {      // Bergleute: gestufter Stein, Goldkanten, Stollen und Schlote
+    grund: '#878d96', wehr: ['#565e69', '#3f4650', 0],
+    haus(b, f, s) { b.kasten(.21 * s, .13 * s, .19 * s, '#6b7480').kasten(.17 * s, .06 * s, .15 * s, f, 0, .13 * s, 0).kasten(.1 * s, .05 * s, .09 * s, f, 0, .19 * s, 0).kasten(.05 * s, .24 * s, .05 * s, '#4a525e', .07 * s, 0, -.06 * s); },
+    wahr(b, f) { b.kegel(.24, .42, 5, '#747d89', 0, 0, -.03, .3).kasten(.17, .17, .1, '#565e69', 0, 0, .14).kasten(.1, .12, .02, DUNKEL, 0, 0, .195).kasten(.2, .035, .13, f, 0, .17, .14); b.leucht(() => b.ball(.035, GOLD, .13, .03, .2, 1, 0, 0).ball(.03, GOLD, -.12, .03, .21, 1, 0, 0)); },
+    burg(b, f) { [[.66, .16, '#565e69'], [.5, .17, '#6b7480'], [.34, .18, '#7f8894'], [.2, .16, f]].reduce((y, [w, h, c]) => { b.kasten(w, h, w * .8, c, 0, y, -.1); b.leucht(() => b.kasten(w + .015, .022, w * .8 + .015, GOLD, 0, y + h - .022, -.1)); return y + h; }, 0); b.kegel(.12, .16, 4, f, 0, .67, -.1, Math.PI / 4);
+      b.kasten(.18, .2, .04, DUNKEL, 0, 0, .18); for (const x of [-.4, .4]) { b.rund(.05, .075, .5, 7, '#4a525e', x, 0, -.2); b.leucht(() => b.ball(.045, '#ff9a4a', x, .52, -.2, 1, 0, 0)); } b.kasten(.16, .07, .1, HOLZ, .3, .03, .36, .4).ball(.06, GOLD, .3, .1, .36, .7, 0, 0); },
+  },
+  kornmark: {      // Bauern: Fachwerkscheunen, Windmühle, Speicher, Heu
+    grund: '#d8bd72', wehr: ['#96683f', '#7a5434', 1],
+    haus(b, f, s) { b.kasten(.25 * s, .13 * s, .17 * s, '#f6ead0'); for (const x of [-.11, 0, .11]) b.kasten(.02 * s, .13 * s, .175 * s, HOLZ, x * s, 0, 0); b.dach(.3 * s, .17 * s, .24 * s, f, 0, .13 * s, 0); },
+    wahr(b, f) { b.rund(.09, .14, .36, 8, '#f6ead0').kegel(.13, .13, 8, f, 0, .36, 0); for (let i = 0; i < 4; i++) b.setz(form('blatt', () => new T.BoxGeometry(1, 1, 1).translate(0, .5, 0)), '#fff8ea', 0, .37, .15, .06, .27, .014, 0, 0, i * Math.PI / 2 + .4); b.ball(.025, HOLZ, 0, .37, .16, 1, 0, 0); },
+    burg(b, f) { b.kasten(.5, .26, .3, '#f6ead0', .08, 0, -.12); for (const x of [-.14, .01, .16, .31]) b.kasten(.025, .26, .31, HOLZ, x, 0, -.12); b.kasten(.51, .025, .31, HOLZ, .08, .12, -.12).dach(.6, .32, .42, f, .08, .26, -.12).kasten(.13, .16, .02, HOLZ, .08, 0, .04); b.bei(-.36, 0, -.1, .25, 1.5, () => this.wahr(b, f));
+      b.rund(.1, .1, .36, 9, '#c98e4e', .46, 0, .06).kegel(.125, .13, 9, f, .46, .36, .06); for (const [x, z] of [[.18, .36], [.32, .32], [-.1, .4]]) b.ball(.075, '#ecc956', x, .03, z, .9); },
+  },
+  sturmwacht: {      // Krieger: dunkle Langhäuser mit gekreuzten Giebeln, Pfähle, Feuerschalen
+    grund: '#94795f', wehr: ['#4d3626', '#38271c', 1],
+    haus(b, f, s) { b.kasten(.28 * s, .09 * s, .15 * s, '#5b3f2c').dach(.32 * s, .2 * s, .24 * s, f, 0, .07 * s, 0); for (const x of [-.16, .16]) for (const w of [-.5, .5]) b.setz(form('k', null), '#efe6d2', x * s, .21 * s, 0, .016 * s, .13 * s, .016 * s, w, 0, 0); },
+    wahr(b, f) { for (const x of [-.08, .08]) for (const z of [-.08, .08]) b.kasten(.025, .4, .025, '#4d3626', x, 0, z); b.kasten(.23, .1, .23, '#5b3f2c', 0, .36, 0).kegel(.2, .2, 4, f, 0, .46, 0, Math.PI / 4); b.leucht(() => b.kegel(.05, .1, 5, '#ff9a3c', .2, .1, .14)); b.rund(.06, .03, .1, 6, '#2b2f36', .2, 0, .14); },
+    burg(b, f) { b.kasten(.62, .2, .32, '#5b3f2c', 0, 0, -.1).dach(.74, .46, .52, f, 0, .16, -.1).kasten(.16, .16, .02, DUNKEL, 0, 0, .07); for (const x of [-.37, .37]) for (const w of [-.5, .5]) b.setz(form('k', null), '#efe6d2', x, .5, -.1, .03, .28, .03, w, 0, 0);
+      for (const x of [-.24, .24]) { b.rund(.075, .04, .13, 7, '#2b2f36', x, 0, .3); b.leucht(() => b.kegel(.065, .16, 6, '#ff9a3c', x, .13, .3)); } b.bei(-.44, 0, .1, .2, 1, () => this.wahr(b, f)); b.bei(.45, 0, .06, -.2, 1, () => this.wahr(b, f)); },
+  },
+  sternleser: {      // Gelehrte: Kuppeln, schlanke Türme, Himmelsringe
+    grund: '#d3dce8', wehr: ['#eef2f7', '#c3cfdd', 0],
+    haus(b, f, s) { b.rund(.1 * s, .105 * s, .12 * s, 8, '#f7f4ff').ball(.105 * s, f, 0, .12 * s, 0, 1.05).kegel(.014 * s, .09 * s, 4, GOLD, 0, .22 * s, 0); },
+    wahr(b, f) { b.rund(.05, .075, .5, 8, '#f7f4ff').rund(.085, .085, .025, 8, GOLD, 0, .4, 0).ball(.075, f, 0, .54, 0, 1.3).kegel(.013, .13, 4, GOLD, 0, .62, 0); },
+    burg(b, f) { b.rund(.4, .44, .09, 8, '#e4e9f4', 0, 0, -.06).rund(.27, .29, .26, 12, '#f7f4ff', 0, .09, -.08).ball(.28, f, 0, .35, -.08, .95); b.leucht(() => { const R = form('ring', () => new T.RingGeometry(.92, 1, 26)); b.setz(R, GOLD, 0, .74, -.08, .21, .21, .21, .5, .3, 0).setz(R, '#fff3b0', 0, .74, -.08, .17, .17, .17, 1.4, .4, 0).ball(.06, '#fff3b0', 0, .74, -.08); });
+      for (const [x, z, h] of [[-.4, -.04, 1.25], [.4, -.04, 1.25], [-.27, .28, .8], [.27, .28, .8]]) b.bei(x, 0, z, 0, h, () => this.wahr(b, f)); },
+  },
+};
+const stilVon = e => STIL[e.stil] || STIL.morgenflut;
+
+const WUNDERART = { steinkreis: ['#e9a13b', 1], liederhalle: ['#e9a13b', 2], bernsteinhof: ['#e9a13b', 3], sternwarte: ['#8fa6dc', 1], muehlenwerk: ['#8fa6dc', 2], uhrenturm: ['#8fa6dc', 3], leuchtfeuer: ['#7fcfcb', 1], salzspeicher: ['#7fcfcb', 2], kauffahrerhaus: ['#7fcfcb', 3], wachtwall: ['#7f8894', 1], waffenschmiede: ['#7f8894', 2], zitadelle: ['#7f8894', 3] };      // Sockelfarbe, Epoche
 function ringBand(b, innen, aussen, y, f, kanten = 63) {
   const o = b.t.glanz, c = rgb(f);
   for (let i = 0; i < 6; i++) { if (!(kanten >> i & 1)) continue; const [ax, az] = ECKE[i], [bx, bz] = ECKE[i + 1];
@@ -7267,33 +7351,40 @@ function bauwerk(h, e) {
   const b = new Bau();
   if (e.farbe) {
     ringBand(b, .76, .95, .016, DUNKEL, e.kanten); ringBand(b, .79, .92, .022, e.farbe, e.kanten);
-    if (h.rf) for (let i = 0; i < 6; i++) { const [ax, az] = ECKE[i], [bx, bz] = ECKE[i + 1], r = .84, w = -Math.atan2(bz - az, bx - ax);
-      b.kasten(.72, .13, .07, STEIN, (ax + bx) / 2 * r, 0, (az + bz) / 2 * r, w); for (const t of [.25, .5, .75]) b.kasten(.09, .055, .075, STEIN, (ax + (bx - ax) * t) * r, .13, (az + (bz - az) * t) * r, w);
-      b.rund(.075, .085, .2, 6, STEIN2, ax * r, 0, az * r).kegel(.1, .11, 6, e.farbe, ax * r, .2, az * r); }
-    if (h.dist && BEZIRK[h.dist]) b.bei(0, 0, 0, 0, 1.12, () => BEZIRK[h.dist](b, e.farbe));
+    const st = stilVon(e);
+    if (h.rf) for (let i = 0; i < 6; i++) { const [ax, az] = ECKE[i], [bx, bz] = ECKE[i + 1], r = .84, w = -Math.atan2(bz - az, bx - ax), [f1, f2, pfahl] = st.wehr, an = (t, fn) => fn((ax + (bx - ax) * t) * r, (az + (bz - az) * t) * r);
+      if (pfahl) { for (let j = 1; j < 8; j++) an(j / 8, (x, z) => b.rund(.035, .04, .13 + j % 2 * .025, 5, f1, x, 0, z).kegel(.042, .07, 5, f2, x, .13 + j % 2 * .025, z)); an(.5, (x, z) => b.kasten(.76, .025, .025, f2, x, .07, z, w)); }
+      else { an(.5, (x, z) => b.kasten(.72, .13, .07, f1, x, 0, z, w)); for (const t of [.25, .5, .75]) an(t, (x, z) => b.kasten(.09, .055, .075, f1, x, .13, z, w)); }
+      b.rund(.075, .085, .2, 6, f2, ax * r, 0, az * r).kegel(.1, .11, 6, e.farbe, ax * r, .2, az * r); }
+    if (h.dist && BEZIRK[h.dist]) { b.bei(0, 0, 0, 0, 1.12, () => BEZIRK[h.dist](b, e.farbe)); b.bei(-.46, 0, .16, .5, 1, () => st.haus(b, e.farbe, .9)); b.bei(.44, 0, .22, -.6, 1, () => st.haus(b, e.farbe, .8)); }
     else if (!h.city && h.town == null && !h.fort) b.fahne(e.farbe, -.5, h.t === 'huegel' ? .02 : 0, .34, .42, .22);
   }
   if (h.spawn != null) { b.kegel(.2, .26, 5, '#33262a', -.2, 0, .02, .4).kegel(.16, .2, 5, '#40292d', .2, 0, -.12, 1).kegel(.022, .1, 4, '#ff6464', -.2, .24, .02); b.leucht(() => b.kegel(.055, .13, 5, '#ff9a3c', .06, 0, .22)); for (let i = 0; i < 5; i++) b.ball(.03, '#565c63', .06 + Math.cos(i * 1.26) * .09, .01, .22 + Math.sin(i * 1.26) * .09, 1, 0, 0); }
   if (h.town != null) {
-    b.rund(.6, .64, .05, 12, '#d8d2c2'); if (e.herr) { b.leucht(() => b.rund(.68, .68, .03, 12, e.herr)); b.fahne(e.herr, .42, .05, -.24, .7, .28); }
-    b.bei(0, .05, -.06, 0, 1.25, () => (ORTSBAU[e.ort] || ORTSBAU.kultur)(b)); for (const [x, z, a] of [[-.4, -.02, 1.2], [.4, .1, -1.1], [-.26, .3, .4]]) b.haus(.17, .12, .14, '#b9694a', x, .05, z, a);
+    if (e.herr) { b.leucht(() => b.rund(.74, .74, .03, 14, e.herr)); b.fahne(e.herr, .5, .04, -.3, .85, .3); }
+    (ORTSBAU[e.ortId] || ORTSBAU.bardenhof)(b);
   }
   if (h.fort) {
     const f = e.stadt || GOLD; for (const [x, z, w] of [[0, .4, 0], [0, -.4, 0], [.4, 0, Math.PI / 2], [-.4, 0, Math.PI / 2]]) { b.kasten(.8, .26, .1, STEIN2, x, 0, z, w); for (const t of [-.24, 0, .24]) b.kasten(.1, .07, .1, STEIN2, x + (z ? t : 0), .26, z + (z ? 0 : t)); }
     b.kasten(.16, .18, .12, DUNKEL, 0, 0, .41); for (const [x, z] of [[-.4, .4], [.4, .4], [-.4, -.4], [.4, -.4]]) b.turm(.12, .42, STEIN, x, 0, z, e.stadt || null);
     b.kasten(.28, .48, .28, STEIN).kasten(.34, .06, .34, STEIN2, 0, .48, 0).fahne(f, 0, .54, 0, .42, .3);
   } else if (h.city) {
-    const f = e.stadt;
-    if (h.city.cap) {
-      b.rund(.62, .66, .07, 12, STEIN2); for (let i = 0; i < 12; i++) if (i !== 3) { const a = i / 12 * TAU; b.kasten(.3, .17, .06, STEIN, Math.cos(a) * .6, .05, Math.sin(a) * .6, -a + Math.PI / 2); }
-      for (const i of [0, 2, 4, 5, 7, 9, 11]) { const a = i / 12 * TAU + .26; if (i % 2 || i === 4) b.turm(.07, .3, STEIN, Math.cos(a) * .6, .05, Math.sin(a) * .6, f); }
-      b.kasten(.3, .52, .26, PUTZ, 0, .07, -.1).dach(.36, .22, .34, f, 0, .59, -.1).turm(.1, .74, PUTZ, -.2, .07, -.16, f).turm(.08, .58, PUTZ, .2, .07, -.14, f).fahne(f, 0, .78, -.1, .42, .3);
-      if (!h.city.w) b.haus(.18, .14, .15, f, .36, .07, .12, .5); b.haus(.18, .14, .15, f, -.34, .07, .16, -.5).haus(.16, .12, .14, f, -.1, .07, .34, .1).haus(.16, .12, .14, f, .16, .07, .32, -.2);
-    } else {
-      b.rund(.54, .58, .04, 12, '#c9b48c'); b.kasten(.16, .4, .16, PUTZ, -.06, .04, -.1).kegel(.16, .24, 4, f, -.06, .44, -.1, Math.PI / 4).fahne(f, -.06, .64, -.1, .22, .18);
-      for (const [x, z, a, s] of [[.24, .16, .5, 1], [-.32, .1, -.5, 1], [0, .32, .1, .9], [-.24, -.34, .9, .9], h.city.w ? [-.38, -.12, .2, .7] : [.26, -.22, -.7, 1.1]]) b.haus(.2 * s, .15 * s, .17 * s, f, x, .04, z, a);
+    const f = e.stadt, st = stilVon(e), w = !!h.city.w && !!WUNDER[h.city.w], [f1, f2, pfahl] = st.wehr;
+    const kern = h.city.cap ? () => {
+      b.rund(.64, .68, .07, 12, f2);
+      for (let i = 0; i < 12; i++) if (i !== 3) { const a = i / 12 * TAU, x = Math.cos(a) * .6, z = Math.sin(a) * .6; if (pfahl) for (const d of [-.17, -.085, 0, .085, .17]) { const q = a + d; b.rund(.032, .036, .17, 5, f1, Math.cos(q) * .6, .05, Math.sin(q) * .6).kegel(.04, .07, 5, f1, Math.cos(q) * .6, .22, Math.sin(q) * .6); } else b.kasten(.3, .15, .06, f1, x, .05, z, -a + Math.PI / 2); }
+      for (const i of [1, 4, 7, 10]) { const a = i / 12 * TAU + .26; b.turm(.07, .3, f1, Math.cos(a) * .6, .05, Math.sin(a) * .6, f); }
+      b.bei(0, .07, 0, 0, .96, () => st.burg(b, f)); b.fahne(f, -.5, .07, -.3, .95, .3);
+    } : () => {
+      b.rund(.54, .58, .04, 12, st.grund); b.bei(-.06, .04, -.12, 0, 1.15, () => st.wahr(b, f)); b.fahne(f, .3, .04, -.36, .62, .2);
+      for (const [x, z, a, s] of [[.27, .12, .5, 1.05], [-.35, .12, -.5, 1.05], [0, .33, .1, 1], [-.33, -.24, .9, .85], [.2, -.2, -.7, .85]]) b.bei(x, .04, z, a, 1, () => st.haus(b, f, s));
+    };
+    if (!w) kern();
+    else {      // Das Wunder steht groß neben der Stadt; Stufen nach Epoche, Sockel nach Art
+      b.bei(-.24, 0, .1, 0, h.city.cap ? .8 : .84, kern); const [art, epoche] = WUNDERART[h.city.w];
+      b.bei(.36, 0, -.2, -.1, 1.22, () => { for (let i = 0; i < epoche; i++) b.rund(.37 - i * .035, .39 - i * .035, .035, epoche === 1 ? 14 : epoche === 2 ? 8 : 6, i % 2 ? '#fff8ea' : art, 0, i * .035, 0); b.leucht(() => b.rund(.41, .41, .012, 14, GOLD)); b.bei(0, epoche * .035, 0, 0, .95, () => WUNDER[h.city.w](b)); });
+      b.fahne(f, .7, 0, .08, .45, .16);
     }
-    if (h.city.w && WUNDER[h.city.w]) { const y = h.city.cap ? .07 : .04; b.bei(.36, y, -.14, -.1, .92, () => { b.leucht(() => b.rund(.33, .36, .03, 14, GOLD)); b.bei(0, .03, 0, 0, 1, () => WUNDER[h.city.w](b)); }); }
   }
   return b.fertig();
 }
@@ -7376,8 +7467,9 @@ function create(el, haken) {
   function eigenschaften(h) {
     const o = besitz(h), e = { farbe: o != null ? opt.farbe(o) : null, kanten: 0, stadt: h.city ? opt.farbe(h.city.o) : null };
     if (o != null) KANTE.forEach(([a, b], i) => { const n = g.hex[(h.q + a) + ',' + (h.r + b)]; if (!n || n.fog || besitz(n) !== o) e.kanten |= 1 << i; });
+    if (o != null && opt.stil) e.stil = opt.stil(o);
     if (h.nat != null) e.nat = opt.nat(h.nat).id;
-    if (h.town != null) { const t = g.towns[h.town]; e.ort = opt.ort(h.town).type; e.herr = t.lord != null ? opt.farbe(t.lord) : null; }
+    if (h.town != null) { const t = g.towns[h.town]; e.ort = opt.ort(h.town).type; e.ortId = opt.ort(h.town).id; e.herr = t.lord != null ? opt.farbe(t.lord) : null; }
     return e;
   }
   function setzeGelaende(neu) {
@@ -7432,8 +7524,8 @@ function create(el, haken) {
       const q = gruppe(bauwerk(h, e)), [x, z] = ORT(h), H = HOEHE[h.t]; q.position.set(x, H, z);
       if (h.res) marke(q, schild('r-' + h.res, '#0d2a34', '#fff', '#eef4ef'), .02, GIPFEL[h.t] * .55 + .34, .3, .46);
       if (h.nat != null) marke(q, schild('r-' + opt.nat(h.nat).res, '#3a2c08', '#fff', GOLD), 0, 1.32, 0, .5);
-      if (h.town != null) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, 1.08, 0, .54);
-      if (h.dist) marke(q, schild('i-' + h.dist, e.farbe, opt.tinte(h.owner), '#081c23'), 0, .86, 0, .42);
+      if (h.town != null) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, .14, .7, .44);
+      if (h.dist) marke(q, schild('i-' + h.dist, e.farbe, opt.tinte(h.owner), '#081c23'), 0, .66, 0, .4);
       if (c) weg(c.q); stueck.set(k, { s, q }); welt.add(q);
       if (!neu) bewege(480, v => { const w = feder(v); q.scale.set(.6 + .4 * w, Math.max(.01, w), .6 + .4 * w); });
     }
@@ -7690,7 +7782,7 @@ function renderMap() {
   if (brett) {
     const felder = new Map([...opts].map(k => [k, g.hex[k].fog ? 'nebel' : atk || (info && info.get(k) && info.get(k).kind === 'attack') ? 'angriff' : 'ziel']));
     ghostOf = null;
-    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
+    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
     if (hoverK) hoverHex(g.hex[hoverK] ? hoverK : null);
     return;
   }
