@@ -203,6 +203,7 @@ function mods(g, pid) {
   add(CLANS[p.clan].mod);
   for (const k of hexKeys(g)) { const c = g.hex[k].city; if (c && c.o === pid && c.w) add(WONDER[c.w].mod); }
   for (const i of p.towns) add(TOWNS[g.towns[i].def].mod);
+  if (p.sage && p.sage.length) for (const s of EilandSagen.weg(p.clan, p.sage)) if (s.aus.fx.mod) add(s.aus.fx.mod);
   return m;
 }
 const tokenCap = (g, pid) => 3 + mods(g, pid).tokenCap;
@@ -347,6 +348,7 @@ function newGame(cfg) {
     towns: [], nats: [], barbs: [], market: {}, disc: {}, victory: [], ev: 0, log: [], queue: [], res: null,
     winner: null, combatLog: null, eventLog: null, seq: 0,
   };
+  if (cfg.sagen) { g.sagen = true; g.sageLog = null; }      // Clan-Geschichten nur auf Wunsch; ohne sie ändert sich kein Würfelwurf
   cfg.players.forEach((pc, i) => {
     const c = CLANS[pc.clan];
     if (!c) throw new Error('Unbekannter Clan');
@@ -357,6 +359,7 @@ function newGame(cfg) {
       tech: 0, top: false, res: { bernstein: 0, perlen: 0, salz: 0, eisen: 0 }, natUsed: [],
       car: [null], towns: [], pacts: [], kills: 0, done: Array(x ? 5 : 3).fill(false),
     };
+    if (g.sagen) p.sage = [];
     if (x) { p.row.unshift('land'); p.arm = [null]; p.gov = null; p.explored = 0; }
     g.players.push(p);
   });
@@ -643,6 +646,61 @@ function autoFinish(g) {
   if (fin) finishRes(g);
 }
 
+// ---------- Clan-Geschichten ----------
+/** Beginnt für den Spieler am Zug jetzt ein Kapitel? */
+function sageDue(g) {
+  const p = cur(g), at = g.sagen && p.sage ? EilandSagen.AT[p.sage.length] : null;
+  return at != null && g.round >= at && !!EilandSagen.naechstes(p.clan, p.sage);
+}
+const tokens = (g, pid) => T(g).reduce((s, t) => s + P(g, pid).tok[t], 0);
+/** Das offene Kapitel: { pid, kap, frei: je Wahl, ob sie bezahlbar ist }. */
+function sageNow(g) {
+  const q = g.queue[0]; if (!q || q.k !== 'sage') return null;
+  const kap = EilandSagen.naechstes(P(g, q.pid).clan, P(g, q.pid).sage);
+  return { pid: q.pid, kap, frei: kap.wahl.map(w => !w.kostet || tokens(g, q.pid) >= w.kostet.weg) };
+}
+/** Wendet die Wirkungen eines Ausgangs an und beschreibt, was wirklich geschehen ist. Was nicht geht, wird zu 1 Handelsmarker. */
+function sageApply(g, pid, fx) {
+  const p = P(g, pid), lines = [], home = cityKeys(g, pid).find(k => g.hex[k].city.cap) || '0,0';
+  const near = ks => ks.sort((a, b) => dist(a, home) - dist(b, home));
+  let free = fx.frei || 0;
+  const instead = (n, why) => { if (n > 0) { free += n; lines.push(why); } };
+  if (fx.weg) { const n = loseTokens(g, pid, fx.weg); lines.push(n ? `${n} Handelsmarker verloren` : 'Es gab nichts zu verlieren'); }
+  for (const t in fx.tok || {}) { const n = gainFixed(g, pid, t, fx.tok[t]); if (n) lines.push(`${n} Handelsmarker auf ${TYPE_NAME[t].replace('\u00AD', '')}`); free += fx.tok[t] - n; }
+  for (const r in fx.res || {}) { p.res[r] += fx.res[r]; lines.push(`${fx.res[r]} ${RES[r].name}`); }
+  if (fx.feld) {
+    let n = 0;
+    for (; n < fx.feld; n++) {
+      const ks = near(hexKeys(g).filter(k => !g.hex[k].res && g.hex[k].nat == null && !p.car.includes(k) && okCulture(g, pid, k, { reach: 5, adj: 'any' })));
+      const k = ks.find(y => p.clan === 'hainbund' && g.hex[y].t === 'wald') || ks[0];
+      if (!k) break;
+      g.hex[k].owner = pid; g.hex[k].rf = false;
+    }
+    if (n) lines.push(n === 1 ? '1 neues Feld gehört zu deinem Gebiet' : `${n} neue Felder gehören zu deinem Gebiet`);
+    instead(fx.feld - n, 'Neben deinem Gebiet ist kein Feld mehr frei');
+  }
+  if (fx.fest) {
+    const ks = near(hexKeys(g).filter(k => g.hex[k].owner === pid && !g.hex[k].rf)).slice(0, fx.fest);
+    for (const k of ks) g.hex[k].rf = true;
+    if (ks.length) lines.push(ks.length === 1 ? '1 Marker befestigt' : `${ks.length} Marker befestigt`); else instead(1, 'Es gibt nichts zu befestigen');
+  }
+  if (fx.barb) {
+    const bs = g.barbs.filter(b => b.pos != null && !g.hex[b.pos].fog).sort((a, b) => dist(a.pos, home) - dist(b.pos, home)).slice(0, fx.barb);
+    for (const b of bs) b.pos = null;      // zählt nicht für die Siegkarte, die verlangt eigene Kämpfe
+    if (bs.length) lines.push('1 Plünderer in deiner Nähe vertrieben'); else instead(1, 'Es sind keine Plünderer zu sehen');
+  }
+  if (fx.nebel) {
+    const k = near(hexKeys(g).filter(y => g.hex[y].fog && g.hex[y].reg != null))[0];
+    if (k) { reveal(g, g.hex[k].reg); lines.push('1 Gebiet im Nebel ist jetzt sichtbar'); } else instead(1, 'Es liegt kein Nebel mehr über der Insel');
+  }
+  if (fx.tech) { advance(g, pid, fx.tech); lines.push(`${fx.tech} ${fx.tech === 1 ? 'Feld' : 'Felder'} auf der Wissensscheibe vor`); }
+  for (const t in fx.andere || {}) { for (const o of g.players) if (o.id !== pid) gainFixed(g, o.id, t, fx.andere[t]); lines.push(`Alle anderen: ${fx.andere[t]} Handelsmarker auf ${TYPE_NAME[t]}`); }
+  for (const m in fx.mod || {}) lines.push(`Dauerhaft: ${EilandSagen.VORTEIL[m](fx.mod[m])}`);
+  free = Math.min(free, room(g, pid));
+  if (free > 0) { gainFree(g, pid, free, 'Geschichte'); lines.push(`${free} Handelsmarker nach Wahl`); }
+  return lines;
+}
+
 // ---------- Rundenende ----------
 function loseTokens(g, pid, n) {
   const d = P(g, pid); let lost = 0;
@@ -729,7 +787,7 @@ function settle(g) {
         if (q.n <= 0) { g.queue.shift(); continue; }
         g.phase = 'token'; return;
       }
-      if (q.k === 'gov') { g.phase = 'gov'; return; }
+      if (q.k === 'gov' || q.k === 'sage') { g.phase = q.k; return; }
       if (!T(g).some(t => pl.lvl[t] < q.level)) {
         g.queue.shift(); g.queue.unshift({ k: 'token', pid: q.pid, n: 1, why: 'Erkenntnis' });
         continue;
@@ -739,13 +797,14 @@ function settle(g) {
     if (g.cont === 'resolve') { g.phase = 'resolve'; return; }
     if (g.cont === 'confirm') { g.phase = 'confirm'; return; }
     if (g.cont === 'afterEvent') { g.cont = null; g.round++; }
+    if (sageDue(g)) { g.queue.push({ k: 'sage', pid: cur(g).id }); continue; }
     g.phase = 'choose'; return;
   }
 }
 
 /** Wer muss gerade handeln? */
 function actor(g) {
-  if (g.phase === 'token' || g.phase === 'upgrade' || g.phase === 'gov') return g.queue[0].pid;
+  if (g.phase === 'token' || g.phase === 'upgrade' || g.phase === 'gov' || g.phase === 'sage') return g.queue[0].pid;
   if (g.phase === 'resolve' && g.res && g.res.combat && g.res.combat.stage === 'def') return g.res.combat.def;
   return cur(g).id;
 }
@@ -975,6 +1034,20 @@ function doAct(g, a) {
       g.queue.shift();
       return;
     }
+    case 'sage': {
+      if (g.phase !== 'sage') return 'Jetzt nicht möglich.';
+      const s = sageNow(g), w = s.kap.wahl[a.o], pl = P(g, s.pid);
+      if (!w) return 'Unbekannte Wahl.';
+      if (!s.frei[a.o]) return 'Dafür fehlen dir Handelsmarker.';
+      g.queue.shift();
+      const j = w.aus.length > 1 && rnd(g) * 100 >= w.aus[0].p ? 1 : 0, out = w.aus[j];
+      if (w.kostet) loseTokens(g, s.pid, w.kostet.weg);
+      const lines = sageApply(g, s.pid, out.fx);
+      pl.sage = pl.sage.concat(2 * a.o + j);
+      g.sageLog = { id: ++g.seq, pid: s.pid, n: pl.sage.length - 1, tech: out.fx.tech || 0, lines, round: g.round };
+      log(g, s.pid, `erlebt „${s.kap.titel}“ und entscheidet: ${w.t.replace(/[„“]|\.(?=“)/g, '')}. ${lines.join(', ')}.`);
+      return;
+    }
     case 'end': {
       if (g.phase !== 'confirm') return 'Jetzt nicht möglich.';
       endTurn(g); return;
@@ -1000,6 +1073,7 @@ function legal(g) {
   else if (g.phase === 'token') { const q = g.queue[0], pl = P(g, q.pid), cap = tokenCap(g, q.pid); for (const t of T(g)) if (pl.tok[t] < cap) out.push({ t: 'token', card: t }); }
   else if (g.phase === 'upgrade') { const q = g.queue[0], pl = P(g, q.pid); for (const t of T(g)) if (pl.lvl[t] < q.level) out.push({ t: 'upgrade', card: t }); }
   else if (g.phase === 'gov') { for (const t of govOptions(g, g.queue[0].pid)) out.push({ t: 'gov', card: t }); out.push({ t: 'gov', card: null }); }
+  else if (g.phase === 'sage') sageNow(g).frei.forEach((ok, o) => { if (ok) out.push({ t: 'sage', o }); });
   else if (g.phase === 'resolve') {
     if (r.combat) {
       const c = r.combat, att = c.stage === 'att', who = att ? p : P(g, c.def);
@@ -1040,7 +1114,7 @@ return {
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtRoom, districtYield,
-  nearFriendly, wonderCost, nextEvent, govOptions, target,
+  nearFriendly, wonderCost, nextEvent, govOptions, target, sageNow, sageApply,
 };
 })();
 if (typeof module !== 'undefined') module.exports = Eiland;

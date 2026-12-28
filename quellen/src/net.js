@@ -80,6 +80,7 @@ function unpack(s) {
       car: fit(p.car, E.CARDS.handel[lvl.handel - 1].n), towns: [...new Set(arr(p.towns).filter(v => int(v, 0, towns.length - 1, null) != null))],
       pacts: [...new Set(arr(p.pacts).filter(v => pid(v) != null && v !== i))], kills: int(p.kills, 0, 999, 0),
       done: Array.from({ length: x ? 5 : 3 }, (_, j) => arr(p.done)[j] === true) };
+    if (o.sagen === true) q.sage = EilandSagen.clean(clan, p.sage);
     if (x) { q.arm = fit(p.arm, E.CARDS.wehr[lvl.wehr - 1].armies); q.gov = types.includes(p.gov) ? p.gov : null; q.explored = int(p.explored, 0, 99, 0); }
     return q;
   });
@@ -91,6 +92,7 @@ function unpack(s) {
     if (!q || pid(q.pid) == null) return null;
     if (q.k === 'token') return { k: 'token', pid: q.pid, n: int(q.n, 1, 30, 1), why: str(q.why, 40) };
     if (q.k === 'upgrade') return { k: 'upgrade', pid: q.pid, level: int(q.level, 2, 4, 2) };
+    if (q.k === 'sage') return o.sagen === true && EilandSagen.naechstes(players[q.pid].clan, players[q.pid].sage) ? { k: 'sage', pid: q.pid } : null;
     return q.k === 'gov' && x ? { k: 'gov', pid: q.pid } : null;
   }).filter(Boolean);
   let res = null;
@@ -114,7 +116,7 @@ function unpack(s) {
         aRe: c.aRe === true, dRe: c.dRe === true, stage: c.stage === 'def' && pid(c.def) != null ? 'def' : 'att' } : null;
     }
   }
-  const phase = ['choose', 'resolve', 'token', 'upgrade', 'gov', 'confirm', 'over'].includes(o.phase) ? o.phase : fail('Phase');
+  const phase = ['choose', 'resolve', 'token', 'upgrade', 'gov', 'sage', 'confirm', 'over'].includes(o.phase) ? o.phase : fail('Phase');
   const ev = o.eventLog, cl = o.combatLog;
   const g = {
     v: 1, x, types: types.slice(), need: x ? 4 : 3, rng: Number.isInteger(o.rng) ? o.rng : 1, round: int(o.round, 1, 9999, 1), turn: int(o.turn, 0, n - 1, 0), phase,
@@ -128,10 +130,15 @@ function unpack(s) {
     eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
+  if (o.sagen === true) {
+    const l = o.sageLog, own = l && pid(l.pid) != null ? players[l.pid] : null;
+    g.sagen = true;
+    g.sageLog = own && int(l.n, 0, own.sage.length - 1, null) != null ? { id: int(l.id, 0, 1e9, 0), pid: l.pid, n: l.n, tech: int(l.tech, 0, 9, 0), lines: arr(l.lines).slice(0, 12).map(t => str(t, 160)), round: int(l.round, 0, 9999, 0) } : null;
+  }
   // Der Zustand muss in sich schlüssig sein, sonst läuft die Engine ins Leere.
   if (phase === 'resolve' && !res) fail('Abwicklung');
   if (phase === 'over' && g.winner == null) fail('Sieger');
-  if (['token', 'upgrade', 'gov'].includes(phase) && (!queue[0] || queue[0].k !== phase)) fail('Warteschlange');
+  if (['token', 'upgrade', 'gov', 'sage'].includes(phase) && (!queue[0] || queue[0].k !== phase)) fail('Warteschlange');
   if (res && res.combat && res.combat.stage === 'def' && res.combat.def == null) fail('Kampf');
   if (res && armyModeBad(res, players[g.turn])) fail('Armeen');
   try { E.legal(g); E.hexOptions(g); E.actor(g); } catch (e) { fail('Regeln'); }

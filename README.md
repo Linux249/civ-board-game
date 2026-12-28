@@ -47,6 +47,8 @@ Reiter „Online“ mit Tischen. Sonst bleibt es beim Spiel an einem Gerät.
 `python3 quellen/build.py` baut aus `quellen/src/` die Seite und schreibt sie nach `index.html`, `node/` und `cloudflare/public/`.
 Die Dateien dort sind erzeugt, ebenso `node/tische.js` und `cloudflare/src/tische.js`.
 
+Clan-Geschichten: Texte und Wirkungen stehen in `geschichten.js`, die Bilder in `szenen.html`. Sie laufen nur, wenn `newGame` mit `sagen: true` aufgerufen wird; angewendet werden die Wirkungen in `sageApply` in der Engine.
+
 Bilder der Clans stehen in `clans.html`, ihre Geschichten in `clans.js`. `statistik.js` schreibt den Verlauf jeder Partie als `g.stat` in den Spielstand.
 
 `einfuehrung.js` enthält Ablauf und Tipps der Einführungspartie (feste Insel, Stand in `g.tut`).

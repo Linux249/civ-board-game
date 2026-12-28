@@ -522,6 +522,39 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .coached #toast{bottom:auto;top:58px}
 @media (min-width:900px){#coach{position:absolute;left:12px;bottom:calc(100% + 16px);width:372px;border-radius:14px;padding:13px;box-shadow:0 0 0 2px var(--ink),0 12px 30px rgba(4,14,18,.55);z-index:3}}
 @media (max-width:899px){.coached #prompt .say small{display:none}#coach .cpic{width:46px;height:46px}#coach .cpic svg{width:108px;margin-left:-53px}#coach p{font-size:14px;line-height:1.3}}
+/* Clan-Geschichten */
+#panel.sage{max-width:720px}
+.shero{position:relative;margin:-16px -16px 12px;background:var(--deep)}
+.shero>.cart{height:auto;aspect-ratio:240/112}
+.schap{position:absolute;right:12px;top:12px;display:flex;gap:5px}
+.schap i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--deep);color:var(--mist);font:700 15px/1 var(--body)}
+.schap i.ok{background:var(--foam);color:var(--ink)} .schap i.on{background:var(--buoy);color:var(--ink)}
+.sage .sh h2{font-size:33px;line-height:1.02} .sage .sh .sub{margin:0!important}
+.szuvor{color:var(--buoy);font-weight:600}
+#panel .stext{font-size:18.5px;line-height:1.5;margin:0 0 16px}
+.sopts{display:grid;gap:10px;margin-bottom:10px}
+.sopt{display:grid;gap:9px;align-content:start;text-align:left;border:0;border-radius:14px;padding:13px 14px 15px;background:var(--paper);color:var(--ink);box-shadow:inset 0 -4px 0 var(--paper2);transition:transform .14s,box-shadow .14s}
+.sopt>b{font:700 23px/1.1 var(--display)}
+.sopt:hover:not(:disabled),.sopt:focus-visible{transform:translateY(-3px);box-shadow:inset 0 -4px 0 var(--paper2),0 0 0 3px var(--buoy)}
+.sopt:disabled{opacity:.55;cursor:default}
+.fxs{display:flex;flex-wrap:wrap;gap:5px 14px}
+.fx{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:15px;line-height:1.2}
+.fx .v{width:24px;height:24px} .fx b{font-size:18px;font-weight:800}
+.sopt .neg b{color:#b3262c} .sopt .foe{color:var(--ink2)}
+.fx.gold{background:var(--buoy);color:var(--ink);border-radius:9px;padding:5px 10px 5px 7px}
+.sodd{display:grid;gap:7px}
+.sodd::before{content:"";height:7px;border-radius:4px;background:linear-gradient(90deg,#2f7d4a var(--w),#b9c7bd var(--w))}
+.sodd>span{display:grid;grid-template-columns:46px 1fr;gap:4px;align-items:center}
+.sodd em{font-style:normal;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
+.slines{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.slines li{background:var(--raised);border-radius:10px;padding:9px 13px;font-weight:600;font-size:16px}
+.slines li.gold{background:var(--buoy);color:var(--ink)}
+.schron{list-style:none;counter-reset:k;margin:0;padding:0;display:grid;gap:8px}
+.schron li{position:relative;counter-increment:k;display:grid;gap:3px;justify-items:start;background:var(--raised);border-radius:12px;padding:11px 13px 12px 48px}
+.schron li::before{content:counter(k);position:absolute;left:15px;top:9px;font:700 26px/1 var(--display);color:var(--buoy)}
+.schron b{font-size:17px}
+@media (min-width:700px){.sopts{grid-template-columns:1fr 1fr}}
+@media (min-width:900px){.shero{margin:-22px -22px 14px}.shero>.cart{aspect-ratio:240/92}}
 
 /* ---------- Zeitraffer ---------- */
 .imfilm #dock,.imfilm #tools,.imfilm .evs{display:none}
@@ -741,6 +774,77 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   </defs>
 </svg>
 
+<!-- Bilder der Clan-Geschichten im Linolschnitt-Stil, je Clan eine Szene (Präfix g-) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="g-erzsippe" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#3a2f3d"/><path d="M0 0h240v18q-22 12-44 0t-50 4-52-4-48 6-46-6z" fill="#1b161f"/>
+      <path d="M52 140V66a68 56 0 01136 0v74z" fill="#f7902a" fill-opacity=".28"/><path d="M64 140V70a56 48 0 01112 0v70z" fill="#5b4a53" stroke="#081c23" stroke-width="3"/>
+      <path d="M78 140V72a42 37 0 0184 0v68z" fill="#ffe9a8" stroke="#081c23" stroke-width="3"/>
+      <g fill="#ffc83d" stroke="#081c23" stroke-width="2.200"><path d="M78 128h84v12H78z"/><path d="M85 116h70v12H85z" fill="#ffd564"/><path d="M92 104h56v12H92z"/><path d="M98 92h44v12H98z" fill="#ffd564"/><path d="M103 80h34v12h-34z"/><path d="M107 69h26v11h-26z" fill="#ffd564"/></g>
+      <g fill="#98a3b2" stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M76 140v-19h23l2 19zM76 121v-17h15l3 17zM76 104V86l11-1 2 19zM77 86q0-9 5-16l9 5-4 10zM164 140v-13h-22l-3 13zM164 127v-18h-14l-2 18zM164 109V92h-9l-2 17z"/><path d="M116 137l14-6 12 7-3 8h-20z" fill="#7b8797"/><path d="M182 132l13-9 12 8-2 14h-20z" fill="#7b8797"/></g>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M28 140q0-26 16-30h12q14 5 14 30z" fill="#8a5a3c"/><path d="M39 92h22v12q-3 11-11 11t-11-11z" fill="#d99b72"/><path d="M38 100q-3 24 12 30 14-6 12-30-6 7-12 7t-12-7z" fill="#cf5a2a"/><path d="M36 94q0-18 14-18t14 18z" fill="#98a3b2"/></g><path d="M52 97h.1M59 97h.1" stroke="#081c23" stroke-width="3.500" stroke-linecap="round"/>
+      <path d="M66 126l20-28" stroke="#081c23" stroke-width="7" stroke-linecap="round"/><path d="M66 126l20-28" stroke="#cc7650" stroke-width="3.400" stroke-linecap="round"/><path d="M76 91l10-7 13 12-8 9z" fill="#c8d0da" stroke="#081c23" stroke-width="2.400" stroke-linejoin="round"/>
+      <path d="M120 60v-8M106 62l-5-7M134 62l5-7M20 50l8 5M208 46l10-5M214 78h12M12 82h12" stroke="#fff6d6" stroke-width="3" stroke-linecap="round"/>
+      <g stroke="#081c23" stroke-width="2.200" stroke-linejoin="round"><path d="M206 120l7-34 9 11 2 25z" fill="#bff3f1"/><path d="M221 124l8-22 8 8v16z" fill="#7fc0cd"/></g>
+    </symbol>
+
+    <symbol id="g-morgenflut" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#ff9f6b"/><path d="M0 0h240v34H0z" fill="#e5725e"/><circle cx="188" cy="58" r="22" fill="#fff3cf"/><path d="M0 70h240v70H0z" fill="#1b4f86"/><path d="M166 77h44M172 85h32" stroke="#ffe3a3" stroke-width="3" stroke-linecap="round"/>
+      <path d="M34 98q4-44 66-46 62 0 74 30 12 4 22-14-3-12-14-16 16-2 20 8 8-9 21-5-8 10-14 12-6 34-41 37z" fill="#2c6677" stroke="#081c23" stroke-width="3" stroke-linejoin="round"/><path d="M34 98q50 14 120 6-18 14-70 12-42-2-50-18z" fill="#a8d4ee" stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"/>
+      <path d="M56 87h.1" stroke="#081c23" stroke-width="8" stroke-linecap="round"/><path d="M56 86h.1" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M36 98q14 4 28 1" fill="none" stroke="#081c23" stroke-width="2.200" stroke-linecap="round"/>
+      <path d="M70 58q30-16 66 0-30 8-66 0z" fill="#a9d06b" stroke="#081c23" stroke-width="2.400"/><g stroke="#081c23" stroke-width="2.300" stroke-linejoin="round"><path d="M82 54V40M122 54V38M96 53V30" stroke-width="4"/><path d="M82 24l10 20H72zM122 20l11 22h-22z" fill="#4c9159"/><path d="M96 10l12 24H84z" fill="#3b7b50"/><path d="M99 50h17q-2 8-8 8t-9-8z" fill="#cc7650"/></g>
+      <path d="M50 50q-2-14-12-18M50 50q0-16 0-22M50 50q2-14 12-18" fill="none" stroke="#eef4ef" stroke-width="3.500" stroke-linecap="round"/>
+      <path d="M0 116q15-9 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0v24H0z" fill="#0c2f55"/><path d="M0 116q15-9 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0" fill="none" stroke="#a8d4ee" stroke-width="2.500"/>
+      <g transform="rotate(-24 190 118)" stroke="#081c23" stroke-width="2.400" stroke-linejoin="round"><path d="M168 108h34q8 2 9 7h9v7h-9q-1 5-9 7h-34q-7-2-7-10t7-11z" fill="#bff3f1"/><path d="M219 114h8v9h-8z" fill="#cc7650"/><path d="M172 112h26v13h-26z" fill="#fff6d6"/><path d="M176 121l6-5 5 4 6-6" fill="none" stroke="#e5394d"/></g>
+      <path d="M142 28q5-6 9 0 5-6 9 0M210 22q4-5 8 0 4-5 8 0" fill="none" stroke="#081c23" stroke-width="2.300" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="g-hainbund" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#23573a"/><circle cx="120" cy="58" r="78" fill="#5fa06b"/><circle cx="120" cy="58" r="50" fill="#8fcf8a"/>
+      <g fill="#16382a"><path d="M0 0h16l4 140H0zM34 0h11l3 140H30zM196 0h12l4 140h-20zM226 0h14v140h-20z"/></g>
+      <path d="M0 118q120-26 240 0v22H0z" fill="#0f2a20"/>
+      <path d="M66 126q30-12 30-44 0-26-24-40l8-6q16 8 26 20l-2-26h12l2 26q8-16 26-24l7 7q-22 14-22 40 0 34 34 47-48 12-97 0z" fill="#a8714e" stroke="#081c23" stroke-width="3" stroke-linejoin="round"/>
+      <g fill="#a9d06b" stroke="#081c23" stroke-width="2.800"><path d="M48 46q-14-20 8-28 6-18 28-12 16-14 36-2 20-12 36 3 22-4 26 13 18 10 4 27-14 10-28 1-10 10-26 2-14 8-26-1-14 10-28 0-18 8-30-3z"/></g><path d="M66 26q8-6 16 0M104 18q8-6 16 0M144 24q8-6 16 0M88 38q8-5 14 0M132 38q8-5 14 0" fill="none" stroke="#4c9159" stroke-width="3" stroke-linecap="round"/>
+      <g fill="none" stroke="#ffc83d" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"><path d="M106 76v12h8M106 76h7M106 82h6"/><path d="M126 78q-6-3-6 1.5 0 3 3 3.500t3 3.500q0 3.500-6 1.500M130 76v12M137 76l-6 6 6 6"/><path d="M103 95h36" stroke-dasharray="3 5"/></g>
+      <path d="M22 88h.1M32 88h.1M204 98h.1M213 98h.1M228 66h.1M236 66h.1M6 58h.1M14 58h.1" stroke="#ffc83d" stroke-width="6" stroke-linecap="round"/><path d="M22 88h.1M32 88h.1M204 98h.1M213 98h.1M228 66h.1M236 66h.1M6 58h.1M14 58h.1" stroke="#081c23" stroke-width="2.200" stroke-linecap="round"/>
+      <g stroke="#081c23" stroke-width="2.500" stroke-linejoin="round"><path d="M168 138q-2-34 14-42 18 8 16 42z" fill="#9a63f2"/><path d="M174 98q0 26 9 34 9-8 9-34z" fill="#eef4ef"/><circle cx="183" cy="94" r="8" fill="#a8714e"/><path d="M171 94q0-16 12-18 12 2 12 18-6-7-12-7t-12 7z" fill="#6a3bb8"/><circle cx="160" cy="110" r="6" fill="#e5394d"/></g><path d="M160 104v-4" stroke="#081c23" stroke-width="2" stroke-linecap="round"/><path d="M180 95h.1M187 95h.1" stroke="#081c23" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="g-kornmark" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#ffd98a"/><path d="M0 52q60-16 120-4t120-6v98H0z" fill="#ecc956"/><path d="M0 74q70-14 240-4v70H0z" fill="#d99b2e"/>
+      <path d="M12 74l10-20M30 72l8-18M202 70l-8-16M224 70l-6-18M60 68l5-13M176 67l-4-12" stroke="#b97a18" stroke-width="3" stroke-linecap="round"/>
+      <path d="M18 52V26l24-14 24 14v26z" fill="#e5394d" stroke="#081c23" stroke-width="2.800" stroke-linejoin="round"/><path d="M12 30l30-19 30 19" fill="none" stroke="#081c23" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 52V36h16v16z" fill="#fff6d6" stroke="#081c23" stroke-width="2.400"/>
+      <path d="M100 38q-8-10 0-18t0-18M122 34q-8-10 0-18t0-16M144 38q-8-10 0-18t0-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+      <path d="M96 124l-10 12M150 124l10 12M123 126v10" stroke="#081c23" stroke-width="7" stroke-linecap="round"/><path d="M92 136q6-14 12-3 6-16 14-2 8-14 14 1 8-12 14 4z" fill="#ff6464" stroke="#081c23" stroke-width="2.200" stroke-linejoin="round"/>
+      <path d="M76 60h94q8 58-22 66H98Q68 118 76 60z" fill="#46606a" stroke="#081c23" stroke-width="3" stroke-linejoin="round"/><ellipse cx="123" cy="60" rx="52" ry="12" fill="#2c4650" stroke="#081c23" stroke-width="3"/><ellipse cx="123" cy="61" rx="42" ry="8" fill="#f7902a"/><circle cx="106" cy="60" r="4" fill="#fff6d6"/><circle cx="126" cy="63" r="4.500" fill="#e5394d"/><circle cx="144" cy="60" r="3.500" fill="#a9d06b"/><path d="M88 82q3 24 14 32" fill="none" stroke="#98a3b2" stroke-width="4" stroke-linecap="round"/><path d="M71 74q-10 2-7 14 3 6 10 3M175 74q10 2 7 14-3 6-10 3" fill="none" stroke="#081c23" stroke-width="4.500"/>
+      <g stroke="#081c23" stroke-width="2.500" stroke-linejoin="round"><path d="M186 140q0-34 16-40h10q18 6 18 40z" fill="#f7902a"/><path d="M197 106h20l3 34h-26z" fill="#eef4ef"/><circle cx="207" cy="88" r="12" fill="#f0b98d"/><path d="M194 90q-3-19 13-19t13 19q-6-9-13-9t-13 9z" fill="#ffc83d"/><path d="M20 140q0-24 12-28h8q12 4 12 28z" fill="#3b7df0"/><circle cx="36" cy="102" r="9.500" fill="#d99b72"/><path d="M26 100q0-12 10-12t10 12z" fill="#7c3b22"/></g>
+      <path d="M192 112l-34-52M54 126l14-22" stroke="#081c23" stroke-width="7" stroke-linecap="round"/><path d="M192 112l-34-52M54 126l14-22" stroke="#cc7650" stroke-width="3.200" stroke-linecap="round"/><ellipse cx="71" cy="99" rx="5" ry="7" transform="rotate(30 71 99)" fill="#c8d0da" stroke="#081c23" stroke-width="2"/>
+      <path d="M203 88h.1M212 88h.1M33 103h.1M40 103h.1" stroke="#081c23" stroke-width="3.300" stroke-linecap="round"/><path d="M203 94q4 4 9 0M33 107q4 3 7 0" fill="none" stroke="#081c23" stroke-width="1.900" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="g-sturmwacht" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#2b2f55"/><path d="M0 0h240v26q-20 16-42 2-20 18-46 2-24 16-50 0-26 16-52 0-24 14-50-2z" fill="#15193a"/><path d="M20 34q20 12 40 2M150 36q24 10 44-2M96 40q14 6 26 0" fill="none" stroke="#5a62a0" stroke-width="3" stroke-linecap="round"/>
+      <path d="M126 0L98 44h20l-18 34 52-48h-22L152 0z" fill="#ffc83d" stroke="#081c23" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M200 20l-12 22h9l-8 18 22-26h-9l7-14zM40 24L30 44h8l-6 14 18-22h-8l6-12z" fill="#fff3cf"/>
+      <path d="M0 112q15-9 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0v28H0z" fill="#17305e"/><path d="M0 112q15-9 30 0t30 0" fill="none" stroke="#a8d4ee" stroke-width="2.500"/><path d="M182 114q14-8 28-1t30-1M176 126q16-8 34 0" fill="none" stroke="#a8d4ee" stroke-width="2.500"/>
+      <path d="M44 140l12-26 14-4 10-14 34-4 26 2 16 12 6 14 14 20z" fill="#98a3b2" stroke="#081c23" stroke-width="3" stroke-linejoin="round"/><path d="M70 112l10 6-4 14M112 94l-6 16 10 8-4 16M146 108l-8 10 8 12" fill="none" stroke="#5c6675" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <g stroke="#081c23" stroke-width="2.800" stroke-linejoin="round"><path d="M84 66q-22-6-20-28 14 2 22 16zM148 66q22-6 20-28-14 2-22 16z" fill="#fff6d6"/><path d="M80 94V74q0-30 36-30t36 30v20h-22V80l-14-6-14 6v14z" fill="#e5394d"/><path d="M78 74h76v9H78z" fill="#ffc83d"/><path d="M111 44h10v52h-10z" fill="#ffc83d"/></g><path d="M91 79h.1M141 79h.1M116 54h.1M116 66h.1" stroke="#081c23" stroke-width="3.500" stroke-linecap="round"/><path d="M94 91h8M130 91h8" stroke="#bff3f1" stroke-width="4" stroke-linecap="round"/>
+      <path d="M66 82l-9-3M168 80l9-4M70 94l-10 3M164 94l10 2" stroke="#ffe9a8" stroke-width="3.200" stroke-linecap="round"/>
+      <path d="M12 60l-6 16M30 74l-6 16M206 76l-6 16M228 60l-6 16M52 64l-5 13M190 60l-4 10" stroke="#7f88c4" stroke-width="2.200" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="g-sternleser" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#14264f"/><circle cx="104" cy="66" r="92" fill="#1d3a72"/>
+      <path d="M22 18h.1M44 46h.1M16 78h.1M196 16h.1M222 42h.1M178 40h.1M232 84h.1M60 12h.1M150 10h.1M206 66h.1" stroke="#fff6d6" stroke-width="4" stroke-linecap="round"/><path d="M212 18l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500zM30 26l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffc83d"/>
+      <circle cx="104" cy="66" r="52" fill="#46606a" stroke="#081c23" stroke-width="3.200"/><circle cx="104" cy="66" r="44" fill="#22424f" stroke="#22c3d3" stroke-width="2.200"/><path d="M72 88a40 40 0 0162 2" fill="none" stroke="#ffc83d" stroke-width="4" stroke-linecap="round"/><path d="M88 38a17 17 0 1010 27 14 14 0 01-10-27z" fill="#fff3cf"/>
+      <g fill="none" stroke="#22c3d3" stroke-width="1.600"><path d="M112 36l14 10 10 16-18 6-6-32M118 68l-8 14"/></g><path d="M112 36h.1M126 46h.1M118 68h.1M110 82h.1M76 74h.1M92 84h.1M100 30h.1M128 82h.1" stroke="#bff3f1" stroke-width="5.500" stroke-linecap="round"/><circle cx="137" cy="62" r="10" fill="#ff6464" fill-opacity=".45"/><path d="M137 62h.1" stroke="#ff6464" stroke-width="9" stroke-linecap="round"/><path d="M137 47v-6M150 56l6-3M151 68l6 3" stroke="#ff6464" stroke-width="2.800" stroke-linecap="round"/>
+      <path d="M0 124h240v16H0z" fill="#5a3a2a" stroke="#081c23" stroke-width="2.600"/><g stroke="#081c23" stroke-width="2.400" stroke-linejoin="round"><path d="M10 112h44v12H10z" fill="#e5394d"/><path d="M14 101h36v11H14z" fill="#22c3d3"/><path d="M18 91h30v10H18z" fill="#ffc83d"/><path d="M68 124q4-8 34-6v6zM138 124q-4-8-34-6v6z" fill="#fff6d6"/></g><path d="M28 91V78" stroke="#081c23" stroke-width="7"/><path d="M28 91V78" stroke="#fff6d6" stroke-width="3.600"/><path d="M28 62q6 7 0 14-6-7 0-14z" fill="#ffc83d" stroke="#081c23" stroke-width="1.800"/>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M172 124q0-30 18-36h14q22 6 24 36z" fill="#167f8c"/><path d="M185 90l12 16 12-16z" fill="#eef4ef"/><path d="M184 62h26v14q-3 15-13 15t-13-15z" fill="#c98f66"/><path d="M180 76q-6-32 17-33 23 1 17 34l-4 14q-1-16-4-22-10 1-19-4-4 6-3 24z" fill="#eef4ef"/><circle cx="190" cy="73" r="6" fill="#bff3f1"/><path d="M176 108l-24-26" stroke-width="8.500" stroke-linecap="round"/></g><path d="M176 108l-24-26" stroke="#167f8c" stroke-width="4.500" stroke-linecap="round"/><circle cx="150" cy="80" r="4.500" fill="#c98f66" stroke="#081c23" stroke-width="2"/><path d="M190 73h.1M204 73h.1" stroke="#081c23" stroke-width="3.800" stroke-linecap="round"/><path d="M193 83q5 2 8-1" fill="none" stroke="#081c23" stroke-width="1.900" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
 
 <div id="app">
   <header id="top">
@@ -787,6 +891,201 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <div id="tip" role="tooltip" hidden></div>
 
 <script>
+/* Eiland – Clan-Geschichten: je Clan drei Kapitel mit einer Entscheidung. Reine Texte und Wirkungen; angewendet werden sie in der Engine.
+   Aufbau: SAGEN[clan][kapitel] = { titel, text, wahl: [{ t Knopf, kostet: { weg: n }, zu: nächstes Kapitel, aus: [Ausgang, …] }] }
+   Ausgang: { p Chance in Prozent (nur bei zwei Ausgängen), text, fx }
+   fx: tok { karte: n } Marker auf diese Karte | frei n Marker nach Wahl | weg n Marker verlieren | res { rohstoff: n } | tech n Felder auf der Wissensscheibe
+       feld n Felder dazu | fest n Felder befestigen | barb n Plünderer vertreiben (zählt nicht für „4 Plünderer vertreiben“) | nebel n Gebiete zeigen | andere { karte: n } für alle anderen Clans | mod dauerhafter Vorteil
+   Im Spielstand steht je Spieler nur p.sage, eine Zahl je Kapitel: 2 × Wahl + Ausgang. */
+const EilandSagen = (() => {
+'use strict';
+/** Ab dieser Runde beginnt das jeweilige Kapitel, immer zu Beginn des eigenen Zugs. */
+const AT = [3, 7, 11];
+const SAGEN = {
+  erzsippe: {
+    a: { titel: 'Das Klopfen hinter der Mauer', text: 'Seit drei Nächten klopft es hinter der zugemauerten Treppe. Erst einmal, dann zweimal, dann dreimal. Die Lehrlinge wetten schon auf heute Nacht. Meister Brokk legt den Hammer auf den Tisch und sieht dich an.',
+      wahl: [
+        { t: 'Die Mauer aufbrechen', zu: 'b1', aus: [
+          { p: 60, text: 'Hinter den Steinen liegt eine Nische voller Werkzeug, älter als jeder Stollen und scharf wie am ersten Tag.', fx: { res: { eisen: 1 }, tok: { bau: 1 } } },
+          { p: 40, text: 'Die Mauer gibt nach, ein Stück Decke auch. Alle kommen heil heraus, ein Vorratskarren nicht. Aber der Weg zur Treppe ist frei.', fx: { weg: 1, tech: 1 } }] },
+        { t: 'Eine zweite Mauer davor ziehen', zu: 'b2', aus: [{ text: 'Die neue Mauer ist die schönste, die ihr je gebaut habt. Dahinter klopft es anerkennend.', fx: { tok: { bau: 1 }, fest: 2 } }] }] },
+    b1: { titel: 'Neunhundert warme Stufen', text: 'Die Treppe führt nicht in die Tiefe. Sie führt hinauf, obwohl über dem Stollen nur Fels sein dürfte, und jede Stufe ist warm. Auf halber Höhe sitzt eine Gestalt aus Stein, kaum kniehoch, und hält dir die offene Hand hin.',
+      wahl: [
+        { t: 'Etwas in die Hand legen', kostet: { weg: 1 }, zu: 'c1', aus: [{ text: 'Die Hand schließt sich. Als sie wieder aufgeht, liegt mehr darin als vorher.', fx: { res: { eisen: 1 }, tok: { bau: 2 } } }] },
+        { t: 'Vorbeigehen und alles vermessen', zu: 'c1', aus: [{ text: 'Neunhundert Stufen, alle auf ein Haar gleich hoch. Eure Baumeister schreiben mit, bis die Tinte ausgeht.', fx: { tech: 2 } }] }] },
+    b2: { titel: 'Lehrling Tove schreibt mit', text: 'Tove hat nachts ein Ohr an der Mauer gehabt und jeden Schlag notiert. Es ist ein Bauplan: sechs Takte Grundriss, vier Takte Dach. Brokk behauptet, er habe nie etwas gehört, und wird rot bis in den Bart.',
+      wahl: [
+        { t: 'Nach dem Plan bauen', zu: 'c2', aus: [{ text: 'Der Grundriss geht auf. Nur eine Tür führt nirgendwohin, und Tove besteht darauf, dass sie bleibt.', fx: { tok: { bau: 2 }, frei: 1 } }] },
+        { t: 'Zurückklopfen', zu: 'c1', aus: [
+          { p: 60, text: 'Lange Stille. Am Morgen lehnen zwei Brocken an der Mauer, sauber behauen, und ein Durchgang steht offen.', fx: { res: { eisen: 2 } } },
+          { p: 40, text: 'Jemand lacht. Danach arbeitet drei Tage lang niemand mehr mit dem Rücken zur Mauer. Am vierten steht ein Durchgang offen.', fx: { weg: 1 } }] }] },
+    c1: { titel: 'Die Halle ohne Dach', text: 'Ganz oben liegt eine Halle unter freiem Himmel. An der Wand stehen die Namen aller Meister der Sippe, auch die der ungeborenen. Hinter Brokks Namen ist Platz für einen Satz.',
+      wahl: [
+        { t: '„Er baute für alle.“', zu: null, aus: [{ text: 'Der Meißel gleitet, als wäre der Stein aus Butter. Seitdem gelingt den Baumeistern jeder Bogen beim ersten Versuch.', fx: { mod: { production: 1 } } }] },
+        { t: '„Er nahm den Schatz mit.“', zu: null, aus: [{ text: 'Die Wand seufzt und öffnet ein Fach. Brokk trägt den Kasten persönlich hinunter, neunhundert Stufen, und lässt niemanden helfen.', fx: { res: { eisen: 1 }, frei: 3 } }] }] },
+    c2: { titel: 'Der letzte Stein', text: 'Der Bau ist fast fertig, ein einziger Stein fehlt noch. Am Morgen sitzt er an seinem Platz, und keiner war es. Nun streitet die Sippe, was das Haus werden soll.',
+      wahl: [
+        { t: 'Eine Bauhütte', zu: null, aus: [{ text: 'Wer hier lernt, misst nie zweimal. Und die Tür ins Nirgendwo quietscht nur, wenn jemand pfuscht.', fx: { mod: { production: 1 } } }] },
+        { t: 'Ein Wachturm', zu: null, aus: [{ text: 'Der Turm sieht weiter, als er hoch ist. Nachts klopft er, wenn jemand kommt.', fx: { mod: { defense: 1 } } }] }] },
+  },
+  morgenflut: {
+    a: { titel: 'Eine Flasche im Netz', text: 'Im Netz eines Fischerboots hängt eine Flasche, darin eine Karte. Die Handschrift gehört Runas Großmutter, das Datum liegt in der nächsten Woche. Runa dreht die Karte dreimal um und grinst.',
+      wahl: [
+        { t: 'Sofort auslaufen', zu: 'b1', aus: [
+          { p: 60, text: 'Der Wind steht genau richtig, als hätte er gewartet. Unterwegs reißt der Nebel auf, und die Lotsen zeichnen Küsten ein, die auf keiner Karte stehen.', fx: { nebel: 1, tok: { handel: 2 } } },
+          { p: 40, text: 'Ein Sturm holt sich ein Fass Vorräte. Der Kurs stimmt trotzdem, und zwei Leute haben unterwegs das Rechnen nach Sternen gelernt.', fx: { weg: 1, tech: 2 } }] },
+        { t: 'Die Karte verkaufen', zu: 'b2', aus: [{ text: 'Ein Fremder mit großem Hut zahlt, ohne zu handeln. Das gefällt niemandem.', fx: { frei: 2 } }] }] },
+    b1: { titel: 'Die Insel, die mitfährt', text: 'Wo auf der Karte das Kreuz steht, ist nur Wasser. Dann hebt sich das Wasser, blinzelt und ist der Rücken eines Wals. Auf ihm wachsen Bäume, und zwischen den Bäumen liegt ein altes Boot des Hauses.',
+      wahl: [
+        { t: 'Das Boot bergen', zu: 'c1', aus: [{ text: 'Der Rumpf ist dicht, die Ladung trocken. Der Wal hält beim Abladen höflich still.', fx: { res: { salz: 1 }, frei: 1 } }] },
+        { t: 'Dem Wal ein Lied singen', zu: 'c1', aus: [
+          { p: 60, text: 'Er kennt die zweite Stimme. Bis zum Morgen haben die Lotsen jede Strömung notiert, die er besingt.', fx: { tech: 3 } },
+          { p: 40, text: 'Er taucht ab, mitten im Refrain. Alle sind nass, und Runa sagt, es lag am Tenor.', fx: { tok: { handel: 1 } } }] }] },
+    b2: { titel: 'Der Mann mit dem Hut', text: 'Der Käufer steht wieder am Kai, nass bis zur Krempe. Die Karte habe ihn im Kreis geführt, sagt er, genau bis vor eure Tür. Er will sein Geld zurück oder eine Lotsin.',
+      wahl: [
+        { t: 'Das Geld zurückgeben', kostet: { weg: 1 }, zu: 'c2', aus: [{ text: 'So viel Anstand hat er nicht erwartet. Er leert seine Taschen auf den Tisch und fragt, ob ihr einen Teilhaber sucht.', fx: { res: { salz: 1, perlen: 1 } } }] },
+        { t: 'Ihm eine Lotsin leihen', zu: 'c1', aus: [{ text: 'Nach neun Tagen kommt sie allein zurück, mit seinem Hut und einer viel besseren Karte.', fx: { tech: 2 } }] }] },
+    c1: { titel: 'Großmutters letzter Hafen', text: 'Am Ende der Route liegt eine Bucht mit genau einem Haus. Der Tisch ist gedeckt, der Tee noch heiß. Auf dem Zettel steht: „Bin nur kurz weiter. Nehmt euch, was ihr braucht.“',
+      wahl: [
+        { t: 'Das Logbuch nehmen', zu: null, aus: [{ text: 'Jede Seite eine Abkürzung. Auf der letzten steht nur: „Weiter.“', fx: { mod: { caravanMove: 1, tradeEvent: 1 } } }] },
+        { t: 'Die Schatulle nehmen', zu: null, aus: [{ text: 'Sie ist voller Münzen aus Ländern, von denen noch niemand gehört hat. Der Papagei auf dem Schrank zählt laut mit.', fx: { res: { perlen: 1 }, frei: 4 } }] }] },
+    c2: { titel: 'Ein Kontor für den Kreisfahrer', text: 'Der Mann mit dem Hut will bleiben. Er kennt jeden Hafen, wenn auch nur, weil er an allen zweimal vorbeigekommen ist. Runa überlässt dir die Verhandlung.',
+      wahl: [
+        { t: 'Mit ihm ein Kontor gründen', zu: null, aus: [{ text: 'Seine Rundreise heißt jetzt Handelsroute. Er kommt pünktlich zu jedem Markttag, aus immer derselben Richtung.', fx: { mod: { tradeEvent: 2 } } }] },
+        { t: 'Ihm ein Schiff verkaufen', zu: null, aus: [{ text: 'Er zahlt gut und segelt los. Ihr stellt schon einmal einen Stuhl an den Kai.', fx: { frei: 4 } }] }] },
+  },
+  hainbund: {
+    a: { titel: 'Ein Name zu früh', text: 'In der Rinde der großen Eiche wächst ein neuer Name. Es ist der von Eskil, und Eskil steht daneben und isst einen Apfel. „Da hat sich wohl jemand verschrieben“, sagt er.',
+      wahl: [
+        { t: 'Moos über den Namen pflanzen', zu: 'b1', aus: [{ text: 'Das Moos wächst schneller, als es sollte. Am Abend hat es auch gleich die nächste Lichtung mitgenommen.', fx: { feld: 1, tok: { kultur: 1 } } }] },
+        { t: 'Die Eiche fragen', zu: 'b2', aus: [
+          { p: 60, text: 'Sie antwortet. Es dauert elf Tage, aber es sind kluge elf Tage.', fx: { tech: 2, tok: { kultur: 1 } } },
+          { p: 40, text: 'Sie wirft Eskil eine Eichel an den Kopf. Er hält das für ein gutes Zeichen und steckt sie ein.', fx: { tok: { kultur: 1 } } }] }] },
+    b1: { titel: 'Gelbe Augen am Waldrand', text: 'Seit das Moos über dem Namen liegt, folgen Eskil gelbe Augen. Sie tun nichts. Sie zählen nur leise mit, wenn er Stufen steigt.',
+      wahl: [
+        { t: 'Ihnen Futter hinstellen', kostet: { weg: 1 }, zu: 'c1', aus: [{ text: 'Die Schüssel ist am Morgen leer und abgewaschen. In der Ferne hört man Plünderer rennen, sehr schnell und in die falsche Richtung.', fx: { barb: 1, feld: 1 } }] },
+        { t: 'Laut mitzählen', zu: 'c2', aus: [{ text: 'Bei siebenundvierzig verzählen sie sich und fangen beleidigt von vorn an. Eskil hat jetzt Zeit.', fx: { tech: 1, frei: 1 } }] }] },
+    b2: { titel: 'Die Eiche will umziehen', text: 'Nicht weit, nur ein Stück nach Süden, wegen des Lichts. Dreihundert Leute mit Schaufeln stehen bereit, und niemand will den ersten Stich tun.',
+      wahl: [
+        { t: 'Vorsichtig umpflanzen', zu: 'c2', aus: [
+          { p: 60, text: 'In der Nacht hilft jemand mit. Am Morgen steht die Eiche in der Sonne, und der Wald ist ihr gefolgt.', fx: { feld: 2 } },
+          { p: 40, text: 'Sie kippt, sie flucht, sie steht. Der Vorratsschuppen steht nicht mehr.', fx: { feld: 1, weg: 1 } }] },
+        { t: 'Nur einen Ableger setzen', zu: 'c1', aus: [{ text: 'Der Ableger wächst in einer Woche haushoch. Die Eiche tut, als sähe sie es nicht.', fx: { feld: 1, fest: 2 } }] }] },
+    c1: { titel: 'Der Wald rückt vor', text: 'Über Nacht stehen die Bäume drei Schritte näher. Sie wollten nur nachsehen, wie es euch geht, erklärt Eskil. Nun warten sie, ein wenig vorgebeugt.',
+      wahl: [
+        { t: 'Sie dürfen weiterwachsen', zu: null, aus: [{ text: 'Seither findet der Hainbund überall einen Pfad, auch dort, wo gestern noch Fels war.', fx: { mod: { cultureReach: 1 } } }] },
+        { t: 'Sie sollen Wache stehen', zu: null, aus: [{ text: 'Sie richten sich auf. Wer jetzt mit einer Fackel kommt, hört hinter sich ein Knarren.', fx: { mod: { defense: 1 } } }] }] },
+    c2: { titel: 'Eskils zweiter Frühling', text: 'Der Name ist aus der Rinde verschwunden. Dafür treibt Eskils Bart Knospen. Er fühlt sich ausgezeichnet und fragt, wo er Wurzeln schlagen soll.',
+      wahl: [
+        { t: 'Mitten im Dorf', zu: null, aus: [{ text: 'Die Kinder klettern auf ihm herum, und er erzählt. Wer ihm zuhört, findet sich in jedem Gelände zurecht.', fx: { mod: { cultureReach: 1 } } }] },
+        { t: 'Am Rand des Reichs', zu: null, aus: [{ text: 'Am nächsten Morgen ist der Rand des Reichs ein gutes Stück weiter draußen.', fx: { feld: 2, frei: 2 } }] }] },
+  },
+  kornmark: {
+    a: { titel: 'Der Topf aus dem Hungerjahr', text: 'Heddas großer Topf ist wieder da. Er steht hinter der Scheune, und er ist voll, obwohl niemand gekocht hat. Am Tor warten schon Leute aus allen Clans. Sie haben Löffel dabei.',
+      wahl: [
+        { t: 'Alle an den Tisch bitten', zu: 'b1', aus: [{ text: 'Es reicht für jeden, sogar für Nachschlag. Beim Abschied drückt euch jeder etwas in die Hand.', fx: { frei: 4, andere: { handel: 1 } } }] },
+        { t: 'Erst einmal selbst essen', zu: 'b2', aus: [{ text: 'Es schmeckt nach früher. Draußen klappern die Löffel, dann wird es still.', fx: { frei: 3 } }] }] },
+    b1: { titel: 'Das Buch der Gefallen', text: 'Nach dem Fest schlägt Hedda ihr Buch auf. Vierhundert Portionen, jede unterschrieben. „So“, sagt sie und leckt den Daumen an, „jetzt wird geblättert.“',
+      wahl: [
+        { t: 'Gefallen einfordern', zu: 'c2', aus: [{ text: 'Sie kommen alle, manche sogar gern. Bis zum Abend ist der Hof voll.', fx: { res: { salz: 1 }, frei: 2 } }] },
+        { t: 'Die Seite herausreißen', zu: 'c1', aus: [
+          { p: 60, text: 'Es spricht sich herum. Eine Woche lang findet ihr jeden Morgen Geschenke vor dem Tor.', fx: { res: { salz: 1, bernstein: 1 } } },
+          { p: 40, text: 'Geschenke gibt es keine. Aber ein Lied, und es hat elf Strophen.', fx: { tok: { kultur: 2 } } }] }] },
+    b2: { titel: 'Der Topf schmollt', text: 'Seit ihr allein gegessen habt, kocht er nur noch Rüben. Morgens, mittags, abends. Hedda sagt, er sei beleidigt, und hat ihm eine Wolldecke umgelegt.',
+      wahl: [
+        { t: 'Ihm ein Fest ausrichten', kostet: { weg: 1 }, zu: 'c1', aus: [{ text: 'Mit Musik, mit Gästen, mit einer Rede. Beim dritten Lied riecht es plötzlich nach Braten.', fx: { frei: 3 } }] },
+        { t: 'Die Rüben verkaufen', zu: 'c2', aus: [{ text: 'Rüben, sagt Hedda, sind Gold, das noch nichts davon weiß. Am Abend ist der Karren leer.', fx: { tok: { handel: 2, bau: 1 } } }] }] },
+    c1: { titel: 'Der längste Tisch', text: 'Der Tisch auf den Feldern reicht inzwischen bis zum Horizont. Am anderen Ende soll es schon Nachtisch geben. Die Köche fragen, wie es weitergeht.',
+      wahl: [
+        { t: 'An jedem Markttag decken', zu: null, aus: [{ text: 'Wer satt ist, feilscht schlecht. Hedda nennt das Gastfreundschaft.', fx: { mod: { tradeEvent: 2 } } }] },
+        { t: 'Einmal richtig feiern', zu: null, aus: [{ text: 'Drei Tage, vier Nächte. Danach fehlen zwei Zäune, und auf dem Hof stehen mehr Ochsen als vorher.', fx: { frei: 5 } }] }] },
+    c2: { titel: 'Zwei Ochsen und ein Vertrag', text: 'Ein Kaufmann will Heddas Buch kaufen, samt Einband. Er bringt zwei Ochsen mit, einen Vertrag und keine Ahnung, mit wem er hier redet.',
+      wahl: [
+        { t: 'Das Buch behalten', zu: null, aus: [{ text: 'Er geht mit leeren Händen und einem Eintrag auf Seite 212. Das zahlt sich aus, Markttag für Markttag.', fx: { mod: { tradeEvent: 2 } } }] },
+        { t: 'Den Vertrag umschreiben', zu: null, aus: [
+          { p: 60, text: 'Er unterschreibt alles. Auch die Stelle mit den Ochsen.', fx: { res: { salz: 1 }, frei: 5 } },
+          { p: 40, text: 'Er kann doch lesen. Ihr einigt euch auf einen halben Ochsen und trennt euch höflich.', fx: { frei: 2 } }] }] },
+  },
+  sturmwacht: {
+    a: { titel: 'Der leere Helm', text: 'Nach der Gewitternacht steht auf den Klippen nur ein Helm. Er ist warm und brummt, und wer ihn anfasst, riecht nach Regen. Die Kriegerin, die dort wachen sollte, sitzt im Gasthaus und weiß von nichts.',
+      wahl: [
+        { t: 'Den Helm aufsetzen', zu: 'b1', aus: [
+          { p: 60, text: 'Es blitzt, und irgendwo auf der Insel hat ein Lager plötzlich kein Dach mehr.', fx: { barb: 1, tok: { wehr: 1 } } },
+          { p: 40, text: 'Die Haare stehen drei Tage lang ab. Sonst passiert nichts, aber alle haben Respekt.', fx: { tok: { wehr: 2 } } }] },
+        { t: 'Ihn auf der Klippe lassen', zu: 'b2', aus: [{ text: 'In der nächsten Nacht wacht er allein. Kein Boot traut sich in die Bucht.', fx: { tok: { wehr: 1 }, fest: 2 } }] }] },
+    b1: { titel: 'Donner auf Bestellung', text: 'Der Helm gibt Antworten. Fragt man nach dem Wetter, donnert es. Heute hat Torvald nach dem Feind gefragt, und seit einer Stunde schlägt der Blitz immer in dieselbe Stelle ein.',
+      wahl: [
+        { t: 'Dem Blitz folgen', zu: 'c1', aus: [{ text: 'Er hat recht behalten. Unterwegs riecht es angebrannt, und die Plünderer winken mit etwas Weißem.', fx: { barb: 1, frei: 1 } }] },
+        { t: 'Den Helm um Ruhe bitten', zu: 'c2', aus: [{ text: 'Er schweigt so gründlich, dass man die Wellen hört. Die Wacht nutzt die Zeit und baut.', fx: { fest: 2, tech: 1 } }] }] },
+    b2: { titel: 'Wer löst den Helm ab?', text: 'Der Helm wacht seit Wochen, ohne Pause und ohne Klage. Die Jungen wollen ihn ablösen. Torvald, den damals niemand abgelöst hat, sieht lange aufs Meer.',
+      wahl: [
+        { t: 'Reihum Wache halten', zu: 'c2', aus: [{ text: 'Niemand steht mehr allein dort oben. Es gibt jetzt sogar einen Plan, und Torvald hat ihn unterschrieben.', fx: { fest: 3, tok: { wehr: 1 } } }] },
+        { t: 'Torvald geht selbst', zu: 'c1', aus: [
+          { p: 60, text: 'Am Morgen sitzen beide nebeneinander und schweigen zufrieden. Jenseits der Bucht ist ein Lager verlassen.', fx: { barb: 1, tok: { wehr: 1 } } },
+          { p: 40, text: 'Er schläft ein. Er sagt, der Helm habe angefangen.', fx: { tok: { wehr: 1 } } }] }] },
+    c1: { titel: 'Die vierte Nacht', text: 'Torvald steht wieder auf den Klippen, zum vierten Mal in seinem Leben. Der Donner kommt näher, setzt sich neben ihn und fragt, was er sich wünscht.',
+      wahl: [
+        { t: 'Einen Blitz für die Speere', zu: null, aus: [{ text: 'Die Spitzen knistern, wenn es ernst wird. Wer sie poliert, trägt besser Handschuhe.', fx: { mod: { attack: 1 } } }] },
+        { t: 'Ein Dach für die Klippen', zu: null, aus: [{ text: 'Der Donner lacht so laut, dass zwei Felsen verrutschen. Sie liegen jetzt genau richtig.', fx: { mod: { defense: 1 } } }] }] },
+    c2: { titel: 'Der Gesang der Klippen', text: 'Im Sturm singen die Klippen neuerdings mit. Es klingt nach einem Marsch, und jenseits der Bucht packen die ersten Plünderer. Die Wacht steht schon in Stiefeln da.',
+      wahl: [
+        { t: 'Sofort losmarschieren', zu: null, aus: [{ text: 'Nach der zweiten Strophe ist das Lager leer. Man lässt euch sogar das Frühstück da.', fx: { barb: 1, frei: 3 } }] },
+        { t: 'Den Marsch aufschreiben', zu: null, aus: [{ text: 'Wer ihn singt, geht schneller, steht fester und trifft besser. Nur die Töne stimmen selten.', fx: { mod: { attack: 1 } } }] }] },
+  },
+  sternleser: {
+    a: { titel: 'Ein Punkt zu viel', text: 'Ylva zählt jeden Abend die Punkte auf der Scheibe. Heute ist es einer mehr. Er sitzt genau dort, wo euer Haus steht.',
+      wahl: [
+        { t: 'Den Punkt berechnen', zu: 'b1', aus: [{ text: 'Vier Tafeln, zwei Nächte, ein zerbrochener Zirkel. Dann stimmt die Zahl, und niemand freut sich.', fx: { tech: 2 } }] },
+        { t: 'Vor die Tür gehen', zu: 'b2', aus: [
+          { p: 60, text: 'Im Gemüsebeet liegt ein kleiner Stern, noch heiß und etwas verlegen. Ihr nehmt ihn mit hinein.', fx: { res: { perlen: 1 }, tok: { wissen: 2 } } },
+          { p: 40, text: 'Nichts. Nur die halbe Bibliothek, die auch nachsehen wollte. Es wird ein langes Gespräch.', fx: { tok: { wissen: 1 } } }] }] },
+    b1: { titel: 'Ylva isst einen Zettel', text: 'Die Rechnung geht auf, und das ist das Problem: Die Nacht auf der Scheibe kommt bald. Ylva hat das Datum auf einen Zettel geschrieben und den Zettel dann gegessen.',
+      wahl: [
+        { t: 'Trotzdem alle einweihen', zu: 'c1', aus: [{ text: 'Von der ganzen Insel kommen Leute mit Fragen. Einige davon sind so gut, dass ihr sie behaltet.', fx: { tech: 3, andere: { wissen: 1 } } }] },
+        { t: 'Das Geheimnis hüten', zu: 'c2', aus: [{ text: 'Ihr verriegelt die Fenster und arbeitet weiter. Niemand fragt, warum plötzlich alle so freundlich sind.', fx: { frei: 2 } }] }] },
+    b2: { titel: 'Etwas blinkt im Regal', text: 'Seit jenem Abend blinkt es zwischen den Büchern. Kurz, lang, kurz. Die Schüler haben drei Wörter übersetzt: „wie“, „geht“ und „Schlafen“.',
+      wahl: [
+        { t: 'Antworten', zu: 'c1', aus: [
+          { p: 60, text: 'Es fragt weiter, die ganze Nacht. Wer so gefragt wird, versteht am Ende selbst mehr.', fx: { tech: 3 } },
+          { p: 40, text: 'Die Antwort lautete offenbar etwas anderes als gedacht. Es blinkt jetzt gekränkt.', fx: { tech: 1 } }] },
+        { t: 'Einen Vorhang davor hängen', zu: 'c2', aus: [{ text: 'Hinter dem Stoff leuchtet es weiter, nur gemütlicher. Der Lesesaal war nie so voll.', fx: { tok: { wissen: 2, kultur: 1 } } }] }] },
+    c1: { titel: 'Die vorhergesagte Nacht', text: 'Der Himmel gleicht der Scheibe, Punkt für Punkt. Dann erlischt ein Licht nach dem anderen, bis nur eines bleibt, und das wird größer. Ylva hält dir wortlos das Fernrohr hin.',
+      wahl: [
+        { t: 'Alles mitschreiben', zu: null, aus: [{ text: 'Am Morgen ist der Himmel wie immer und das Buch voll. Ihr werdet lange brauchen, es zu verstehen, aber jede Seite hilft.', fx: { mod: { techExtra: 1 } } }] },
+        { t: 'Ein Feuer anzünden und winken', zu: null, aus: [
+          { p: 60, text: 'Das Licht winkt zurück. Dann regnet es, sanft und glitzernd, bis die Körbe voll sind.', fx: { res: { perlen: 1 }, frei: 4 } },
+          { p: 40, text: 'Es bleibt kurz stehen, überlegt und zieht weiter. Immerhin habt ihr jetzt ein sehr schönes Feuer.', fx: { frei: 2 } }] }] },
+    c2: { titel: 'Das Bett im Lesesaal', text: 'Eure Gelehrten haben seit Wochen nicht geschlafen, aus Prinzip. Heute früh steht ein Bett zwischen den Regalen, frisch bezogen, mit Sternenmuster. Niemand hat es bestellt.',
+      wahl: [
+        { t: 'Das Bett erforschen', zu: null, aus: [{ text: 'Man muss sich dafür hineinlegen. Die besten Einfälle kommen nun kurz vor dem Aufwachen.', fx: { mod: { techExtra: 1 } } }] },
+        { t: 'Alle schlafen schicken', zu: null, aus: [{ text: 'Sechzehn Stunden Stille. Danach reden alle gleichzeitig, und alle haben recht.', fx: { frei: 4 } }] }] },
+  },
+};
+const VORTEIL = {
+  production: n => `+${n} Produktion beim Bau von Weltwundern`, defense: n => `+${n} Kampfwert bei jeder Verteidigung`, attack: n => `+${n} Kampfwert bei eigenen Angriffen`, caravanMove: n => `Händler ziehen ${n} Feld weiter`,
+  tradeEvent: n => `+${n} Handelsmarker an jedem Markttag`, cultureReach: n => `Für Kultur gilt jedes Gelände als ${n} Stufe leichter`, techExtra: n => `Wissen rückt ${n} Feld weiter vor`,
+};
+
+/** Die bisher erlebten Kapitel: [{ kap, wahl, aus }]. Bricht ab, sobald ein Eintrag nicht passt. */
+function weg(clan, sage) {
+  const S = SAGEN[clan], out = []; let id = 'a';
+  if (S && Array.isArray(sage)) for (const e of sage) {
+    const kap = id && S[id], wahl = kap && Number.isInteger(e) && e >= 0 ? kap.wahl[e >> 1] : null, aus = wahl && wahl.aus[e & 1];
+    if (!aus) break;
+    out.push({ kap, wahl, aus }); id = wahl.zu;
+  }
+  return out;
+}
+/** Das nächste Kapitel oder null, wenn die Geschichte zu Ende ist. */
+function naechstes(clan, sage) {
+  const w = weg(clan, sage), id = w.length ? w[w.length - 1].wahl.zu : 'a';
+  return id ? SAGEN[clan][id] : null;
+}
+/** Nur gültige Einträge, für Spielstände vom Online-Tisch. */
+const clean = (clan, sage) => (Array.isArray(sage) ? sage.slice(0, weg(clan, sage).length) : []);
+return { AT, SAGEN, VORTEIL, weg, naechstes, clean };
+})();
+
 /* Eiland – Regel-Engine (Grundspiel und Erweiterung „Neuland“).
    Reiner Zustand + Aktionen, keine DOM-Zugriffe. Der Zustand ist reines JSON,
    damit er gespeichert, zurückgenommen und später synchronisiert werden kann.
@@ -992,6 +1291,7 @@ function mods(g, pid) {
   add(CLANS[p.clan].mod);
   for (const k of hexKeys(g)) { const c = g.hex[k].city; if (c && c.o === pid && c.w) add(WONDER[c.w].mod); }
   for (const i of p.towns) add(TOWNS[g.towns[i].def].mod);
+  if (p.sage && p.sage.length) for (const s of EilandSagen.weg(p.clan, p.sage)) if (s.aus.fx.mod) add(s.aus.fx.mod);
   return m;
 }
 const tokenCap = (g, pid) => 3 + mods(g, pid).tokenCap;
@@ -1136,6 +1436,7 @@ function newGame(cfg) {
     towns: [], nats: [], barbs: [], market: {}, disc: {}, victory: [], ev: 0, log: [], queue: [], res: null,
     winner: null, combatLog: null, eventLog: null, seq: 0,
   };
+  if (cfg.sagen) { g.sagen = true; g.sageLog = null; }      // Clan-Geschichten nur auf Wunsch; ohne sie ändert sich kein Würfelwurf
   cfg.players.forEach((pc, i) => {
     const c = CLANS[pc.clan];
     if (!c) throw new Error('Unbekannter Clan');
@@ -1146,6 +1447,7 @@ function newGame(cfg) {
       tech: 0, top: false, res: { bernstein: 0, perlen: 0, salz: 0, eisen: 0 }, natUsed: [],
       car: [null], towns: [], pacts: [], kills: 0, done: Array(x ? 5 : 3).fill(false),
     };
+    if (g.sagen) p.sage = [];
     if (x) { p.row.unshift('land'); p.arm = [null]; p.gov = null; p.explored = 0; }
     g.players.push(p);
   });
@@ -1432,6 +1734,61 @@ function autoFinish(g) {
   if (fin) finishRes(g);
 }
 
+// ---------- Clan-Geschichten ----------
+/** Beginnt für den Spieler am Zug jetzt ein Kapitel? */
+function sageDue(g) {
+  const p = cur(g), at = g.sagen && p.sage ? EilandSagen.AT[p.sage.length] : null;
+  return at != null && g.round >= at && !!EilandSagen.naechstes(p.clan, p.sage);
+}
+const tokens = (g, pid) => T(g).reduce((s, t) => s + P(g, pid).tok[t], 0);
+/** Das offene Kapitel: { pid, kap, frei: je Wahl, ob sie bezahlbar ist }. */
+function sageNow(g) {
+  const q = g.queue[0]; if (!q || q.k !== 'sage') return null;
+  const kap = EilandSagen.naechstes(P(g, q.pid).clan, P(g, q.pid).sage);
+  return { pid: q.pid, kap, frei: kap.wahl.map(w => !w.kostet || tokens(g, q.pid) >= w.kostet.weg) };
+}
+/** Wendet die Wirkungen eines Ausgangs an und beschreibt, was wirklich geschehen ist. Was nicht geht, wird zu 1 Handelsmarker. */
+function sageApply(g, pid, fx) {
+  const p = P(g, pid), lines = [], home = cityKeys(g, pid).find(k => g.hex[k].city.cap) || '0,0';
+  const near = ks => ks.sort((a, b) => dist(a, home) - dist(b, home));
+  let free = fx.frei || 0;
+  const instead = (n, why) => { if (n > 0) { free += n; lines.push(why); } };
+  if (fx.weg) { const n = loseTokens(g, pid, fx.weg); lines.push(n ? `${n} Handelsmarker verloren` : 'Es gab nichts zu verlieren'); }
+  for (const t in fx.tok || {}) { const n = gainFixed(g, pid, t, fx.tok[t]); if (n) lines.push(`${n} Handelsmarker auf ${TYPE_NAME[t].replace('\u00AD', '')}`); free += fx.tok[t] - n; }
+  for (const r in fx.res || {}) { p.res[r] += fx.res[r]; lines.push(`${fx.res[r]} ${RES[r].name}`); }
+  if (fx.feld) {
+    let n = 0;
+    for (; n < fx.feld; n++) {
+      const ks = near(hexKeys(g).filter(k => !g.hex[k].res && g.hex[k].nat == null && !p.car.includes(k) && okCulture(g, pid, k, { reach: 5, adj: 'any' })));
+      const k = ks.find(y => p.clan === 'hainbund' && g.hex[y].t === 'wald') || ks[0];
+      if (!k) break;
+      g.hex[k].owner = pid; g.hex[k].rf = false;
+    }
+    if (n) lines.push(n === 1 ? '1 neues Feld gehört zu deinem Gebiet' : `${n} neue Felder gehören zu deinem Gebiet`);
+    instead(fx.feld - n, 'Neben deinem Gebiet ist kein Feld mehr frei');
+  }
+  if (fx.fest) {
+    const ks = near(hexKeys(g).filter(k => g.hex[k].owner === pid && !g.hex[k].rf)).slice(0, fx.fest);
+    for (const k of ks) g.hex[k].rf = true;
+    if (ks.length) lines.push(ks.length === 1 ? '1 Marker befestigt' : `${ks.length} Marker befestigt`); else instead(1, 'Es gibt nichts zu befestigen');
+  }
+  if (fx.barb) {
+    const bs = g.barbs.filter(b => b.pos != null && !g.hex[b.pos].fog).sort((a, b) => dist(a.pos, home) - dist(b.pos, home)).slice(0, fx.barb);
+    for (const b of bs) b.pos = null;      // zählt nicht für die Siegkarte, die verlangt eigene Kämpfe
+    if (bs.length) lines.push('1 Plünderer in deiner Nähe vertrieben'); else instead(1, 'Es sind keine Plünderer zu sehen');
+  }
+  if (fx.nebel) {
+    const k = near(hexKeys(g).filter(y => g.hex[y].fog && g.hex[y].reg != null))[0];
+    if (k) { reveal(g, g.hex[k].reg); lines.push('1 Gebiet im Nebel ist jetzt sichtbar'); } else instead(1, 'Es liegt kein Nebel mehr über der Insel');
+  }
+  if (fx.tech) { advance(g, pid, fx.tech); lines.push(`${fx.tech} ${fx.tech === 1 ? 'Feld' : 'Felder'} auf der Wissensscheibe vor`); }
+  for (const t in fx.andere || {}) { for (const o of g.players) if (o.id !== pid) gainFixed(g, o.id, t, fx.andere[t]); lines.push(`Alle anderen: ${fx.andere[t]} Handelsmarker auf ${TYPE_NAME[t]}`); }
+  for (const m in fx.mod || {}) lines.push(`Dauerhaft: ${EilandSagen.VORTEIL[m](fx.mod[m])}`);
+  free = Math.min(free, room(g, pid));
+  if (free > 0) { gainFree(g, pid, free, 'Geschichte'); lines.push(`${free} Handelsmarker nach Wahl`); }
+  return lines;
+}
+
 // ---------- Rundenende ----------
 function loseTokens(g, pid, n) {
   const d = P(g, pid); let lost = 0;
@@ -1518,7 +1875,7 @@ function settle(g) {
         if (q.n <= 0) { g.queue.shift(); continue; }
         g.phase = 'token'; return;
       }
-      if (q.k === 'gov') { g.phase = 'gov'; return; }
+      if (q.k === 'gov' || q.k === 'sage') { g.phase = q.k; return; }
       if (!T(g).some(t => pl.lvl[t] < q.level)) {
         g.queue.shift(); g.queue.unshift({ k: 'token', pid: q.pid, n: 1, why: 'Erkenntnis' });
         continue;
@@ -1528,13 +1885,14 @@ function settle(g) {
     if (g.cont === 'resolve') { g.phase = 'resolve'; return; }
     if (g.cont === 'confirm') { g.phase = 'confirm'; return; }
     if (g.cont === 'afterEvent') { g.cont = null; g.round++; }
+    if (sageDue(g)) { g.queue.push({ k: 'sage', pid: cur(g).id }); continue; }
     g.phase = 'choose'; return;
   }
 }
 
 /** Wer muss gerade handeln? */
 function actor(g) {
-  if (g.phase === 'token' || g.phase === 'upgrade' || g.phase === 'gov') return g.queue[0].pid;
+  if (g.phase === 'token' || g.phase === 'upgrade' || g.phase === 'gov' || g.phase === 'sage') return g.queue[0].pid;
   if (g.phase === 'resolve' && g.res && g.res.combat && g.res.combat.stage === 'def') return g.res.combat.def;
   return cur(g).id;
 }
@@ -1764,6 +2122,20 @@ function doAct(g, a) {
       g.queue.shift();
       return;
     }
+    case 'sage': {
+      if (g.phase !== 'sage') return 'Jetzt nicht möglich.';
+      const s = sageNow(g), w = s.kap.wahl[a.o], pl = P(g, s.pid);
+      if (!w) return 'Unbekannte Wahl.';
+      if (!s.frei[a.o]) return 'Dafür fehlen dir Handelsmarker.';
+      g.queue.shift();
+      const j = w.aus.length > 1 && rnd(g) * 100 >= w.aus[0].p ? 1 : 0, out = w.aus[j];
+      if (w.kostet) loseTokens(g, s.pid, w.kostet.weg);
+      const lines = sageApply(g, s.pid, out.fx);
+      pl.sage = pl.sage.concat(2 * a.o + j);
+      g.sageLog = { id: ++g.seq, pid: s.pid, n: pl.sage.length - 1, tech: out.fx.tech || 0, lines, round: g.round };
+      log(g, s.pid, `erlebt „${s.kap.titel}“ und entscheidet: ${w.t.replace(/[„“]|\.(?=“)/g, '')}. ${lines.join(', ')}.`);
+      return;
+    }
     case 'end': {
       if (g.phase !== 'confirm') return 'Jetzt nicht möglich.';
       endTurn(g); return;
@@ -1789,6 +2161,7 @@ function legal(g) {
   else if (g.phase === 'token') { const q = g.queue[0], pl = P(g, q.pid), cap = tokenCap(g, q.pid); for (const t of T(g)) if (pl.tok[t] < cap) out.push({ t: 'token', card: t }); }
   else if (g.phase === 'upgrade') { const q = g.queue[0], pl = P(g, q.pid); for (const t of T(g)) if (pl.lvl[t] < q.level) out.push({ t: 'upgrade', card: t }); }
   else if (g.phase === 'gov') { for (const t of govOptions(g, g.queue[0].pid)) out.push({ t: 'gov', card: t }); out.push({ t: 'gov', card: null }); }
+  else if (g.phase === 'sage') sageNow(g).frei.forEach((ok, o) => { if (ok) out.push({ t: 'sage', o }); });
   else if (g.phase === 'resolve') {
     if (r.combat) {
       const c = r.combat, att = c.stage === 'att', who = att ? p : P(g, c.def);
@@ -1829,7 +2202,7 @@ return {
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtRoom, districtYield,
-  nearFriendly, wonderCost, nextEvent, govOptions, target,
+  nearFriendly, wonderCost, nextEvent, govOptions, target, sageNow, sageApply,
 };
 })();
 
@@ -2058,6 +2431,7 @@ function act(g, a) {
   const s = g.stat;
   if (a.t === 'play') s.p[pid].play[a.card]++;
   if (adv) s.p[pid].steps += adv;
+  if (a.t === 'sage') s.p[g.sageLog.pid].steps += g.sageLog.tech;
   const c = g.combatLog;
   if (c && c.id !== old) {
     const A = s.p[c.att], D = c.def != null ? s.p[c.def] : null;
@@ -2879,6 +3253,7 @@ function unpack(s) {
       car: fit(p.car, E.CARDS.handel[lvl.handel - 1].n), towns: [...new Set(arr(p.towns).filter(v => int(v, 0, towns.length - 1, null) != null))],
       pacts: [...new Set(arr(p.pacts).filter(v => pid(v) != null && v !== i))], kills: int(p.kills, 0, 999, 0),
       done: Array.from({ length: x ? 5 : 3 }, (_, j) => arr(p.done)[j] === true) };
+    if (o.sagen === true) q.sage = EilandSagen.clean(clan, p.sage);
     if (x) { q.arm = fit(p.arm, E.CARDS.wehr[lvl.wehr - 1].armies); q.gov = types.includes(p.gov) ? p.gov : null; q.explored = int(p.explored, 0, 99, 0); }
     return q;
   });
@@ -2890,6 +3265,7 @@ function unpack(s) {
     if (!q || pid(q.pid) == null) return null;
     if (q.k === 'token') return { k: 'token', pid: q.pid, n: int(q.n, 1, 30, 1), why: str(q.why, 40) };
     if (q.k === 'upgrade') return { k: 'upgrade', pid: q.pid, level: int(q.level, 2, 4, 2) };
+    if (q.k === 'sage') return o.sagen === true && EilandSagen.naechstes(players[q.pid].clan, players[q.pid].sage) ? { k: 'sage', pid: q.pid } : null;
     return q.k === 'gov' && x ? { k: 'gov', pid: q.pid } : null;
   }).filter(Boolean);
   let res = null;
@@ -2913,7 +3289,7 @@ function unpack(s) {
         aRe: c.aRe === true, dRe: c.dRe === true, stage: c.stage === 'def' && pid(c.def) != null ? 'def' : 'att' } : null;
     }
   }
-  const phase = ['choose', 'resolve', 'token', 'upgrade', 'gov', 'confirm', 'over'].includes(o.phase) ? o.phase : fail('Phase');
+  const phase = ['choose', 'resolve', 'token', 'upgrade', 'gov', 'sage', 'confirm', 'over'].includes(o.phase) ? o.phase : fail('Phase');
   const ev = o.eventLog, cl = o.combatLog;
   const g = {
     v: 1, x, types: types.slice(), need: x ? 4 : 3, rng: Number.isInteger(o.rng) ? o.rng : 1, round: int(o.round, 1, 9999, 1), turn: int(o.turn, 0, n - 1, 0), phase,
@@ -2927,10 +3303,15 @@ function unpack(s) {
     eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
+  if (o.sagen === true) {
+    const l = o.sageLog, own = l && pid(l.pid) != null ? players[l.pid] : null;
+    g.sagen = true;
+    g.sageLog = own && int(l.n, 0, own.sage.length - 1, null) != null ? { id: int(l.id, 0, 1e9, 0), pid: l.pid, n: l.n, tech: int(l.tech, 0, 9, 0), lines: arr(l.lines).slice(0, 12).map(t => str(t, 160)), round: int(l.round, 0, 9999, 0) } : null;
+  }
   // Der Zustand muss in sich schlüssig sein, sonst läuft die Engine ins Leere.
   if (phase === 'resolve' && !res) fail('Abwicklung');
   if (phase === 'over' && g.winner == null) fail('Sieger');
-  if (['token', 'upgrade', 'gov'].includes(phase) && (!queue[0] || queue[0].k !== phase)) fail('Warteschlange');
+  if (['token', 'upgrade', 'gov', 'sage'].includes(phase) && (!queue[0] || queue[0].k !== phase)) fail('Warteschlange');
   if (res && res.combat && res.combat.stage === 'def' && res.combat.def == null) fail('Kampf');
   if (res && armyModeBad(res, players[g.turn])) fail('Armeen');
   try { E.legal(g); E.hexOptions(g); E.actor(g); } catch (e) { fail('Regeln'); }
@@ -3124,6 +3505,9 @@ const LEVELS = { 1: 'Leicht', 2: 'Normal', 3: 'Schwer' };
 const NOISE = { 1: 220, 2: 60, 3: 0 };
 
 const BASE = { kultur: 1.15, wissen: 1.35, handel: 0.8, bau: 1.1, wehr: 0.8, land: 0.7, platz: 5.5 };      // Grundgewichte der Fokuskarten
+
+/** Was ein dauerhafter Vorteil aus einer Clan-Geschichte wert ist, je nach Gewicht der passenden Karte. */
+const VORTEIL = { production: w => 4.5 * w.bau, attack: w => 5 * w.wehr, defense: () => 3.5, caravanMove: w => 4 * w.handel, tradeEvent: () => 2.5, cultureReach: w => 3.5 * w.kultur, techExtra: w => 4 * w.wissen };
 
 // ---------- Kopie des Spielstands ----------
 function clone(g) {
@@ -3434,6 +3818,22 @@ function decide(g, lvl) {
     return b && { t: 'token', card: b.x };
   }
   if (g.phase === 'upgrade') { const b = best(E.T(g).filter(t => p.lvl[t] < q.level), t => wt[t] * (q.level - p.lvl[t]) * (t === 'wissen' && p.tech > 15 ? 0.6 : 1) + jitter(g, lvl, 'u' + t) * 0.05); return b && { t: 'upgrade', card: b.x }; }
+  if (g.phase === 'sage') {      // Erwartungswert über beide Ausgänge; den Wurf kennt die KI nicht
+    const s = E.sageNow(g), ops = s.kap.wahl.map((w, o) => ({ w, o })).filter(x => s.frei[x.o]);
+    const b = best(ops, ({ w, o }) => {
+      let v = 0;
+      for (const out of w.aus) {
+        const c = clone(g); c.queue.shift();
+        if (w.kostet) E.sageApply(c, a, { weg: w.kostet.weg });
+        const fx = out.fx.nebel ? Object.assign({}, out.fx, { nebel: 0, frei: (out.fx.frei || 0) + 1 }) : out.fx;      // kein Blick hinter den Nebel
+        E.sageApply(c, a, fx);
+        let x = value(c, a); for (const m in fx.mod || {}) x += VORTEIL[m](wt) * fx.mod[m] * Math.max(0.3, 1 - Math.max(0, g.round - 11) / 20);
+        v += x * (w.aus.length > 1 ? out.p / 100 : 1);
+      }
+      return v + jitter(g, lvl, 's' + o + g.rng) * 0.03;
+    });
+    return b && { t: 'sage', o: b.x.o };
+  }
   if (g.phase === 'gov') { const b = best(E.govOptions(g, a), t => wt[t]); return { t: 'gov', card: b && (!p.gov || b.v > wt[p.gov]) ? b.x : null }; }
   return null;
 }
@@ -8411,12 +8811,12 @@ const S = 36, W = Math.sqrt(3) * S;
 const poly = s => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return (s * Math.cos(a)).toFixed(1) + ',' + (s * Math.sin(a)).toFixed(1); }).join(' ');
 const P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
 const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
-const MODALS = ['combat', 'combatEnd', 'event', 'over', 'setup'];
+const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'over', 'setup'];
 
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
-let seen = { combat: 0, event: 0, over: false };
-const setup = { n: 2, x: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
+let seen = { combat: 0, event: 0, sage: 0, over: false };
+const setup = { n: 2, x: true, sagen: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
 const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
@@ -8891,6 +9291,7 @@ function renderDock() {
     say = `Regierungswechsel: Tippe eine deiner beiden linken Karten an. Ihre Regierungsform lässt sie einen Platz stärker wirken. <small>${govs.map(t => `${tn(t)}: ${E.GOV[t]}`).join(', ')}. Bisher: ${p.gov ? E.GOV[p.gov] : 'keine'}.</small>`;
     B(p.gov ? `${E.GOV[p.gov]} behalten` : 'Keine ausrufen', 'gov:');
   }
+  else if (g.phase === 'sage') { say = `Deine Clan-Geschichte: „${E.sageNow(g).kap.titel}“. <small>Entscheide dich, dann beginnt dein Zug.</small>`; B('Kapitel öffnen', 'sheet:sage', 'pri'); }
   else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; B('Zug beenden', 'end', 'pri'); }
   else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); }
   else if (r) {
@@ -8952,7 +9353,7 @@ function renderDock() {
 function waitText() {
   const a = E.actor(g), r = g.res;
   const what = g.phase === 'choose' ? 'wählt eine Fokuskarte' : g.phase === 'token' ? 'verteilt Handelsmarker' : g.phase === 'upgrade' ? 'wählt eine höhere Kartenstufe'
-    : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
+    : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
 function render() { if (film) film.zeichne(); renderTop(); renderMap(); renderDock(); renderCoach(); }
@@ -9019,7 +9420,12 @@ function nextDialog() {
     seen.combat = g.combatLog.id; toast(`${g.players[g.combatLog.att].name}: ${g.combatLog.text}`);
   }
   if (g.eventLog && g.eventLog.id > seen.event) return openEvent();
+  if (g.sageLog && g.sageLog.id > seen.sage) {
+    if (isMine(g.sageLog.pid)) return openSageEnd();
+    seen.sage = g.sageLog.id; const l = sageAt(g.sageLog); toast(`${g.players[g.sageLog.pid].name}, „${l.kap.titel}“: ${l.wahl.t}`);
+  }
   if (g.phase === 'over' && !seen.over) return openOver();
+  if (g.phase === 'sage' && mine()) { lastActor = E.actor(g); return openSage(); }
   if (modal && modal !== 'setup') hide();
   const a = E.actor(g);
   if (a !== lastActor) { if (lastActor !== -1 && g.phase !== 'over') toast(net.code && isMine(a) ? `Du bist dran, ${g.players[a].name}.` : `${g.players[a].name} ist dran.`); lastActor = a; }
@@ -9031,11 +9437,11 @@ let kiTimer = 0;
 function kiSoon() {
   clearTimeout(kiTimer);
   if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'resolve' ? 520 : 220);
+  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220);
 }
 function kiStep() {
   if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  if (['setup', 'event', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
+  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
   const a = EilandKI.choose(g, kiOf(E.actor(g)));
   if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
@@ -9124,7 +9530,7 @@ function openPlayer(pid) {
 <div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
 <h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
 <h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
-    + (dist ? `<h3>Bezirke</h3><div class="minis">${dist}</div>` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : ''), null, 'wide');
+    + (dist ? `<h3>Bezirke</h3><div class="minis">${dist}</div>` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : '') + sageStory(p), null, 'wide');
 }
 const die = (n, roll) => {
   const pos = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n];
@@ -9180,6 +9586,46 @@ function openClan(k, from) {
 }
 function backToSetup() { const y = clanFrom ? setupY : 0; openSetup(); $('panel').scrollTop = y; }
 
+// ---------- Clan-Geschichten ----------
+let sageSince = 0;
+const sageAt = l => EilandSagen.weg(g.players[l.pid].clan, g.players[l.pid].sage)[l.n];
+const szene = k => `<svg class="cart" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#g-${k}"/></svg>`;
+/** Wirkungen eines Ausgangs als Symbolwerte. */
+function sageFx(fx) {
+  const out = [], add = (ic, n, l, cls = '') => out.push(`<span class="fx ${cls}">${v(ic)}${n ? `<b>${n}</b>` : ''}<span>${l}</span></span>`);
+  if (fx.weg) add('marker', '−' + fx.weg, 'Handelsmarker', 'neg');
+  for (const t in fx.tok || {}) add('i-' + t, '+' + fx.tok[t], `Handelsmarker auf ${tn(t)}`);
+  if (fx.frei) add('marker', '+' + fx.frei, 'Handelsmarker nach Wahl');
+  for (const x in fx.res || {}) add('r-' + x, '+' + fx.res[x], E.RES[x].name);
+  if (fx.tech) add('wissen', '+' + fx.tech, 'auf der Wissensscheibe');
+  if (fx.feld) add('feld', '+' + fx.feld, fx.feld === 1 ? 'neues Feld' : 'neue Felder');
+  if (fx.fest) add('fest', fx.fest, 'Marker befestigen');
+  if (fx.barb) add('p-barb', fx.barb, 'Plünderer vertreiben');
+  if (fx.nebel) add('nebel', fx.nebel, 'Gebiet im Nebel sehen');
+  for (const t in fx.andere || {}) add('i-' + t, '+' + fx.andere[t], `auf ${tn(t)} für alle anderen Clans`, 'foe');
+  for (const m in fx.mod || {}) add('krone', '', `Dauerhaft: ${EilandSagen.VORTEIL[m](fx.mod[m])}`, 'gold');
+  return `<span class="fxs">${out.join('')}</span>`;
+}
+const sageHero = (pid, n, kap) => `<div class="shero">${szene(g.players[pid].clan)}<div class="schap" role="img" aria-label="Kapitel ${n + 1} von 3">${[0, 1, 2].map(i => `<i class="${i < n ? 'ok' : i === n ? 'on' : ''}">${i + 1}</i>`).join('')}</div></div><div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><p class="sub">${pname(pid)}, Kapitel ${n + 1} von 3</p><h2>${kap.titel}</h2></div></div>`;
+/** Ein neues Kapitel: lesen, abwägen, wählen. Lässt sich schließen, um erst die Insel anzusehen. */
+function openSage() {
+  const s = !preview && E.sageNow(g); if (!s || !mine()) return;
+  const p = g.players[s.pid], w = EilandSagen.weg(p.clan, p.sage), last = w[w.length - 1];
+  const opt = (o, i) => `<button class="sopt" data-do="sage:${i}"${s.frei[i] ? '' : ' disabled'}><b>${o.t}</b>${o.kostet ? `<span class="fxs"><span class="fx neg">${v('marker')}<b>−${o.kostet.weg}</b><span>${s.frei[i] ? 'Handelsmarker als Preis' : 'Handelsmarker nötig, du hast keinen'}</span></span></span>` : ''}${o.aus.length > 1 ? `<span class="sodd" style="--w:${o.aus[0].p}%">${o.aus.map(a => `<span><em>${a.p} %</em>${sageFx(a.fx)}</span>`).join('')}</span>` : sageFx(o.aus[0].fx)}</button>`;
+  show(`${sageHero(s.pid, p.sage.length, s.kap)}${last ? `<p class="szuvor">Zuvor in „${last.kap.titel}“: ${last.wahl.t}</p>` : ''}<p class="stext">${s.kap.text}</p><div class="sopts">${s.kap.wahl.map(opt).join('')}</div><button class="btn big" data-do="back">Erst die Insel ansehen</button>`, 'sage', 'sage');
+  sageSince = Date.now();
+}
+/** Was aus der Entscheidung geworden ist. */
+function openSageEnd() {
+  const l = g.sageLog, e = sageAt(l), end = !e.wahl.zu;
+  show(`${sageHero(l.pid, l.n, e.kap)}<p class="szuvor">${e.wahl.t}</p><p class="stext">${e.aus.text}</p><ul class="slines">${l.lines.map(t => `<li class="${/^Dauerhaft/.test(t) ? 'gold' : ''}">${kw(esc(t))}</li>`).join('')}</ul><p class="note">${end ? 'Damit endet diese Geschichte. Nachlesen kannst du sie im Spielerblatt deines Clans.' : 'Die Geschichte geht in einer späteren Runde weiter.'}</p><button class="btn pri big" data-do="next">Weiter</button>`, 'sageEnd', 'sage');
+}
+/** Die bisherigen Kapitel für das Spielerblatt. */
+function sageStory(p) {
+  if (!g.sagen || !p.sage) return '';
+  const w = EilandSagen.weg(p.clan, p.sage);
+  return `<h3>Clan-Geschichte</h3>${w.length ? `<ol class="schron">${w.map(e => `<li><b>${e.kap.titel}</b><span class="szuvor">${e.wahl.t}</span><span>${e.aus.text}</span>${e.aus.fx.mod ? sageFx({ mod: e.aus.fx.mod }) : ''}</li>`).join('')}</ol>` : ''}${w.length < 3 ? `<p class="note">${w.length ? 'Fortsetzung' : 'Das erste Kapitel beginnt'} ab Runde ${EilandSagen.AT[w.length]}.</p>` : ''}`;
+}
 // ---------- Zeitraffer am Spielende (zeitraffer.js) ----------
 /** Zeichnet beim Zeitraffer jemand den heutigen Stand, bleibt trotzdem das gezeigte Bild stehen. */
 function filmFremd() { return !!film && g !== filmBild; }
@@ -9307,7 +9753,7 @@ const SHEETS = {
     const items = g.log.slice(-90).reverse().map(l => `<li style="--c:${l.p != null ? col(l.p) : 'var(--line)'}"><i></i><span>${l.p != null ? `<b>${pname(l.p)}</b> ` : ''}${esc(l.t)}</span><small>Runde ${l.r}</small></li>`).join('');
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
-  stats: openStats,
+  stats: openStats, sage: openSage,
   ruhm() { halle.ort = null; openHalle(); },
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
@@ -9321,6 +9767,7 @@ const SHEETS = {
 <h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
 <h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
 <h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
+<h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und vergrößert dein Gebiet.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
@@ -9352,9 +9799,11 @@ function dedupe() {
 function syncSetup() {
   for (let i = 0; i < setup.n; i++) { const n = $('pn' + i); if (n) setup.p[i].name = n.value; }
   const x = $('xon'); if (x) setup.x = x.checked;
+  const s = $('son'); if (s) setup.sagen = s.checked;
 }
 const tabsHtml = () => `<div class="seg tabs" role="group" aria-label="Spielart"><button data-do="tab:local" aria-pressed="${tab === 'local'}">Solo / ein Gerät</button><button data-do="tab:online" aria-pressed="${tab === 'online'}">Online</button></div>`;
 const xToggle = () => `<label class="tog"><input type="checkbox" id="xon"${setup.x ? ' checked' : ''}><span><b>Mit Erweiterung Neuland</b><small>Armeen, Nebel und Festungen, Bezirke, Regierungsformen, bis zu 5 Clans. Ohne Haken läuft das Grundspiel.</small></span></label>`;
+const sageToggle = () => `<label class="tog"><input type="checkbox" id="son"${setup.sagen ? ' checked' : ''}><span><b>Mit Clan-Geschichten</b><small>Dreimal in der Partie erlebt jeder Clan ein Kapitel seiner eigenen Geschichte und entscheidet, wie es weitergeht.</small></span></label>`;
 const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">${(setup.x ? [2, 3, 4, 5] : [2, 3, 4]).map(n => `<button data-do="count:${n}" aria-pressed="${n === setup.n}">${n}</button>`).join('')}</div>`;
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
 function clanRow(i, pl) {
@@ -9376,7 +9825,7 @@ function openSetup() {
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
   show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${lehreTop()}${gallery()}${tabsHtml()}
-${xToggle()}
+${xToggle()}${sageToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
@@ -9493,7 +9942,7 @@ function leaveTable(msg) {
   if (was || preview) {
     const s = load();
     undo = null;
-    if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = E.actor(g); EilandTon.merke(g); }
+    if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = E.actor(g); EilandTon.merke(g); }
     else { g = previewGame(); preview = true; }
     render(); fit();
   }
@@ -9528,7 +9977,7 @@ function onTable(d) {
   g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
     watchList(false);
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
     if (modal === 'setup') hide();
   }
   render(); if (first) fit(); pending();
@@ -9589,7 +10038,7 @@ const tableOps = {
     return guard(async () => {
       const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
       if (taken.length < 2) return;
-      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x });
+      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x, sagen: true });
       await net.be.act(net.code, { t: 'start', rev: m.rev, state: { s: N.pack(ng), rev: net.srev + 1, by: N.cid } });
     });
   },
@@ -9712,7 +10161,7 @@ function openWer(i) {
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  beginGame({ players, x: setup.x }, setup.p.map(pl => pl.ki));
+  beginGame({ players, x: setup.x, sagen: setup.sagen }, setup.p.map(pl => pl.ki));
 }
 /** Startet eine Partie an diesem Gerät. kis: KI-Stufe je Platz, tut: Stand der Einführung. */
 function beginGame(cfg, kis, tut) {
@@ -9721,7 +10170,7 @@ function beginGame(cfg, kis, tut) {
   g = E.newGame(cfg); EilandStat.begin(g); preview = false;
   g.players.forEach((p, i) => { p.ki = kis[i]; });
   if (tut) g.tut = tut;
-  undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
+  undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
   EilandTon.merke(g); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
 }
 
@@ -9733,6 +10182,7 @@ const DO = {
   gov(t) { run({ t: 'gov', card: t || null }); },
   spend() { run({ t: 'spend' }); }, reroll() { run({ t: 'reroll' }); }, done() { run({ t: 'done' }); }, go() { run({ t: 'go' }); }, pass() { run({ t: 'pass' }); },
   end() { undo = null; run({ t: 'end' }); },
+  sage(o) { if (Date.now() - sageSince > 450) run({ t: 'sage', o: +o }); },      // ein Doppeltipp auf „Zug beenden“ soll nichts entscheiden
   mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
   pick(i) { run({ t: 'pick', i: +i }); },
   useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
@@ -9752,6 +10202,7 @@ const DO = {
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;
     else if (modal === 'event') seen.event = g.eventLog.id;
+    else if (modal === 'sageEnd') seen.sage = g.sageLog.id;
     else if (modal === 'over') seen.over = true;
     hide(); pending();
   },
@@ -9788,7 +10239,7 @@ function start(data) {
   const s = (data && data.g && data.g.v === 1 ? data.g : null) || (code ? null : load());
   if (s) {
     g = s; preview = false;
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false };
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };
     lastActor = E.actor(g); EilandTon.merke(g);
     render(); fit(); pending();
   } else {

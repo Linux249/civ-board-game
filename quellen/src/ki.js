@@ -12,6 +12,9 @@ const NOISE = { 1: 220, 2: 60, 3: 0 };
 
 const BASE = { kultur: 1.15, wissen: 1.35, handel: 0.8, bau: 1.1, wehr: 0.8, land: 0.7, platz: 5.5 };      // Grundgewichte der Fokuskarten
 
+/** Was ein dauerhafter Vorteil aus einer Clan-Geschichte wert ist, je nach Gewicht der passenden Karte. */
+const VORTEIL = { production: w => 4.5 * w.bau, attack: w => 5 * w.wehr, defense: () => 3.5, caravanMove: w => 4 * w.handel, tradeEvent: () => 2.5, cultureReach: w => 3.5 * w.kultur, techExtra: w => 4 * w.wissen };
+
 // ---------- Kopie des Spielstands ----------
 function clone(g) {
   const c = Object.assign({}, g);
@@ -321,6 +324,22 @@ function decide(g, lvl) {
     return b && { t: 'token', card: b.x };
   }
   if (g.phase === 'upgrade') { const b = best(E.T(g).filter(t => p.lvl[t] < q.level), t => wt[t] * (q.level - p.lvl[t]) * (t === 'wissen' && p.tech > 15 ? 0.6 : 1) + jitter(g, lvl, 'u' + t) * 0.05); return b && { t: 'upgrade', card: b.x }; }
+  if (g.phase === 'sage') {      // Erwartungswert über beide Ausgänge; den Wurf kennt die KI nicht
+    const s = E.sageNow(g), ops = s.kap.wahl.map((w, o) => ({ w, o })).filter(x => s.frei[x.o]);
+    const b = best(ops, ({ w, o }) => {
+      let v = 0;
+      for (const out of w.aus) {
+        const c = clone(g); c.queue.shift();
+        if (w.kostet) E.sageApply(c, a, { weg: w.kostet.weg });
+        const fx = out.fx.nebel ? Object.assign({}, out.fx, { nebel: 0, frei: (out.fx.frei || 0) + 1 }) : out.fx;      // kein Blick hinter den Nebel
+        E.sageApply(c, a, fx);
+        let x = value(c, a); for (const m in fx.mod || {}) x += VORTEIL[m](wt) * fx.mod[m] * Math.max(0.3, 1 - Math.max(0, g.round - 11) / 20);
+        v += x * (w.aus.length > 1 ? out.p / 100 : 1);
+      }
+      return v + jitter(g, lvl, 's' + o + g.rng) * 0.03;
+    });
+    return b && { t: 'sage', o: b.x.o };
+  }
   if (g.phase === 'gov') { const b = best(E.govOptions(g, a), t => wt[t]); return { t: 'gov', card: b && (!p.gov || b.v > wt[p.gov]) ? b.x : null }; }
   return null;
 }

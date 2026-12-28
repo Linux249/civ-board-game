@@ -8,12 +8,12 @@ const S = 36, W = Math.sqrt(3) * S;
 const poly = s => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return (s * Math.cos(a)).toFixed(1) + ',' + (s * Math.sin(a)).toFixed(1); }).join(' ');
 const P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
 const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
-const MODALS = ['combat', 'combatEnd', 'event', 'over', 'setup'];
+const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'over', 'setup'];
 
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
-let seen = { combat: 0, event: 0, over: false };
-const setup = { n: 2, x: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
+let seen = { combat: 0, event: 0, sage: 0, over: false };
+const setup = { n: 2, x: true, sagen: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
 const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
@@ -488,6 +488,7 @@ function renderDock() {
     say = `Regierungswechsel: Tippe eine deiner beiden linken Karten an. Ihre Regierungsform lässt sie einen Platz stärker wirken. <small>${govs.map(t => `${tn(t)}: ${E.GOV[t]}`).join(', ')}. Bisher: ${p.gov ? E.GOV[p.gov] : 'keine'}.</small>`;
     B(p.gov ? `${E.GOV[p.gov]} behalten` : 'Keine ausrufen', 'gov:');
   }
+  else if (g.phase === 'sage') { say = `Deine Clan-Geschichte: „${E.sageNow(g).kap.titel}“. <small>Entscheide dich, dann beginnt dein Zug.</small>`; B('Kapitel öffnen', 'sheet:sage', 'pri'); }
   else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; B('Zug beenden', 'end', 'pri'); }
   else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); }
   else if (r) {
@@ -549,7 +550,7 @@ function renderDock() {
 function waitText() {
   const a = E.actor(g), r = g.res;
   const what = g.phase === 'choose' ? 'wählt eine Fokuskarte' : g.phase === 'token' ? 'verteilt Handelsmarker' : g.phase === 'upgrade' ? 'wählt eine höhere Kartenstufe'
-    : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
+    : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
 function render() { if (film) film.zeichne(); renderTop(); renderMap(); renderDock(); renderCoach(); }
@@ -616,7 +617,12 @@ function nextDialog() {
     seen.combat = g.combatLog.id; toast(`${g.players[g.combatLog.att].name}: ${g.combatLog.text}`);
   }
   if (g.eventLog && g.eventLog.id > seen.event) return openEvent();
+  if (g.sageLog && g.sageLog.id > seen.sage) {
+    if (isMine(g.sageLog.pid)) return openSageEnd();
+    seen.sage = g.sageLog.id; const l = sageAt(g.sageLog); toast(`${g.players[g.sageLog.pid].name}, „${l.kap.titel}“: ${l.wahl.t}`);
+  }
   if (g.phase === 'over' && !seen.over) return openOver();
+  if (g.phase === 'sage' && mine()) { lastActor = E.actor(g); return openSage(); }
   if (modal && modal !== 'setup') hide();
   const a = E.actor(g);
   if (a !== lastActor) { if (lastActor !== -1 && g.phase !== 'over') toast(net.code && isMine(a) ? `Du bist dran, ${g.players[a].name}.` : `${g.players[a].name} ist dran.`); lastActor = a; }
@@ -628,11 +634,11 @@ let kiTimer = 0;
 function kiSoon() {
   clearTimeout(kiTimer);
   if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'resolve' ? 520 : 220);
+  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220);
 }
 function kiStep() {
   if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  if (['setup', 'event', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
+  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
   const a = EilandKI.choose(g, kiOf(E.actor(g)));
   if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
@@ -721,7 +727,7 @@ function openPlayer(pid) {
 <div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
 <h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
 <h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
-    + (dist ? `<h3>Bezirke</h3><div class="minis">${dist}</div>` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : ''), null, 'wide');
+    + (dist ? `<h3>Bezirke</h3><div class="minis">${dist}</div>` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : '') + sageStory(p), null, 'wide');
 }
 const die = (n, roll) => {
   const pos = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n];
@@ -777,6 +783,46 @@ function openClan(k, from) {
 }
 function backToSetup() { const y = clanFrom ? setupY : 0; openSetup(); $('panel').scrollTop = y; }
 
+// ---------- Clan-Geschichten ----------
+let sageSince = 0;
+const sageAt = l => EilandSagen.weg(g.players[l.pid].clan, g.players[l.pid].sage)[l.n];
+const szene = k => `<svg class="cart" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#g-${k}"/></svg>`;
+/** Wirkungen eines Ausgangs als Symbolwerte. */
+function sageFx(fx) {
+  const out = [], add = (ic, n, l, cls = '') => out.push(`<span class="fx ${cls}">${v(ic)}${n ? `<b>${n}</b>` : ''}<span>${l}</span></span>`);
+  if (fx.weg) add('marker', '−' + fx.weg, 'Handelsmarker', 'neg');
+  for (const t in fx.tok || {}) add('i-' + t, '+' + fx.tok[t], `Handelsmarker auf ${tn(t)}`);
+  if (fx.frei) add('marker', '+' + fx.frei, 'Handelsmarker nach Wahl');
+  for (const x in fx.res || {}) add('r-' + x, '+' + fx.res[x], E.RES[x].name);
+  if (fx.tech) add('wissen', '+' + fx.tech, 'auf der Wissensscheibe');
+  if (fx.feld) add('feld', '+' + fx.feld, fx.feld === 1 ? 'neues Feld' : 'neue Felder');
+  if (fx.fest) add('fest', fx.fest, 'Marker befestigen');
+  if (fx.barb) add('p-barb', fx.barb, 'Plünderer vertreiben');
+  if (fx.nebel) add('nebel', fx.nebel, 'Gebiet im Nebel sehen');
+  for (const t in fx.andere || {}) add('i-' + t, '+' + fx.andere[t], `auf ${tn(t)} für alle anderen Clans`, 'foe');
+  for (const m in fx.mod || {}) add('krone', '', `Dauerhaft: ${EilandSagen.VORTEIL[m](fx.mod[m])}`, 'gold');
+  return `<span class="fxs">${out.join('')}</span>`;
+}
+const sageHero = (pid, n, kap) => `<div class="shero">${szene(g.players[pid].clan)}<div class="schap" role="img" aria-label="Kapitel ${n + 1} von 3">${[0, 1, 2].map(i => `<i class="${i < n ? 'ok' : i === n ? 'on' : ''}">${i + 1}</i>`).join('')}</div></div><div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><p class="sub">${pname(pid)}, Kapitel ${n + 1} von 3</p><h2>${kap.titel}</h2></div></div>`;
+/** Ein neues Kapitel: lesen, abwägen, wählen. Lässt sich schließen, um erst die Insel anzusehen. */
+function openSage() {
+  const s = !preview && E.sageNow(g); if (!s || !mine()) return;
+  const p = g.players[s.pid], w = EilandSagen.weg(p.clan, p.sage), last = w[w.length - 1];
+  const opt = (o, i) => `<button class="sopt" data-do="sage:${i}"${s.frei[i] ? '' : ' disabled'}><b>${o.t}</b>${o.kostet ? `<span class="fxs"><span class="fx neg">${v('marker')}<b>−${o.kostet.weg}</b><span>${s.frei[i] ? 'Handelsmarker als Preis' : 'Handelsmarker nötig, du hast keinen'}</span></span></span>` : ''}${o.aus.length > 1 ? `<span class="sodd" style="--w:${o.aus[0].p}%">${o.aus.map(a => `<span><em>${a.p} %</em>${sageFx(a.fx)}</span>`).join('')}</span>` : sageFx(o.aus[0].fx)}</button>`;
+  show(`${sageHero(s.pid, p.sage.length, s.kap)}${last ? `<p class="szuvor">Zuvor in „${last.kap.titel}“: ${last.wahl.t}</p>` : ''}<p class="stext">${s.kap.text}</p><div class="sopts">${s.kap.wahl.map(opt).join('')}</div><button class="btn big" data-do="back">Erst die Insel ansehen</button>`, 'sage', 'sage');
+  sageSince = Date.now();
+}
+/** Was aus der Entscheidung geworden ist. */
+function openSageEnd() {
+  const l = g.sageLog, e = sageAt(l), end = !e.wahl.zu;
+  show(`${sageHero(l.pid, l.n, e.kap)}<p class="szuvor">${e.wahl.t}</p><p class="stext">${e.aus.text}</p><ul class="slines">${l.lines.map(t => `<li class="${/^Dauerhaft/.test(t) ? 'gold' : ''}">${kw(esc(t))}</li>`).join('')}</ul><p class="note">${end ? 'Damit endet diese Geschichte. Nachlesen kannst du sie im Spielerblatt deines Clans.' : 'Die Geschichte geht in einer späteren Runde weiter.'}</p><button class="btn pri big" data-do="next">Weiter</button>`, 'sageEnd', 'sage');
+}
+/** Die bisherigen Kapitel für das Spielerblatt. */
+function sageStory(p) {
+  if (!g.sagen || !p.sage) return '';
+  const w = EilandSagen.weg(p.clan, p.sage);
+  return `<h3>Clan-Geschichte</h3>${w.length ? `<ol class="schron">${w.map(e => `<li><b>${e.kap.titel}</b><span class="szuvor">${e.wahl.t}</span><span>${e.aus.text}</span>${e.aus.fx.mod ? sageFx({ mod: e.aus.fx.mod }) : ''}</li>`).join('')}</ol>` : ''}${w.length < 3 ? `<p class="note">${w.length ? 'Fortsetzung' : 'Das erste Kapitel beginnt'} ab Runde ${EilandSagen.AT[w.length]}.</p>` : ''}`;
+}
 // ---------- Zeitraffer am Spielende (zeitraffer.js) ----------
 /** Zeichnet beim Zeitraffer jemand den heutigen Stand, bleibt trotzdem das gezeigte Bild stehen. */
 function filmFremd() { return !!film && g !== filmBild; }
@@ -904,7 +950,7 @@ const SHEETS = {
     const items = g.log.slice(-90).reverse().map(l => `<li style="--c:${l.p != null ? col(l.p) : 'var(--line)'}"><i></i><span>${l.p != null ? `<b>${pname(l.p)}</b> ` : ''}${esc(l.t)}</span><small>Runde ${l.r}</small></li>`).join('');
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
-  stats: openStats,
+  stats: openStats, sage: openSage,
   ruhm() { halle.ort = null; openHalle(); },
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
@@ -918,6 +964,7 @@ const SHEETS = {
 <h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
 <h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
 <h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
+<h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und vergrößert dein Gebiet.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
@@ -949,9 +996,11 @@ function dedupe() {
 function syncSetup() {
   for (let i = 0; i < setup.n; i++) { const n = $('pn' + i); if (n) setup.p[i].name = n.value; }
   const x = $('xon'); if (x) setup.x = x.checked;
+  const s = $('son'); if (s) setup.sagen = s.checked;
 }
 const tabsHtml = () => `<div class="seg tabs" role="group" aria-label="Spielart"><button data-do="tab:local" aria-pressed="${tab === 'local'}">Solo / ein Gerät</button><button data-do="tab:online" aria-pressed="${tab === 'online'}">Online</button></div>`;
 const xToggle = () => `<label class="tog"><input type="checkbox" id="xon"${setup.x ? ' checked' : ''}><span><b>Mit Erweiterung Neuland</b><small>Armeen, Nebel und Festungen, Bezirke, Regierungsformen, bis zu 5 Clans. Ohne Haken läuft das Grundspiel.</small></span></label>`;
+const sageToggle = () => `<label class="tog"><input type="checkbox" id="son"${setup.sagen ? ' checked' : ''}><span><b>Mit Clan-Geschichten</b><small>Dreimal in der Partie erlebt jeder Clan ein Kapitel seiner eigenen Geschichte und entscheidet, wie es weitergeht.</small></span></label>`;
 const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">${(setup.x ? [2, 3, 4, 5] : [2, 3, 4]).map(n => `<button data-do="count:${n}" aria-pressed="${n === setup.n}">${n}</button>`).join('')}</div>`;
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
 function clanRow(i, pl) {
@@ -973,7 +1022,7 @@ function openSetup() {
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
   show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${lehreTop()}${gallery()}${tabsHtml()}
-${xToggle()}
+${xToggle()}${sageToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
@@ -1090,7 +1139,7 @@ function leaveTable(msg) {
   if (was || preview) {
     const s = load();
     undo = null;
-    if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = E.actor(g); EilandTon.merke(g); }
+    if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = E.actor(g); EilandTon.merke(g); }
     else { g = previewGame(); preview = true; }
     render(); fit();
   }
@@ -1125,7 +1174,7 @@ function onTable(d) {
   g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
     watchList(false);
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
     if (modal === 'setup') hide();
   }
   render(); if (first) fit(); pending();
@@ -1186,7 +1235,7 @@ const tableOps = {
     return guard(async () => {
       const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
       if (taken.length < 2) return;
-      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x });
+      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x, sagen: true });
       await net.be.act(net.code, { t: 'start', rev: m.rev, state: { s: N.pack(ng), rev: net.srev + 1, by: N.cid } });
     });
   },
@@ -1209,7 +1258,7 @@ async function settle() {
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  beginGame({ players, x: setup.x }, setup.p.map(pl => pl.ki));
+  beginGame({ players, x: setup.x, sagen: setup.sagen }, setup.p.map(pl => pl.ki));
 }
 /** Startet eine Partie an diesem Gerät. kis: KI-Stufe je Platz, tut: Stand der Einführung. */
 function beginGame(cfg, kis, tut) {
@@ -1218,7 +1267,7 @@ function beginGame(cfg, kis, tut) {
   g = E.newGame(cfg); EilandStat.begin(g); preview = false;
   g.players.forEach((p, i) => { p.ki = kis[i]; });
   if (tut) g.tut = tut;
-  undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
+  undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
   EilandTon.merke(g); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
 }
 
@@ -1230,6 +1279,7 @@ const DO = {
   gov(t) { run({ t: 'gov', card: t || null }); },
   spend() { run({ t: 'spend' }); }, reroll() { run({ t: 'reroll' }); }, done() { run({ t: 'done' }); }, go() { run({ t: 'go' }); }, pass() { run({ t: 'pass' }); },
   end() { undo = null; run({ t: 'end' }); },
+  sage(o) { if (Date.now() - sageSince > 450) run({ t: 'sage', o: +o }); },      // ein Doppeltipp auf „Zug beenden“ soll nichts entscheiden
   mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
   pick(i) { run({ t: 'pick', i: +i }); },
   useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
@@ -1249,6 +1299,7 @@ const DO = {
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;
     else if (modal === 'event') seen.event = g.eventLog.id;
+    else if (modal === 'sageEnd') seen.sage = g.sageLog.id;
     else if (modal === 'over') seen.over = true;
     hide(); pending();
   },
@@ -1285,7 +1336,7 @@ function start(data) {
   const s = (data && data.g && data.g.v === 1 ? data.g : null) || (code ? null : load());
   if (s) {
     g = s; preview = false;
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false };
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };
     lastActor = E.actor(g); EilandTon.merke(g);
     render(); fit(); pending();
   } else {

@@ -22,6 +22,7 @@ function act(g, a) {
   const s = g.stat;
   if (a.t === 'play') s.p[pid].play[a.card]++;
   if (adv) s.p[pid].steps += adv;
+  if (a.t === 'sage') s.p[g.sageLog.pid].steps += g.sageLog.tech;
   const c = g.combatLog;
   if (c && c.id !== old) {
     const A = s.p[c.att], D = c.def != null ? s.p[c.def] : null;
