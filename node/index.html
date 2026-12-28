@@ -523,6 +523,31 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (min-width:900px){#coach{position:absolute;left:12px;bottom:calc(100% + 16px);width:372px;border-radius:14px;padding:13px;box-shadow:0 0 0 2px var(--ink),0 12px 30px rgba(4,14,18,.55);z-index:3}}
 @media (max-width:899px){.coached #prompt .say small{display:none}#coach .cpic{width:46px;height:46px}#coach .cpic svg{width:108px;margin-left:-53px}#coach p{font-size:14px;line-height:1.3}}
 
+/* ---------- Zeitraffer ---------- */
+.imfilm #dock,.imfilm #tools,.imfilm .evs{display:none}
+.imfilm .chip{pointer-events:none} .imfilm .chip .st{display:flex}
+#film{background:var(--sea);border-top:4px solid var(--buoy);padding-bottom:env(safe-area-inset-bottom,0)}
+#film[hidden],#filmtext[hidden]{display:none}
+.zr-in{max-width:980px;margin:0 auto;padding:10px 14px 12px}
+.zr-kopf{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;font-size:14px} .zr-kopf span{color:var(--mist);font-size:13px}
+.zr-bahn{position:relative;margin-top:16px;height:64px;background:var(--deep)}
+.zr-bahn svg{display:block;width:100%;height:100%} .zr-bahn path{stroke:var(--deep);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.zr-rest{position:absolute;inset:0;background:rgba(8,28,35,.68);pointer-events:none}
+.zr-mk i{position:absolute;top:-10px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--c)}
+.zr-bahn input{-webkit-appearance:none;appearance:none;position:absolute;inset:-10px -11px 0;width:calc(100% + 22px);height:calc(100% + 10px);margin:0;background:none;cursor:pointer;touch-action:none}
+.zr-bahn input::-webkit-slider-runnable-track{height:100%;background:none}
+.zr-bahn input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:100%;border:0;background:linear-gradient(90deg,transparent 9.5px,var(--foam) 9.5px 12.5px,transparent 12.5px)}
+.zr-bahn input::-moz-range-track{height:100%;background:none}
+.zr-bahn input::-moz-range-thumb{width:22px;height:100%;border:0;border-radius:0;background:linear-gradient(90deg,transparent 9.5px,var(--foam) 9.5px 12.5px,transparent 12.5px)}
+.zr-achse{position:relative;height:20px;color:var(--mist);font-size:13px;font-variant-numeric:tabular-nums}
+.zr-achse span{position:absolute;top:1px;transform:translateX(-50%)} .zr-achse .a{transform:none} .zr-achse .z{right:0;transform:none}
+.zr-kn{display:flex;gap:7px;margin-top:6px} .zr-kn .btn{min-height:44px;min-width:46px} .zr-kn [data-z=los]{min-width:132px} .zr-ende{margin-left:auto}
+#filmtext{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);display:grid;gap:5px;background:var(--paper);color:var(--ink);border-radius:10px;padding:8px 15px 8px 10px;font-size:16px;font-weight:600;pointer-events:none;box-shadow:0 6px 0 rgba(4,14,18,.5);transition:opacity .3s}
+#filmtext.alt{opacity:.72} #filmtext div{display:flex;align-items:center;gap:7px;line-height:1.25} #filmtext>div>.v{width:22px;height:22px}
+@media (max-width:520px){.imfilm .pips,.imfilm .chip .st span:first-child{display:none}.zr-in{padding:8px 12px 10px}.zr-bahn{height:52px}.zr-kopf span{display:none}.zr-kn{gap:5px}.zr-kn .btn{padding:9px 10px}.zr-kn [data-z=los]{min-width:0}.zr-ende span{display:none}#filmtext{font-size:15px}}
+@media (max-width:899px){.imfilm .chip .nm{display:none}.imfilm .chip .st{margin-left:0}}
+@media (max-height:620px){.zr-bahn{height:38px}.zr-kopf{display:none}}
+
 </style>
 </head>
 <body>
@@ -626,6 +651,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <symbol id="u-ok" viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-dreh" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.600-5.700M17.500 2.500v4.300h-4.300" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="u-los" viewBox="0 0 24 24"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="u-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="4.400" stroke-linecap="round"/></symbol>
+    <symbol id="u-vor" viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM5.500 5v14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="u-nach" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18.500 5v14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-pokal" viewBox="0 0 48 48"><path d="M13 6h22v13a11 11 0 0 1-22 0z" fill="currentColor"/><path d="M13 10H6v3a8 8 0 0 0 8 8M35 10h7v3a8 8 0 0 1-8 8" fill="none" stroke="currentColor" stroke-width="3.600"/><path d="M21.500 29h5v7h-5zM14 36h20v6H14z" fill="currentColor"/></symbol>
     <symbol id="u-stat" viewBox="0 0 48 48"><path d="M8 40V8M8 40h33" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M14 31l8-10 7 6 10-15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
@@ -724,6 +753,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <div id="when"></div>
     <div id="zoom"><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
     <div id="toast" role="status"></div>
+    <div id="filmtext" hidden></div>
   </main>
   <section id="dock" aria-label="Fokusleiste">
     <aside id="coach" aria-live="polite" hidden></aside>
@@ -733,6 +763,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       <div id="row"></div>
     </div>
   </section>
+  <section id="film" aria-label="Zeitraffer" hidden></section>
 </div>
 <style>
 /* Spieleliste und Anmeldung */
@@ -1811,6 +1842,191 @@ const EilandClans = {
     text: ['Vor hundert Jahren fiel ein Stern ins Hochmoor. Die Sternleser gruben ihn aus und fanden eine Scheibe aus dunklem Metall, bedeckt mit Punkten: der Himmel über Eiland, aber von einer Nacht, die noch nicht gekommen ist.', 'Ylva hat ausgerechnet, wann sie kommt. Sie verrät es nicht, doch sie lässt seither schneller bauen, rechnen und schreiben. In ihrer Bibliothek brennt immer Licht. Schlaf gilt dort als schlechte Angewohnheit.'] },
 };
 
+/* Eiland – Zeitraffer: schreibt das Brett Zug für Zug mit und spielt die Partie am Ende noch einmal ab.
+   Der Mitschnitt liegt als g.film im Spielzustand, wandert also mit Speichern, Zurücknehmen und Online-Tisch mit.
+     film { from: erste Runde, base: Anfangsstand, f: [[Runde, Spieler oder -1 am Rundenende, Änderungen], …] }
+   Ein Stand ist eine flache Liste von Einträgen, jede Änderung nennt nur die neuen Werte:
+     "q,r"  Feld als kurze Zeichenfolge, siehe feld()
+     b0     Plünderer 0, a1.0 Armee 0 von Spieler 1, c1.0 Händler 0 von Spieler 1: jeweils ihr Feld oder leer
+     s1     erfüllte Siegkarten von Spieler 1 als Bitfolge */
+const EilandFilm = (() => {
+'use strict';
+const E = Eiland, MAX = 700;
+const BEZIRKE = Object.keys(E.DISTRICTS), ROHSTOFFE = Object.keys(E.RES), WUNDER = Object.keys(E.WONDER);
+
+// ---------- Mitschreiben ----------
+/** n Nebel, o Besitzer, f befestigt, d Bezirk, c Stadt oder C Hauptstadt von, w Weltwunder, l Herr des Freien Orts, r Rohstoff */
+function feld(g, h) {
+  if (h.fog) return 'n';
+  let s = '';
+  if (h.owner != null) s += 'o' + h.owner;
+  if (h.rf) s += 'f';
+  if (h.dist) s += 'd' + BEZIRKE.indexOf(h.dist);
+  if (h.city) { s += (h.city.cap ? 'C' : 'c') + h.city.o; if (h.city.w) s += 'w' + WUNDER.indexOf(h.city.w); }
+  if (h.town != null && g.towns[h.town].lord != null) s += 'l' + g.towns[h.town].lord;
+  if (h.res) s += 'r' + ROHSTOFFE.indexOf(h.res);
+  return s;
+}
+function stand(g) {
+  const m = {};
+  for (const k in g.hex) { const s = feld(g, g.hex[k]); if (s) m[k] = s; }
+  g.barbs.forEach((b, i) => { if (b.pos != null) m['b' + i] = b.pos; });
+  g.players.forEach(p => {
+    (p.arm || []).forEach((k, i) => { if (k != null) m[`a${p.id}.${i}`] = k; });
+    p.car.forEach((k, i) => { if (k != null) m[`c${p.id}.${i}`] = k; });
+    if (p.done.some(Boolean)) m['s' + p.id] = p.done.map(d => (d ? 1 : 0)).join('');
+  });
+  return m;
+}
+function unterschied(a, b) {
+  const d = {};
+  for (const k in b) if (a[k] !== b[k]) d[k] = b[k];
+  for (const k in a) if (b[k] === undefined) d[k] = '';
+  return d;
+}
+function begin(g) { g.film = { from: g.round, base: stand(g), f: [] }; }
+/** Führt fn aus, die eine Aktion a ausführt, und hält fest, was sich auf dem Brett geändert hat. */
+function mit(g, a, fn) {
+  if (!g.film) begin(g);
+  const r = g.round, p = a.t === 'end' ? -1 : E.cur(g).id, vor = stand(g), res = fn();
+  if (!res.ok) return res;
+  const d = unterschied(vor, stand(g)), f = g.film.f, l = f[f.length - 1];
+  if (!Object.keys(d).length) return res;
+  if (l && l[0] === r && l[1] === p) Object.assign(l[2], d); else f.push([r, p, d]);
+  if (f.length > MAX) {      // sehr lange Partie: je zwei Züge zu einem zusammenlegen
+    const kurz = [];
+    for (let i = 0; i < f.length; i += 2) kurz.push(f[i + 1] ? [f[i + 1][0], -1, Object.assign({}, f[i][2], f[i + 1][2])] : f[i]);
+    g.film.f = kurz;
+  }
+  return res;
+}
+/** Prüft einen fremden Mitschnitt vom Online-Tisch. Passt er nicht, beginnt er neu. */
+function clean(o, hex, n) {
+  const ort = v => v === '' || (typeof v === 'string' && Object.prototype.hasOwnProperty.call(hex, v));
+  const gut = (k, v) => (Object.prototype.hasOwnProperty.call(hex, k) ? typeof v === 'string' && /^(?:[a-zA-Z]\d{0,2}){0,8}$/.test(v)
+    : /^b1?\d$/.test(k) ? ort(v) : /^[ac]\d\.\d$/.test(k) ? +k[1] < n && ort(v) : /^s\d$/.test(k) && +k[1] < n && /^[01]{0,5}$/.test(v));
+  const teil = d => {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    const out = {}; for (const k of Object.keys(d)) { if (!gut(k, d[k])) return null; out[k] = d[k]; } return out;
+  };
+  const ganz = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  if (!o || !ganz(o.from, 1, 9999) || !Array.isArray(o.f) || o.f.length > MAX + 1) return undefined;
+  const base = teil(o.base), f = [];
+  if (!base) return undefined;
+  for (const x of o.f) { const d = Array.isArray(x) && ganz(x[0], 1, 9999) && ganz(x[1], -1, n - 1) ? teil(x[2]) : null; if (!d) return undefined; f.push([x[0], x[1], d]); }
+  return { from: o.from, base, f };
+}
+
+// ---------- Zurückrechnen ----------
+/** Liest eine Zeichenfolge aus feld() zurück. Unbekannte Werte zählen als leer. */
+function lies(s, n) {
+  const w = {}; for (const m of (s || '').matchAll(/([a-zA-Z])(\d*)/g)) w[m[1]] = m[2] === '' ? true : +m[2];
+  const wer = v => (v < n ? v : null), stadt = w.C !== undefined ? w.C : w.c;
+  return { fog: !!w.n, owner: wer(w.o), rf: !!w.f, dist: BEZIRKE[w.d] || null, city: wer(stadt) != null ? { o: stadt, cap: w.C !== undefined, w: WUNDER[w.w] || null } : null, lord: wer(w.l), res: ROHSTOFFE[w.r] || null };
+}
+const besitzer = q => (q.owner != null ? q.owner : q.city ? q.city.o : q.lord);
+/** Spielstand zum Zeichnen: Gelände und Namen aus der fertigen Partie, alles Bewegliche aus dem Mitschnitt. */
+function bild(g, m, runde, pid) {
+  const n = g.players.length, hex = {}, towns = g.towns.map(t => ({ ...t })), nats = g.nats.map(t => ({ ...t }));
+  for (const k in g.hex) {
+    const { lord, ...q } = lies(m[k], n), h = hex[k] = { ...g.hex[k], ...q };
+    if (h.town != null) towns[h.town].lord = lord;
+    if (h.nat != null) nats[h.nat].holder = h.owner;
+  }
+  const da = v => (v && hex[v] ? v : null);
+  return { ...g, hex, keys: null, towns, nats, round: runde, turn: pid < 0 ? 0 : pid, rundenende: pid < 0, phase: 'over', res: null, queue: [],
+    barbs: g.barbs.map((b, i) => ({ ...b, pos: da(m['b' + i]) })),
+    players: g.players.map(p => ({ ...p, done: p.done.map((_, i) => (m['s' + p.id] || '')[i] === '1'),
+      car: p.car.map((_, i) => da(m[`c${p.id}.${i}`])), arm: p.arm && p.arm.map((_, i) => da(m[`a${p.id}.${i}`])) })) };
+}
+/** Was in einem Schritt Nennenswertes geschah. Jeder Eintrag: { p Spieler, i Symbol, t Text, k Feld, gross: bekommt eine Marke auf der Zeitleiste }. */
+function ereignisse(g, alt, neu, d, pid, name) {
+  const n = g.players.length, out = []; let nebel = 0, verloren = 0;
+  for (const k in d) {
+    const h = g.hex[k];
+    if (!h) continue;
+    const a = lies(alt[k], n), b = lies(neu[k], n), A = a.city, B = b.city;
+    if (a.fog && !b.fog) nebel++;
+    if (B && !A) out.push({ p: B.o, k, gross: true, ...(h.fort ? { i: 'p-fort', t: 'nimmt eine Festung ein' } : { i: 'stadt', t: 'gründet eine Stadt' }) });
+    else if (A && B && A.o !== B.o) out.push({ p: B.o, i: 'kampf', k, gross: true, t: `erobert eine ${h.fort ? 'Festung' : 'Stadt'} von ${name(A.o)}` });
+    else if (A && !B) out.push({ p: A.o, i: 'p-barb', k, gross: true, t: 'verliert eine Stadt an Plünderer' });
+    if (B && B.w && !(A && A.w === B.w)) out.push({ p: B.o, i: 'wunder', k, gross: true, t: `errichtet ${E.WONDER[B.w].name}` });
+    if (h.town != null && b.lord != null && a.lord !== b.lord) out.push({ p: b.lord, i: 'dorf', k, gross: true, t: `erobert ${E.TOWNS[g.towns[h.town].def].name}` });
+    if (h.nat != null && b.owner != null && a.owner !== b.owner) out.push({ p: b.owner, i: 'nat', k, t: `hält ${E.NATURALS[g.nats[h.nat].def].name}` });
+    if (a.owner != null && b.owner == null && !B) verloren++;
+  }
+  if (nebel && pid >= 0) out.push({ p: pid, i: 'nebel', t: 'lüftet den Nebel' });
+  if (verloren && pid < 0) out.push({ p: null, i: 'p-barb', t: verloren === 1 ? 'Plünderer überrennen ein Feld' : `Plünderer überrennen ${verloren} Felder` });
+  for (const p of g.players) p.done.forEach((_, i) => {
+    if ((neu['s' + p.id] || '')[i] === '1' && (alt['s' + p.id] || '')[i] !== '1') out.push({ p: p.id, i: 'sieg', gross: true, t: `erfüllt „${E.VICTORY[g.victory[i]].name}“` });
+  });
+  return out;
+}
+/** Bereitet den Mitschnitt zum Abspielen vor: je Schritt { r, pid, stand, felder je Spieler, ev }. Schritt 0 ist der Anfang. */
+function schritte(g, name) {
+  const n = g.players.length, zaehl = m => { const z = Array(n).fill(0); for (const k in g.hex) { const o = m[k] && besitzer(lies(m[k], n)); if (o != null && o !== '') z[o]++; } return z; };
+  let m = { ...g.film.base }; const out = [{ r: g.film.from, pid: -1, m, z: zaehl(m), ev: [] }];
+  for (const [r, pid, d] of g.film.f) { const neu = { ...m, ...d }; out.push({ r, pid, m: neu, z: zaehl(neu), ev: ereignisse(g, m, neu, d, pid, name) }); m = neu; }
+  const l = out[out.length - 1];
+  if (g.winner != null) l.ev = l.ev.concat({ p: g.winner, i: 'krone', gross: true, t: 'gewinnt die Partie' });
+  return out;
+}
+/** Gibt es genug zu zeigen? */
+const lohnt = g => !!(g && g.film && g.film.f.length > 1);
+
+// ---------- Abspielen ----------
+/** Startet die Wiedergabe in der Leiste el. haken: zeige(Spielstand), markiere(Felder), wappen(pid), name(pid), farbe(pid), symbol(id), ruhig, ende() */
+function spiele(el, tafel, g, haken) {
+  const S = schritte(g, haken.name), N = S.length - 1, gross = S.map((s, i) => (s.ev.some(e => e.gross) ? i : 0)).filter(Boolean);
+  // Rund 45 Sekunden für die ganze Partie, mit kurzem Halt bei jedem wichtigen Ereignis
+  const klemm = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), halt = klemm(24000 / gross.length, 380, 1300), sonst = klemm(20000 / Math.max(1, N - gross.length), 50, 420), istGross = new Set(gross);
+  let i = 0, tempo = 1, laeuft = false, uhr = 0, weg = false;
+  const W = 1000, H = 100, X = j => +(j / N * W).toFixed(1), summe = Math.max(...S.map(s => s.z.reduce((a, b) => a + b, 0)));
+  // Gestapelte Flächen: eigene Felder je Clan, als Treppe von Schritt zu Schritt
+  const flaechen = g.players.map((_, p) => {
+    const y = (s, bis) => +(H - s.z.slice(0, bis).reduce((a, b) => a + b, 0) / summe * H).toFixed(1); let oben = '', unten = '';
+    S.forEach((s, j) => { oben += `${j ? `H${X(j)}V` : 'M0 '}${y(s, p + 1)}`; });
+    for (let j = N; j >= 0; j--) unten += j === N ? `V${y(S[j], p)}` : `V${y(S[j], p)}H${X(j)}`;
+    return `<path d="${oben}${unten}Z" fill="${haken.farbe(p)}"/>`;
+  }).join('');
+  const letzte = S[N].r, weite = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(w => (letzte - S[0].r) / w <= 6) || 1000, achse = [];
+  S.forEach((s, j) => { if ((!j || S[j - 1].r !== s.r) && (!j || s.r % weite === 0) && j / N < .9 && !(j && j / N < .15)) achse.push([j, s.r]); });
+  const marken = gross.map(j => { const e = S[j].ev.find(q => q.gross); return `<i style="left:${j / N * 100}%;--c:${e.p == null ? 'var(--mist)' : haken.farbe(e.p)}"></i>`; }).join('');
+  el.innerHTML = `<div class="zr-in"><div class="zr-kopf"><b>Eigene Felder je Clan</b><span>${S[0].r > 1 ? `Aufgezeichnet ab Runde ${S[0].r}. ` : ''}Marken oben: Städte, Weltwunder, Eroberungen, Siegkarten</span></div>
+<div class="zr-bahn"><div class="zr-mk" aria-hidden="true">${marken}</div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${flaechen}</svg><div class="zr-rest"></div><input type="range" min="0" max="${N}" value="0" step="1" aria-label="Stelle in der Partie"></div>
+<div class="zr-achse" aria-hidden="true">${achse.map(([j, r]) => `<span style="left:${j / N * 100}%"${j ? '' : ' class="a"'}>${j ? r : `Runde ${r}`}</span>`).join('')}<span class="z">${letzte}</span></div>
+<div class="zr-kn"><button class="btn pri" data-z="los"></button><button class="btn" data-z="vor" aria-label="Voriges Ereignis" title="Voriges Ereignis">${haken.symbol('u-vor')}</button><button class="btn" data-z="nach" aria-label="Nächstes Ereignis" title="Nächstes Ereignis">${haken.symbol('u-nach')}</button><button class="btn" data-z="tempo"></button><button class="btn zr-ende" data-z="ende"><span>Zum </span>Ergebnis</button></div></div>`;
+  const regler = el.querySelector('input'), rest = el.querySelector('.zr-rest'), knopf = z => el.querySelector(`[data-z=${z}]`);
+  function beschrifte() {
+    const ende = i === N && !laeuft; knopf('los').innerHTML = laeuft ? `${haken.symbol('u-pause')}<span>Pause</span>` : ende ? `${haken.symbol('u-undo')}<span>Noch einmal</span>` : `${haken.symbol('u-los')}<span>Abspielen</span>`;
+    knopf('tempo').textContent = tempo + '×'; knopf('tempo').setAttribute('aria-label', `Tempo ${tempo}-fach, ändern`); knopf('tempo').title = 'Tempo';
+    knopf('vor').disabled = !gross.some(j => j < i); knopf('nach').disabled = !gross.some(j => j > i);
+  }
+  function text() {
+    let j = i; while (j > 0 && !S[j].ev.length && S[j].r >= S[i].r - 1) j--;
+    const ev = S[j].ev, wichtig = ev.filter(e => e.gross), liste = (wichtig.length ? wichtig : ev).slice(-3);
+    tafel.hidden = !liste.length; tafel.classList.toggle('alt', j !== i);
+    const html = liste.map(e => `<div>${e.p == null ? '' : haken.wappen(e.p)}${haken.symbol(e.i)}<span>${e.p == null ? '' : `<b>${haken.name(e.p)}</b> `}${e.t}</span></div>`).join('');
+    if (tafel.dataset.j !== String(j)) { tafel.dataset.j = j; tafel.innerHTML = html; }
+  }
+  function zeichne() {
+    const s = S[i]; regler.value = i; regler.setAttribute('aria-valuetext', `Runde ${s.r}`); rest.style.left = i / N * 100 + '%';
+    haken.zeige(bild(g, s.m, s.r, s.pid)); haken.markiere(s.ev.filter(e => e.gross && e.k).map(e => e.k)); text(); beschrifte();
+  }
+  function weiter() { clearTimeout(uhr); if (!laeuft) return; uhr = setTimeout(() => { if (i < N) i++; if (i >= N) laeuft = false; zeichne(); weiter(); }, (!i ? 700 : istGross.has(i) ? halt : sonst) / tempo); }
+  function lauf(an) { laeuft = an; if (an && i >= N) { i = 0; zeichne(); } beschrifte(); weiter(); }
+  function gehe(j) { laeuft = false; clearTimeout(uhr); i = klemm(j, 0, N); zeichne(); }
+  const tun = { los: () => lauf(!laeuft), vor: () => gehe(gross.filter(j => j < i).pop() || 0), nach: () => gehe(gross.find(j => j > i) || N), tempo() { tempo = tempo === 4 ? 1 : tempo * 2; beschrifte(); weiter(); }, ende: () => haken.ende() };
+  el.onclick = e => { const b = e.target.closest('[data-z]'); if (b && !b.disabled) tun[b.dataset.z](); };
+  regler.oninput = () => gehe(+regler.value);
+  const taste = e => { if (e.key === 'Escape') haken.ende(); else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); tun.los(); } };
+  document.addEventListener('keydown', taste);
+  el.hidden = false; tafel.dataset.j = ''; zeichne(); lauf(!haken.ruhig); knopf('los').focus({ preventScroll: true });
+  return { zeichne, gehe, get i() { return i; }, get n() { return N; }, schritte: S, aus() { if (weg) return; weg = true; laeuft = false; clearTimeout(uhr); document.removeEventListener('keydown', taste); el.hidden = tafel.hidden = true; el.innerHTML = tafel.innerHTML = ''; } };
+}
+return { begin, mit, clean, stand, bild, schritte, lohnt, spiele };
+})();
+
 /* Eiland – Chronik einer Partie: Verlauf je Runde und Zähler je Spieler. Liegt als g.stat im Spielzustand,
    wandert also mit Speichern, Zurücknehmen und Online-Tisch mit. Die Regeln wissen nichts davon. */
 const EilandStat = (() => {
@@ -1820,7 +2036,7 @@ const E = Eiland, MAX_ROUNDS = 150;
 const KEYS = ['felder', 'staedte', 'wissen', 'wunder', 'sieg'];
 const measure = (g, p) => [E.friendlyKeys(g, p.id).length, E.cityKeys(g, p.id).length, p.steps, E.wondersOf(g, p.id).length, p.done.filter(Boolean).length];
 const zero = g => ({ play: Object.fromEntries(g.types.map(t => [t, 0])), won: 0, lost: 0, held: 0, fell: 0, dice: 0, rolls: 0, steps: 0 });
-function begin(g) { g.stat = { from: g.round, rows: [], p: g.players.map(() => zero(g)) }; g.players.forEach((p, i) => { g.stat.p[i].steps = p.tech; }); snap(g); }
+function begin(g) { g.stat = { from: g.round, rows: [], p: g.players.map(() => zero(g)) }; g.players.forEach((p, i) => { g.stat.p[i].steps = p.tech; }); snap(g); if (!g.film) EilandFilm.begin(g); }
 /** Hält den Stand der laufenden Runde fest; innerhalb einer Runde wird die Zeile überschrieben. */
 function snap(g) {
   const s = g.stat, row = { r: g.round, v: g.players.map((p, i) => measure(g, Object.assign({}, p, { steps: s.p[i].steps }))) };
@@ -1830,7 +2046,7 @@ function snap(g) {
 /** Führt eine Aktion aus und schreibt mit. */
 function act(g, a) {
   if (!g.stat) begin(g);
-  const pid = E.cur(g).id, old = g.combatLog ? g.combatLog.id : 0, adv = a.t === 'go' && g.res ? g.res.adv : 0, res = E.act(g, a);
+  const pid = E.cur(g).id, old = g.combatLog ? g.combatLog.id : 0, adv = a.t === 'go' && g.res ? g.res.adv : 0, res = EilandFilm.mit(g, a, () => E.act(g, a));
   if (!res.ok) return res;
   const s = g.stat;
   if (a.t === 'play') s.p[pid].play[a.card]++;
@@ -2390,7 +2606,7 @@ function unpack(s) {
       aRoll: int(cl.aRoll, 1, 6, 1), dRoll: int(cl.dRoll, 1, 6, 1), aBonus: int(cl.aBonus, -99, 99, 0), dBonus: int(cl.dBonus, -99, 99, 0), aSpent: int(cl.aSpent, 0, 9, 0), dSpent: int(cl.dSpent, 0, 9, 0),
       aT: int(cl.aT, -99, 99, 0), dT: int(cl.dT, -99, 99, 0), win: cl.win === true, text: str(cl.text, 160) } : null,
     eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
-    seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types),
+    seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
   // Der Zustand muss in sich schlüssig sein, sonst läuft die Engine ins Leere.
   if (phase === 'resolve' && !res) fail('Abwicklung');
@@ -7878,6 +8094,7 @@ const P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
 const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
 const MODALS = ['combat', 'combatEnd', 'event', 'over', 'setup'];
 
+let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
 let seen = { combat: 0, event: 0, over: false };
 const setup = { n: 2, x: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
@@ -7967,6 +8184,7 @@ const corner = (i, s) => { const a = Math.PI / 180 * (60 * i - 90); return [s * 
 const ownerOf = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
 let lastSig = null, brett = null, brett3d = null;      // brett: das 3D-Brett, solange es zu sehen ist
 function renderMap() {
+  if (filmFremd()) return;
   const my = !preview && mine(), r = g.res, me = E.cur(g), opts = new Set(my ? E.hexOptions(g) : []);
   const atk = r && r.type === 'wehr' && r.mode === 'attack';
   const info = my && armyMode(r) && r.sel != null && !r.combat ? E.armyInfo(g, me.id, r.sel, r) : null;
@@ -8049,7 +8267,7 @@ function placeTip(x, y) {
 }
 function hideTip() { $('tip').hidden = true; $('brett').classList.remove('go'); $('cursor').setAttribute('display', 'none'); svg.classList.remove('go'); hoverK = null; clearTimeout(hold); }
 function hoverHex(k) {
-  if (!k || preview || !$('sheet').hidden) return hideTip();
+  if (!k || preview || film || !$('sheet').hidden) return hideTip();
   hoverK = k;
   const [x, y] = hx(g.hex[k]), c = $('cursor');
   c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); c.removeAttribute('display');
@@ -8263,7 +8481,7 @@ addEventListener('resize', () => { if (!view.user && !brett) fit(); });
 if (window.ResizeObserver) new ResizeObserver(() => { if (!view.user && !brett) fit(); }).observe($('stage'));
 
 function tapHex(k) {
-  if (preview) return;
+  if (preview || film) return;
   if (!mine()) return openHex(k);
   if (g.phase === 'resolve' && g.res && !g.res.combat) {
     const r = g.res, p = E.cur(g), ok = E.hexOptions(g).includes(k);
@@ -8278,7 +8496,8 @@ function tapHex(k) {
 
 // ---------- Kopf und Fokusleiste ----------
 function renderTop() {
-  const a = preview ? -1 : E.actor(g);
+  if (filmFremd()) return;
+  const a = preview || g.rundenende ? -1 : E.actor(g);
   $('chips').innerHTML = g.players.map(p => `<button class="chip${p.id === a ? ' on' : ''}" data-do="player:${p.id}" style="--c:${col(p.id)}">${crestOf(p.id)}<span><span class="nm">${esc(p.name)}</span><span class="pips" role="img" aria-label="${p.done.filter(Boolean).length} von ${p.done.length} Siegkarten erfüllt">${p.done.map(d => `<i class="${d ? 'ok' : ''}"></i>`).join('')}</span></span>${net.code && isMine(p.id) ? '<small class="du">du</small>' : kiOf(p.id) ? '<small class="du">KI</small>' : ''}<span class="st"><span title="Städte">${v('stadt', 'Städte')}${E.cityKeys(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')}${E.friendlyKeys(g, p.id).length}</span></span></button>`).join('');
   const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]);
   $('when').innerHTML = `<b>Runde ${g.round}</b><span class="evs" title="Ereignisse am Ende der nächsten Runden">${evs.map((e, i) => `<i class="${i ? '' : 'nx'}" title="${E.EVENT_NAME[e]}">${icon(EV_ICON[e])}${i ? '' : E.EVENT_NAME[e]}</i>`).join('')}</span>${net.code && net.live ? `<span>Tisch ${net.code}</span>` : ''}`;
@@ -8344,7 +8563,7 @@ function renderDock() {
   const B = (label, d, cls = '', dis = false) => { acts += `<button class="btn ${cls}" data-do="${d}"${dis ? ' disabled' : ''}>${label}</button>`; };
   const tok = r ? me.tok[r.type] : 0;
   if (preview) say = 'Stelle unten die Partie zusammen.';
-  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); }
+  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); if (EilandFilm.lohnt(g)) B(v('u-los') + 'Zeitraffer', 'film'); }
   else if (!my) say = waitText();
   else if (g.phase === 'choose') say = 'Wähle eine Fokuskarte. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. <span class="mouse">Zeig auf eine Karte, um ihre Ziele auf der Insel zu sehen.</span></small>';
   else if (g.phase === 'token') say = `Lege ${q.n} Handelsmarker auf ${q.n === 1 ? 'eine Fokuskarte' : 'deine Fokuskarten'}. <small>${esc(q.why)}</small>`;
@@ -8417,7 +8636,7 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { renderTop(); renderMap(); renderDock(); renderCoach(); }
+function render() { if (film) film.zeichne(); renderTop(); renderMap(); renderDock(); renderCoach(); }
 
 // ---------- Einführungspartie ----------
 let coachSig = '';
@@ -8505,6 +8724,7 @@ function kiStep() {
 
 // ---------- Dialoge ----------
 function show(html, m = null, cls = '') {
+  filmAus();
   if (cls !== 'clan') clanFrom = null;
   hideTip(); ghost(null); $('panel').className = cls;
   $('panel').innerHTML = html; $('sheet').hidden = false; modal = m; $('panel').scrollTop = 0;
@@ -8641,6 +8861,36 @@ function openClan(k, from) {
 }
 function backToSetup() { const y = clanFrom ? setupY : 0; openSetup(); $('panel').scrollTop = y; }
 
+// ---------- Zeitraffer am Spielende (zeitraffer.js) ----------
+/** Zeichnet beim Zeitraffer jemand den heutigen Stand, bleibt trotzdem das gezeigte Bild stehen. */
+function filmFremd() { return !!film && g !== filmBild; }
+/** Führt fn so aus, als wäre der gezeigte Stand die laufende Partie. */
+function imFilm(fn) { const echt = g; g = filmBild; try { fn(); } finally { g = echt; } }
+function filmStart() {
+  if (preview || film || g.phase !== 'over' || !EilandFilm.lohnt(g)) return;
+  hide(); seen.over = true; lastSig = null; document.body.classList.add('imfilm');
+  let nebel = -1;
+  film = { zeichne() {} };
+  film = EilandFilm.spiele($('film'), $('filmtext'), g, {
+    name: pname, farbe: col, wappen: pid => crestOf(pid, 'sm'), symbol: id => v(id), ruhig: calm(), ende: openOver,
+    zeige(b) {
+      filmBild = b;
+      const n = Object.values(b.hex).filter(h => h.fog).length, neu = n !== nebel; nebel = n;
+      imFilm(() => { renderTop(); renderMap(); if (neu && !(brett ? brett.nutzer : view.user)) fit(); });      // taucht Neuland auf, rückt es mit ins Bild
+    },
+    markiere(ks) {
+      if (brett) brett.vorschau(ks);
+      else $('ghost').innerHTML = ks.map(k => { const [x, y] = hx(g.hex[k]); return `<polygon class="gh" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" points="${P_IN}"/>`; }).join('');
+    },
+  });
+}
+function filmAus() {
+  if (!film) return;
+  film.aus(); film = filmBild = null; lastSig = null; document.body.classList.remove('imfilm');
+  render(); if (!(brett ? brett.nutzer : view.user)) fit();
+}
+const filmKnopf = () => (g.phase === 'over' && EilandFilm.lohnt(g) ? `<button class="btn big" data-do="film">${v('u-los')}Zeitraffer ansehen</button>` : '');
+
 // ---------- Statistik ----------
 const METRICS = { felder: ['Felder', 'feld'], staedte: ['Städte', 'stadt'], wissen: ['Wissen', 'wissen'], wunder: ['Weltwunder', 'wunder'], sieg: ['Siegkarten', 'sieg'] };
 let metric = 'felder', chart = null;
@@ -8678,7 +8928,7 @@ function openStats() {
 <p class="note" id="chround">Aktueller Stand</p>${chartHtml()}${S.rows.length < 2 ? '<p class="note">Die Kurven wachsen mit jeder Runde.</p>' : ''}
 <details class="tab"><summary>Als Tabelle zeigen</summary><div class="tw"><table class="cmp plain"><caption>${METRICS[metric][0]} je Runde</caption>${hd}<tbody>${S.rows.map(r => `<tr><th scope="row">Runde ${r.r}</th>${r.v.map(x => `<td>${x[m]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
 <h3>Kämpfe</h3><div class="tw"><table class="cmp">${hd}<tbody>${line('kampf', 'Angriffe gewonnen', s => s.won, s => `${s.won}<small>/${s.won + s.lost}</small>`)}${line('schutz', 'Angriffe abgewehrt', s => s.held, s => `${s.held}<small>/${s.held + s.fell}</small>`)}${line('p-barb', 'Plünderer vertrieben', (s, p) => p.kills)}${line('wuerfel', 'Würfelschnitt', mean, s => (s.rolls ? num1(mean(s)) : '–'))}</tbody></table></div>
-<h3>Gespielte Karten</h3><div class="tw"><table class="cmp">${hd}<tbody>${g.types.map(t => line('i-' + t, tn(t), s => s.play[t])).join('')}</tbody></table></div>`, null, 'wide');
+<h3>Gespielte Karten</h3><div class="tw"><table class="cmp">${hd}<tbody>${g.types.map(t => line('i-' + t, tn(t), s => s.play[t])).join('')}</tbody></table></div>${filmKnopf() && `<div class="btns" style="margin-top:14px">${filmKnopf()}</div>`}`, null, 'wide');
 }
 for (const type of ['pointermove', 'pointerdown']) $('panel').addEventListener(type, e => {
   const box = $('chround') && chart && e.target.closest('.ch svg[role=img]');
@@ -8705,7 +8955,7 @@ function awards() {
 function openOver() {
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
 const SHEETS = {
@@ -9186,6 +9436,7 @@ const DO = {
     hide(); pending();
   },
   dreh() { if (brett) brett.dreh(Math.PI / 3); },
+  film: filmStart,
   flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
@@ -9230,7 +9481,7 @@ setBrett(store.get('eiland.brett') !== 'flach');
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => (net.code ? { table: net.code } : preview ? {} : { g }));
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
-window.__eiland = { get g() { return g; }, get brett() { return brett; }, tap: tapHex, run, E, net, mine };
+window.__eiland = { get g() { return g; }, get brett() { return brett; }, get film() { return film; }, tap: tapHex, run, E, net, mine };
 })();
 
 </script>

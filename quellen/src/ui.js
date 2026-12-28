@@ -10,6 +10,7 @@ const P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
 const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
 const MODALS = ['combat', 'combatEnd', 'event', 'over', 'setup'];
 
+let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
 let seen = { combat: 0, event: 0, over: false };
 const setup = { n: 2, x: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
@@ -99,6 +100,7 @@ const corner = (i, s) => { const a = Math.PI / 180 * (60 * i - 90); return [s * 
 const ownerOf = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
 let lastSig = null, brett = null, brett3d = null;      // brett: das 3D-Brett, solange es zu sehen ist
 function renderMap() {
+  if (filmFremd()) return;
   const my = !preview && mine(), r = g.res, me = E.cur(g), opts = new Set(my ? E.hexOptions(g) : []);
   const atk = r && r.type === 'wehr' && r.mode === 'attack';
   const info = my && armyMode(r) && r.sel != null && !r.combat ? E.armyInfo(g, me.id, r.sel, r) : null;
@@ -181,7 +183,7 @@ function placeTip(x, y) {
 }
 function hideTip() { $('tip').hidden = true; $('brett').classList.remove('go'); $('cursor').setAttribute('display', 'none'); svg.classList.remove('go'); hoverK = null; clearTimeout(hold); }
 function hoverHex(k) {
-  if (!k || preview || !$('sheet').hidden) return hideTip();
+  if (!k || preview || film || !$('sheet').hidden) return hideTip();
   hoverK = k;
   const [x, y] = hx(g.hex[k]), c = $('cursor');
   c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); c.removeAttribute('display');
@@ -395,7 +397,7 @@ addEventListener('resize', () => { if (!view.user && !brett) fit(); });
 if (window.ResizeObserver) new ResizeObserver(() => { if (!view.user && !brett) fit(); }).observe($('stage'));
 
 function tapHex(k) {
-  if (preview) return;
+  if (preview || film) return;
   if (!mine()) return openHex(k);
   if (g.phase === 'resolve' && g.res && !g.res.combat) {
     const r = g.res, p = E.cur(g), ok = E.hexOptions(g).includes(k);
@@ -410,7 +412,8 @@ function tapHex(k) {
 
 // ---------- Kopf und Fokusleiste ----------
 function renderTop() {
-  const a = preview ? -1 : E.actor(g);
+  if (filmFremd()) return;
+  const a = preview || g.rundenende ? -1 : E.actor(g);
   $('chips').innerHTML = g.players.map(p => `<button class="chip${p.id === a ? ' on' : ''}" data-do="player:${p.id}" style="--c:${col(p.id)}">${crestOf(p.id)}<span><span class="nm">${esc(p.name)}</span><span class="pips" role="img" aria-label="${p.done.filter(Boolean).length} von ${p.done.length} Siegkarten erfüllt">${p.done.map(d => `<i class="${d ? 'ok' : ''}"></i>`).join('')}</span></span>${net.code && isMine(p.id) ? '<small class="du">du</small>' : kiOf(p.id) ? '<small class="du">KI</small>' : ''}<span class="st"><span title="Städte">${v('stadt', 'Städte')}${E.cityKeys(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')}${E.friendlyKeys(g, p.id).length}</span></span></button>`).join('');
   const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]);
   $('when').innerHTML = `<b>Runde ${g.round}</b><span class="evs" title="Ereignisse am Ende der nächsten Runden">${evs.map((e, i) => `<i class="${i ? '' : 'nx'}" title="${E.EVENT_NAME[e]}">${icon(EV_ICON[e])}${i ? '' : E.EVENT_NAME[e]}</i>`).join('')}</span>${net.code && net.live ? `<span>Tisch ${net.code}</span>` : ''}`;
@@ -476,7 +479,7 @@ function renderDock() {
   const B = (label, d, cls = '', dis = false) => { acts += `<button class="btn ${cls}" data-do="${d}"${dis ? ' disabled' : ''}>${label}</button>`; };
   const tok = r ? me.tok[r.type] : 0;
   if (preview) say = 'Stelle unten die Partie zusammen.';
-  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); }
+  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); if (EilandFilm.lohnt(g)) B(v('u-los') + 'Zeitraffer', 'film'); }
   else if (!my) say = waitText();
   else if (g.phase === 'choose') say = 'Wähle eine Fokuskarte. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. <span class="mouse">Zeig auf eine Karte, um ihre Ziele auf der Insel zu sehen.</span></small>';
   else if (g.phase === 'token') say = `Lege ${q.n} Handelsmarker auf ${q.n === 1 ? 'eine Fokuskarte' : 'deine Fokuskarten'}. <small>${esc(q.why)}</small>`;
@@ -549,7 +552,7 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { renderTop(); renderMap(); renderDock(); renderCoach(); }
+function render() { if (film) film.zeichne(); renderTop(); renderMap(); renderDock(); renderCoach(); }
 
 // ---------- Einführungspartie ----------
 let coachSig = '';
@@ -637,6 +640,7 @@ function kiStep() {
 
 // ---------- Dialoge ----------
 function show(html, m = null, cls = '') {
+  filmAus();
   if (cls !== 'clan') clanFrom = null;
   hideTip(); ghost(null); $('panel').className = cls;
   $('panel').innerHTML = html; $('sheet').hidden = false; modal = m; $('panel').scrollTop = 0;
@@ -773,6 +777,36 @@ function openClan(k, from) {
 }
 function backToSetup() { const y = clanFrom ? setupY : 0; openSetup(); $('panel').scrollTop = y; }
 
+// ---------- Zeitraffer am Spielende (zeitraffer.js) ----------
+/** Zeichnet beim Zeitraffer jemand den heutigen Stand, bleibt trotzdem das gezeigte Bild stehen. */
+function filmFremd() { return !!film && g !== filmBild; }
+/** Führt fn so aus, als wäre der gezeigte Stand die laufende Partie. */
+function imFilm(fn) { const echt = g; g = filmBild; try { fn(); } finally { g = echt; } }
+function filmStart() {
+  if (preview || film || g.phase !== 'over' || !EilandFilm.lohnt(g)) return;
+  hide(); seen.over = true; lastSig = null; document.body.classList.add('imfilm');
+  let nebel = -1;
+  film = { zeichne() {} };
+  film = EilandFilm.spiele($('film'), $('filmtext'), g, {
+    name: pname, farbe: col, wappen: pid => crestOf(pid, 'sm'), symbol: id => v(id), ruhig: calm(), ende: openOver,
+    zeige(b) {
+      filmBild = b;
+      const n = Object.values(b.hex).filter(h => h.fog).length, neu = n !== nebel; nebel = n;
+      imFilm(() => { renderTop(); renderMap(); if (neu && !(brett ? brett.nutzer : view.user)) fit(); });      // taucht Neuland auf, rückt es mit ins Bild
+    },
+    markiere(ks) {
+      if (brett) brett.vorschau(ks);
+      else $('ghost').innerHTML = ks.map(k => { const [x, y] = hx(g.hex[k]); return `<polygon class="gh" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" points="${P_IN}"/>`; }).join('');
+    },
+  });
+}
+function filmAus() {
+  if (!film) return;
+  film.aus(); film = filmBild = null; lastSig = null; document.body.classList.remove('imfilm');
+  render(); if (!(brett ? brett.nutzer : view.user)) fit();
+}
+const filmKnopf = () => (g.phase === 'over' && EilandFilm.lohnt(g) ? `<button class="btn big" data-do="film">${v('u-los')}Zeitraffer ansehen</button>` : '');
+
 // ---------- Statistik ----------
 const METRICS = { felder: ['Felder', 'feld'], staedte: ['Städte', 'stadt'], wissen: ['Wissen', 'wissen'], wunder: ['Weltwunder', 'wunder'], sieg: ['Siegkarten', 'sieg'] };
 let metric = 'felder', chart = null;
@@ -810,7 +844,7 @@ function openStats() {
 <p class="note" id="chround">Aktueller Stand</p>${chartHtml()}${S.rows.length < 2 ? '<p class="note">Die Kurven wachsen mit jeder Runde.</p>' : ''}
 <details class="tab"><summary>Als Tabelle zeigen</summary><div class="tw"><table class="cmp plain"><caption>${METRICS[metric][0]} je Runde</caption>${hd}<tbody>${S.rows.map(r => `<tr><th scope="row">Runde ${r.r}</th>${r.v.map(x => `<td>${x[m]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
 <h3>Kämpfe</h3><div class="tw"><table class="cmp">${hd}<tbody>${line('kampf', 'Angriffe gewonnen', s => s.won, s => `${s.won}<small>/${s.won + s.lost}</small>`)}${line('schutz', 'Angriffe abgewehrt', s => s.held, s => `${s.held}<small>/${s.held + s.fell}</small>`)}${line('p-barb', 'Plünderer vertrieben', (s, p) => p.kills)}${line('wuerfel', 'Würfelschnitt', mean, s => (s.rolls ? num1(mean(s)) : '–'))}</tbody></table></div>
-<h3>Gespielte Karten</h3><div class="tw"><table class="cmp">${hd}<tbody>${g.types.map(t => line('i-' + t, tn(t), s => s.play[t])).join('')}</tbody></table></div>`, null, 'wide');
+<h3>Gespielte Karten</h3><div class="tw"><table class="cmp">${hd}<tbody>${g.types.map(t => line('i-' + t, tn(t), s => s.play[t])).join('')}</tbody></table></div>${filmKnopf() && `<div class="btns" style="margin-top:14px">${filmKnopf()}</div>`}`, null, 'wide');
 }
 for (const type of ['pointermove', 'pointerdown']) $('panel').addEventListener(type, e => {
   const box = $('chround') && chart && e.target.closest('.ch svg[role=img]');
@@ -837,7 +871,7 @@ function awards() {
 function openOver() {
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
 const SHEETS = {
@@ -1218,6 +1252,7 @@ const DO = {
     hide(); pending();
   },
   dreh() { if (brett) brett.dreh(Math.PI / 3); },
+  film: filmStart,
   flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
@@ -1262,5 +1297,5 @@ setBrett(store.get('eiland.brett') !== 'flach');
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => (net.code ? { table: net.code } : preview ? {} : { g }));
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
-window.__eiland = { get g() { return g; }, get brett() { return brett; }, tap: tapHex, run, E, net, mine };
+window.__eiland = { get g() { return g; }, get brett() { return brett; }, get film() { return film; }, tap: tapHex, run, E, net, mine };
 })();
