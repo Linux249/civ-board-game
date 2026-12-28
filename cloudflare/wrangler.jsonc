@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "eiland",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-06-01",
+  // Die Seite liegt als statische Datei in ./public; nur /api/* läuft durch den Worker.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Ein Durable Object mit eingebauter SQLite-Ablage hält alle Tische.
+  "durable_objects": { "bindings": [{ "name": "TABLES", "class_name": "Tables" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Tables"] }]
+}

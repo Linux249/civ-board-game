@@ -1,0 +1,1102 @@
+/* Eiland – Oberfläche: Karte, Fokusleiste, Dialoge. Spielregeln stehen in der Engine. */
+(() => {
+'use strict';
+const E = Eiland, SAVE = 'eiland.save.v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const S = 36, W = Math.sqrt(3) * S;
+const poly = s => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return (s * Math.cos(a)).toFixed(1) + ',' + (s * Math.sin(a)).toFixed(1); }).join(' ');
+const P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
+const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
+const MODALS = ['combat', 'combatEnd', 'event', 'over', 'setup'];
+
+let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
+let seen = { combat: 0, event: 0, over: false };
+const setup = { n: 2, x: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
+const view = { x: 0, y: 0, s: 1, user: false };
+
+// Online: Zustand der Verbindung zum Tisch (siehe net.js)
+const N = EilandNet;
+const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null };
+let tab = /^https?:$/.test(location.protocol) ? 'online' : 'local', tabPicked = false;      // im Netz zuerst die aktuellen Spiele zeigen
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} },
+};
+const seatOf = pid => (net.meta && net.meta.seats[pid]) || null;
+/** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. KI-Gegner gibt es nur in Partien an einem Gerät. */
+const kiOf = pid => (!net.code && g && g.players[pid] && EilandKI.LEVELS[g.players[pid].ki] ? g.players[pid].ki : 0);
+/** Gehört dieser Platz zu diesem Gerät? An einem Gerät gehören alle Menschen dazu. */
+const isMine = pid => (net.code ? !!(net.be && seatOf(pid) && seatOf(pid).uid === net.be.uid) : !kiOf(pid));
+/** Darf dieses Gerät gerade handeln? */
+const mine = () => (!net.code || net.live) && isMine(E.actor(g));
+/** Wessen Fokusleiste unten liegt: wer am Zug ist, sonst der eigene Platz. */
+function viewPid() {
+  if (preview) return 0;
+  const a = E.actor(g);
+  if (isMine(a)) return a;
+  const own = g.players.find(p => isMine(p.id));
+  return own ? own.id : a;
+}
+const previewGame = () => E.newGame({ seed: 20261228, x: true, players: [{ clan: 'morgenflut' }, { clan: 'sturmwacht' }, { clan: 'kornmark' }] });
+
+const clan = pid => E.CLANS[g.players[pid].clan];
+const col = pid => clan(pid).color;
+const pname = pid => esc(g.players[pid].name);
+const terrName = n => E.TERRAIN[E.SLOT_TERRAIN[Math.max(1, Math.min(5, n)) - 1]].name;
+const who = pid => `<span class="pg" style="--c:${col(pid)}"><i></i>${pname(pid)}</span>`;
+const icon = (id, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const tn = t => E.TYPE_NAME[t].replace('\u00AD', '');      // Kartenname ohne Trennzeichen für Fließtext
+const armyMode = r => r && r.type === 'wehr' && r.mode === 'army';
+const calm = () => window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// ---------- Symbole und Begriffe ----------
+/** Zweifarbiges Wertsymbol; der Titel erscheint für Vorleseprogramme. */
+const v = (id, label = '') => `<svg class="v"${id === 'p-fort' ? ' style="color:#b8c2ce"' : ''} ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><use href="#${/^[a-z]-/.test(id) ? id : 'v-' + id}"/></svg>`;
+const resIcon = r => v('r-' + r);
+const TCOL = { weide: '#a9d06b', feld: '#ecc956', wald: '#4c9159', huegel: '#d5805a', berg: '#98a3b2', wasser: '#17536a', nat: '#8d86b8', fog: '#17323b' };
+/** Kleines Hexfeld im Geländelook. */
+const hexIcon = (t, art = t) => `<svg class="hexi" viewBox="-33 -37 66 74" aria-hidden="true"><polygon points="${P_FULL}" fill="${TCOL[t]}" stroke="#081c23" stroke-width="3" stroke-linejoin="round"/><use href="#t-${art}" x="-36" y="-36" width="72" height="72"/></svg>`;
+const crest = (key, cls = '') => `<span class="crest ${cls}" style="--c:${E.CLANS[key].color};--k:${E.CLANS[key].ink}"><svg aria-hidden="true"><use href="#c-${key}"/></svg></span>`;
+const crestOf = (pid, cls) => crest(g.players[pid].clan, cls);
+/** Schlüsselbegriffe: Symbol im Text, Erklärung beim Darüberfahren oder Antippen. */
+const GLOSS = {
+  marker: ['marker', 'Handelsmarker', 'Liegen auf Fokuskarten, höchstens drei je Karte. Beim Ausspielen zählt jeder +1.'],
+  siedel: ['feld', 'Marker', 'Dein Zeichen auf einem Feld. Es gehört dann zu deinem Gebiet.'],
+  kampf: ['kampf', 'Kampfwert', 'Wird im Angriff zum Würfelwurf addiert. Bei Gleichstand hält die Verteidigung.'],
+  prod: ['prod', 'Produktion', 'Muss die Kosten eines Weltwunders erreichen: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.'],
+  armee: ['armee', 'Armee', 'Zieht über Land und kämpft. Gibt ihrem Feld +2 Schutz.'],
+  haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit.'],
+  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker: 1, plus 1 je passendem Nachbarfeld, höchstens 3.'],
+  stadt: ['stadt', 'Stadt', 'Mittelpunkt deines Gebiets. Darf nie neben einer anderen Stadt oder einem Freien Ort stehen.'],
+  wunder: ['wunder', 'Weltwunder', 'Steht in einer Stadt und wirkt dauerhaft. Jede Stadt trägt höchstens eines.'],
+  ort: ['dorf', 'Freier Ort', 'Ein Händler bekommt hier 2 Handelsmarker und die Bündniskarte. Lässt sich auch erobern.'],
+  fest: ['fest', 'Befestigung', 'Befestigte Marker haben +1 Schutz, schützen Nachbarn und halten Plünderer einmal auf.'],
+  nebel: ['nebel', 'Nebel', 'Unentdecktes Gebiet. Eine Armee daneben lüftet ihn für 1 Schritt.'],
+  barb: ['p-barb', 'Plünderer', 'Ziehen am Rundenende. Sie überrennen Marker, Händler und Städte.'],
+  scheibe: ['wissen', 'Wissensscheibe', 'Auf jedem dritten Feld steigt eine deiner Karten auf eine höhere Stufe.'],
+  buendnis: ['buendnis', 'Bündniskarte', 'Dauerhafter Vorteil aus einem Freien Ort.'],
+  rohstoff: ['r-bernstein', 'Rohstoff', 'Zählt +2 Produktion für ein passendes Weltwunder.'],
+};
+const KW = [['marker', 'Handelsmarkern?'], ['wunder', 'Weltwundern?'], ['scheibe', 'Wissensscheibe'], ['buendnis', 'Bündniskarten?'], ['ort', 'Freie[rn]? Orte?n?'], ['barb', 'Plünderern?'], ['kampf', 'Kampfwert'], ['prod', 'Produktion'],
+  ['armee', 'Armeen?'], ['haendler', 'Händlern?'], ['bezirk', 'Bezirken?'], ['bezirk', 'Bezirke?'], ['fest', 'befestig(?:en|te|t)'], ['nebel', 'Nebel(?!feld)'], ['rohstoff', 'Rohstoffe?n?'], ['stadt', 'Stadt|Städten?'], ['siedel', 'Markern?']];
+const KW_RE = new RegExp('<[^>]*>|(?<![\\p{L}-])(?:' + KW.map(k => `(${k[1]})`).join('|') + ')(?![\\p{L}-])', 'gu');
+/** Setzt vor das erste Vorkommen jedes Begriffs sein Symbol. Tags bleiben unberührt. */
+function kw(html) {
+  const used = new Set();
+  return String(html).replace(KW_RE, (m, ...a) => {
+    const i = a.slice(0, KW.length).findIndex(x => x !== undefined);
+    if (i < 0 || used.has(KW[i][0])) return m;
+    used.add(KW[i][0]);
+    return `<span class="kw" data-gl="${KW[i][0]}">${v(GLOSS[KW[i][0]][0])}${m}</span>`;
+  });
+}
+
+// ---------- Karte ----------
+const EDGE = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]];      // Nachbar hinter Kante i (von Ecke i zu Ecke i+1)
+const corner = (i, s) => { const a = Math.PI / 180 * (60 * i - 90); return [s * Math.cos(a), s * Math.sin(a)]; };
+const ownerOf = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
+let lastSig = null;
+function renderMap() {
+  const my = !preview && mine(), r = g.res, me = E.cur(g), opts = new Set(my ? E.hexOptions(g) : []);
+  const atk = r && r.type === 'wehr' && r.mode === 'attack';
+  const info = my && armyMode(r) && r.sel != null && !r.combat ? E.armyInfo(g, me.id, r.sel, r) : null;
+  const carts = {}, arms = {};
+  g.players.forEach(p => {
+    p.car.forEach((c, i) => { if (c != null) (carts[c] = carts[c] || []).push({ pid: p.id, i }); });
+    (p.arm || []).forEach((a, i) => { if (a != null) (arms[a] = arms[a] || []).push({ pid: p.id, i }); });
+  });
+  const selHex = !r || r.sel == null ? null : r.type === 'handel' ? me.car[r.sel] : armyMode(r) ? me.arm[r.sel] : null;
+  const keys = Object.keys(g.hex).sort((a, b) => g.hex[a].r - g.hex[b].r || g.hex[a].q - g.hex[b].q);
+  const sig = {};
+  let sea = '', foam = '', low = '', tops = '', bd0 = '', bd1 = '', marks = '', pieces = '';
+  for (const k of keys) {
+    const h = g.hex[k], [x, y] = hx(h), at = `transform="translate(${x.toFixed(1)},${y.toFixed(1)})"`;
+    if (opts.has(k)) { const kind = info && info.get(k) ? info.get(k).kind : ''; marks += `<polygon ${at} class="hl${h.fog ? ' exp' : atk || kind === 'attack' ? ' atk' : ''}" points="${P_FULL}"/>`; }
+    if (h.fog) { sea += `<g data-k="${k}" ${at}><polygon class="t-fog" points="${P_FULL}"/><use href="#t-fog" x="-36" y="-36" width="72" height="72"/></g>`; continue; }
+    if (h.t === 'wasser') { sea += `<g data-k="${k}" ${at}><polygon class="t-wasser" points="${P_FULL}"/><use href="#t-wasser" x="-36" y="-36" width="72" height="72"/></g>`; }
+    else {
+      const bare = h.town == null && !h.city && !h.fort;
+      foam += `<polygon ${at} class="foamy" points="${P_FOAM}"/>`;
+      low += `<polygon transform="translate(${x.toFixed(1)},${(y + 8).toFixed(1)})" class="side3" points="${P_FULL}"/>`;
+      tops += `<g data-k="${k}" ${at}><polygon class="tile t-${h.nat != null ? 'nat' : h.t}" points="${P_FULL}"/><use href="#t-${h.t}" x="-36" y="-36" width="72" height="72"${bare && !h.dist ? '' : ' opacity=".38"'}/></g>`;
+    }
+    const o = ownerOf(h);
+    if (o != null) {
+      const c = col(o);
+      tops += `<polygon ${at} class="nopt" points="${P_FULL}" fill="${c}" fill-opacity=".3"/>`;
+      for (let i = 0; i < 6; i++) {
+        const n = g.hex[E.key(h.q + EDGE[i][0], h.r + EDGE[i][1])];
+        if (n && !n.fog && ownerOf(n) === o) continue;
+        const [ax, ay] = corner(i, S * 0.9), [bx, by] = corner(i + 1, S * 0.9), d = `M${(x + ax).toFixed(1)} ${(y + ay).toFixed(1)}L${(x + bx).toFixed(1)} ${(y + by).toFixed(1)}`;
+        bd0 += d; bd1 += `<path class="bd1" stroke="${c}" d="${d}"/>`;
+      }
+    }
+    let s = '';
+    if (h.owner != null) {
+      const c = col(h.owner), ink = clan(h.owner).ink;
+      if (h.dist) s += `<path d="M-13 12V-5L0-16 13-5V12z" fill="${c}" stroke="#081c23" stroke-width="2.4" stroke-linejoin="round"/><use href="#i-${h.dist}" x="-8.500" y="-7" width="17" height="17" style="color:${ink}"/>`;
+      if (h.rf) s += `<use href="#v-fest" x="${h.dist ? 8 : -10}" y="${h.dist ? 3 : -11}" width="20" height="20"/>`;
+    }
+    if (h.spawn != null) s += `<use href="#p-camp" x="-10" y="${E.barbAt(g, k) ? 12 : -6}" width="20" height="16"/>`;
+    if (h.nat != null) s += `<use href="#v-nat" x="-15" y="-21" width="30" height="30"/><use href="#r-${E.NATURALS[g.nats[h.nat].def].res}" x="-9" y="9" width="18" height="18"/>`;
+    if (h.res) s += `<circle cy="15" r="11" fill="#eef4ef" stroke="#081c23" stroke-width="1.800"/><use href="#r-${h.res}" x="-8" y="7" width="16" height="16"/>`;
+    if (h.town != null) {
+      const t = g.towns[h.town];
+      s += `<use href="#p-dorf" x="-24" y="-27" width="48" height="38"/><circle cy="13" r="12.500" fill="#081c23" stroke="${t.lord != null ? col(t.lord) : '#ffc83d'}" stroke-width="2.600"/><use href="#i-${E.TOWNS[t.def].type}" x="-8" y="5" width="16" height="16" style="color:#eef4ef"/>`;
+    }
+    if (h.fort) s += `<use href="#p-fort" x="-22" y="-25" width="44" height="44" style="color:${h.city ? col(h.city.o) : '#8b97a4'}"/>`;
+    else if (h.city) s += `<use href="#${h.city.cap ? 'p-cap' : 'p-city'}" x="${h.city.cap ? -24 : -20}" y="${h.city.cap ? -28 : -23}" width="${h.city.cap ? 48 : 40}" height="${h.city.cap ? 48 : 40}" style="color:${col(h.city.o)}"/>`;
+    if (h.city && h.city.w) s += `<circle cx="17" cy="13" r="11" fill="#081c23"/><use href="#v-wunder" x="8.500" y="4" width="17" height="17"/>`;
+    if (E.barbAt(g, k)) s += `<use href="#p-barb" x="-18" y="-22" width="36" height="36"/>`;
+    (carts[k] || []).forEach((c, j) => { s += `<use href="#p-cart" x="${-3 - j * 12}" y="7" width="27" height="22" style="color:${col(c.pid)}"/>`; });
+    (arms[k] || []).forEach((a, j) => { s += `<use href="#p-army" x="${-30 + j * 11}" y="-31" width="27" height="32" style="color:${col(a.pid)}"/>`; });
+    sig[k] = `${h.owner}|${h.rf}|${h.dist}|${h.city ? h.city.o + (h.city.w || '') : ''}|${(arms[k] || []).length}|${(carts[k] || []).length}|${h.town != null ? g.towns[h.town].lord : ''}|${!!E.barbAt(g, k)}`;
+    if (s) pieces += `<g ${at}><g${lastSig && lastSig[k] !== undefined && lastSig[k] !== sig[k] ? ' class="pop"' : ''}>${s}</g></g>`;
+    if (selHex === k) marks += `<polygon ${at} class="selc" points="${P_IN}"/>`;
+  }
+  lastSig = sig;
+  $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}</g>`;
+  ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
+}
+
+// ---------- Hover: Felder, Vorschau, Begriffe ----------
+let hoverK = null, tipXY = [0, 0], hold = 0, ghostOf = null;
+function placeTip(x, y) {
+  const t = $('tip'); tipXY = [x, y];
+  if (t.hidden) return;
+  const w = t.offsetWidth, h = t.offsetHeight;
+  let lx = x + 22, ly = y + 18;
+  if (lx + w > innerWidth - 8) lx = x - w - 22;
+  if (ly + h > innerHeight - 8) ly = Math.max(8, Math.min(innerHeight - h - 8, y - h - 18));
+  t.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - w - 8, lx)))}px,${Math.round(ly)}px)`;
+}
+function hideTip() { $('tip').hidden = true; $('cursor').setAttribute('display', 'none'); svg.classList.remove('go'); hoverK = null; clearTimeout(hold); }
+function hoverHex(k) {
+  if (!k || preview || !$('sheet').hidden) return hideTip();
+  hoverK = k;
+  const [x, y] = hx(g.hex[k]), c = $('cursor');
+  c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); c.removeAttribute('display');
+  const t = $('tip'), a = hexAction(k);
+  svg.classList.toggle('go', !!(a && a.ok));
+  t.className = ''; t.innerHTML = hexHead(k) + `<div class="hx-b">${hexFacts(k, false)}${reachBy(k)}${a ? `<div class="act${a.ok ? a.atk ? ' atk' : '' : ' no'}">${a.icon ? v(a.icon) : ''}<span>${a.text}</span></div>` : ''}</div>`;
+  t.hidden = false; placeTip(...tipXY);
+}
+/** Zeigt auf der Karte, welche Felder eine Fokuskarte gerade erreichen würde. */
+function ghost(type) {
+  if (type === ghostOf && type) return;
+  ghostOf = type;
+  if (!type) { $('ghost').innerHTML = ''; return; }
+  const c = JSON.parse(JSON.stringify(g)), hit = new Set(), take = () => E.hexOptions(c).forEach(k => hit.add(k));
+  if (!E.act(c, { t: 'play', card: type }).ok || !c.res) return;
+  if (type === 'bau') E.act(c, { t: 'mode', m: 'city' });
+  if (type === 'land') E.act(c, { t: 'mode', m: 'district' });
+  if (type === 'wehr' && !g.x) E.act(c, { t: 'mode', m: 'attack' });
+  if (!c.res) return;
+  if (type === 'handel') E.cur(c).car.forEach((_, i) => { c.res.sel = i; take(); });
+  else if (type === 'wehr' && g.x) E.cur(c).arm.forEach((_, i) => { c.res.sel = i; take(); });
+  else take();
+  $('ghost').innerHTML = [...hit].map(k => { const [x, y] = hx(g.hex[k]); return `<polygon class="gh" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" points="${P_IN}"/>`; }).join('');
+}
+function glossTip(id, x, y) {
+  const d = GLOSS[id], t = $('tip'); if (!d) return;
+  hoverK = null; t.className = 'gl'; t.innerHTML = `<b>${v(d[0])}${d[1]}</b>${d[2]}`; t.hidden = false; placeTip(x, y);
+}
+document.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  const gl = e.target.closest && e.target.closest('[data-gl]'), fc = e.target.closest && e.target.closest('#row .fc');
+  if (gl) glossTip(gl.dataset.gl, e.clientX, e.clientY); else if (!$('tip').hidden && $('tip').className === 'gl') hideTip();
+  ghost(fc && !preview && mine() && g.phase === 'choose' && $('sheet').hidden ? fc.dataset.t : null);
+  const tc = $('sheet').hidden ? null : document.querySelector('.tc');
+  if (tc && !calm()) {      // die große Karte neigt sich zum Zeiger
+    const b = tc.getBoundingClientRect(), dx = (e.clientX - b.left - b.width / 2) / innerWidth, dy = (e.clientY - b.top - b.height / 2) / innerHeight;
+    tc.style.setProperty('--ry', (dx * 16).toFixed(1) + 'deg'); tc.style.setProperty('--rx', (-dy * 14).toFixed(1) + 'deg');
+  }
+});
+
+/** Trefferaussicht ohne Handelsmarker, in Prozent. */
+function odds(att, def) { let w = 0; for (let a = 1; a <= 6; a++) for (let d = 1; d <= 6; d++) if (a + att > d + def) w++; return Math.round(w / 36 * 100); }
+const hexKind = h => (h.fog ? 'fog' : h.nat != null ? 'nat' : h.t);
+function hexTitle(h) {
+  return h.fog ? 'Nebel' : h.t === 'wasser' ? 'Wasser' : h.nat != null ? E.NATURALS[g.nats[h.nat].def].name : h.town != null ? E.TOWNS[g.towns[h.town].def].name : h.fort ? 'Festung' : h.city ? (h.city.cap ? 'Hauptstadt' : 'Stadt') : E.TERRAIN[h.t].name;
+}
+function hexHead(k, close = '') {
+  const h = g.hex[k], kind = hexKind(h), o = h.fog ? null : ownerOf(h);
+  const sub = h.fog ? 'Unentdecktes Gebiet' : h.nat != null ? 'Naturwunder' : h.town != null ? 'Freier Ort' : h.city || h.fort ? `auf ${E.TERRAIN[h.t].name}` : h.t === 'wasser' ? 'Offene See' : h.dist ? E.DISTRICTS[h.dist].name : 'Gelände';
+  const dark = kind === 'fog' || kind === 'wasser';
+  return `<div class="hx-h${dark ? ' dk' : ''}" style="--t:${TCOL[kind]}">${hexIcon(kind, h.fog ? 'fog' : h.t)}<div style="min-width:0;flex:1"><b>${hexTitle(h)}</b><small>${sub}${o != null ? ` · ${pname(o)}` : ''}</small></div>${o != null ? crestOf(o) : ''}${close}</div>`;
+}
+/** Alle Angaben zu einem Feld als Symbolzeilen; long ergänzt die Erklärungen für den Dialog. */
+function hexFacts(k, long) {
+  const h = g.hex[k]; let out = '';
+  const row = (ic, label, val, text) => { out += `<div class="fr">${v(ic)}<span>${label}</span><b>${val}</b>${long && text ? `<p>${text}</p>` : ''}</div>`; };
+  if (h.fog) { row('armee', 'Armee daneben lüftet ihn', '1 Schritt'); row('marker', 'Entdeckerlohn', '+1'); return out; }
+  const nat = h.nat != null ? g.nats[h.nat] : null, town = h.town != null ? g.towns[h.town] : null, b = E.barbAt(g, k);
+  const guard = pid => (E.armiesAt(g, k).some(a => a.pid === pid) ? E.ARMY_GUARD : 0);
+  const rein = o => E.neighbors(g, k).filter(n => g.hex[n].owner === o && g.hex[n].rf).length;
+  const dice = n => `${v('wuerfel')} + ${n}`;
+  if (h.t === 'wasser') row('haendler', 'Nur Händler mit Wasserweg', '', `Händler der Stufe IV überqueren Wasser${g.x ? ', Haus Morgenflut kann es schon auf Stufe I. Armeen können es nie' : ''}.`);
+  else if (!town) { const d = E.diff(g, 0, k, false); out += `<div class="dif"><span>Schwierigkeit</span><span class="seg5" role="img" aria-label="${d} von 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span><b>${d}</b></div>`; }
+  if (nat) { const res = E.NATURALS[nat.def].res; row('r-' + res, 'Liefert jeden Zug', E.RES[res].name, 'Zählt in jedem Zug neu als passender Rohstoff für ein Weltwunder.'); row('sieg', 'Gehalten von', nat.holder != null ? pname(nat.holder) : 'niemandem'); }
+  if (town) {
+    const d = E.TOWNS[town.def];
+    if (town.lord == null) row('haendler', 'Handel', `+2 auf ${tn(d.type)}`, 'Ein Händler erhält hier 2 Handelsmarker und die Bündniskarte.');
+    else row('krone', 'Erobert von', pname(town.lord), 'Ein eroberter Ort handelt nicht mehr.');
+    out += `<div class="fr">${v('buendnis')}<span style="grid-column:2/-1">${d.text}</span></div>`;
+    row('schutz', 'Schutz', dice(8 + (town.lord != null ? E.mods(g, town.lord).defense + guard(town.lord) : 0)));
+  }
+  if (h.fort && !h.city) row('schutz', 'Unbesetzt, Schutz', dice(E.FORT_GUARD), 'Wer sie mit einer Armee einnimmt, besetzt sie als Stadt.');
+  if (h.city) {
+    const o = h.city.o, m = E.isMature(g, k);
+    if (h.city.w) { const w = E.WONDER[h.city.w]; row('wunder', w.name, '', w.text); if (!long) out += `<div class="fr"><i></i><span style="grid-column:2/-1">${w.text}</span></div>`; }
+    row('erschl', 'Erschlossen', m ? 'ja' : 'noch nicht', m ? 'Alle Nachbarfelder tragen eigene Marker.' : 'Es fehlen eigene Marker auf Nachbarfeldern.');
+    row('schutz', 'Schutz', h.city.cap ? 'fällt nie' : dice(2 * E.TERRAIN[h.t].d + rein(o) + E.mods(g, o).defense + guard(o)), h.city.cap ? `Schutz ${2 * E.TERRAIN[h.t].d + rein(o) + E.mods(g, o).defense + guard(o)} plus Würfel. Ein Sieg kostet die Hauptstadt 2 Handelsmarker, erobert wird sie nie.` : '');
+  }
+  if (h.owner != null) {
+    if (h.dist) row('bezirk', `Markttag, auf ${tn(h.dist)}`, `+${E.districtYield(g, k, h.dist)}`, `Zählt angrenzend: ${E.DISTRICTS[h.dist].adj}.`);
+    if (h.rf) row('fest', 'Befestigt', '', 'Hält Plünderer einmal auf und schützt die Nachbarfelder.');
+    row('schutz', 'Schutz', dice(E.diff(g, 0, k, false) + (h.rf ? 1 : 0) + rein(h.owner) + E.mods(g, h.owner).defense + guard(h.owner)));
+  }
+  if (h.res) row('r-' + h.res, 'Rohstoff', E.RES[h.res].name, 'Wer hier einen Marker legt oder eine Stadt gründet, nimmt ihn.');
+  if (b) row('p-barb', 'Plünderer, Schutz', dice(E.diff(g, 0, k, false)));
+  else if (h.spawn != null) row('p-camp', 'Verlassenes Lager', '', 'Vertriebene Plünderer kehren hierher zurück, solange das Feld frei ist.');
+  if (h.reg != null && long) row('nebel', 'Neuland', '', 'Dieses Feld lag anfangs im Nebel.');
+  g.players.forEach(p => { if (p.car.includes(k)) row('haendler', 'Händler', pname(p.id)); });
+  E.armiesAt(g, k).forEach(a => row('armee', 'Armee', pname(a.pid), `+${E.ARMY_GUARD} Schutz für dieses Feld.`));
+  return out;
+}
+/** Vor dem Ausspielen: welche deiner Karten reichen auf dieses Gelände? */
+function reachBy(k) {
+  const h = g.hex[k];
+  if (!mine() || g.phase !== 'choose' || h.fog || h.t === 'wasser' || h.town != null || h.city || h.fort || h.owner != null) return '';
+  const p = E.cur(g), m = E.mods(g, p.id);
+  const list = p.row.filter(t => t === 'kultur' || t === 'bau' || t === 'handel').map(t => [t, E.slotOf(g, p, t) + (t === 'kultur' ? m.cultureReach : 0) >= E.diff(g, p.id, k, t !== 'handel') && !(t === 'bau' && h.nat != null)]);
+  return `<div class="reachby"><em>Stark genug sind</em>${list.map(([t, ok]) => `<i class="${ok ? '' : 'no'}" title="${tn(t)}">${icon('i-' + t)}</i>`).join('')}</div>`;
+}
+/** Was ein Klick auf dieses Feld jetzt bewirkt, oder warum er nichts bewirkt. */
+function hexAction(k) {
+  const r = g.res, h = g.hex[k];
+  if (preview || !mine() || g.phase !== 'resolve' || !r || r.combat) return null;
+  const me = E.cur(g), ok = E.hexOptions(g).includes(k), Y = (ic, text, atk) => ({ ok: true, icon: ic, text, atk }), Nn = text => ({ ok: false, text });
+  const fight = base => Y('kampf', `Angreifen, Siegchance ${odds(base, E.target(g, me.id, k).dBonus)} %`, true);
+  if (r.type === 'kultur') {
+    if (ok) return Y('feld', `Marker legen${h.res ? `, bringt ${E.RES[h.res].name}` : h.nat != null ? ', bringt das Naturwunder' : ''}`);
+    if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || h.owner != null || r.left <= 0) return null;
+    if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
+    return Nn(E.diff(g, me.id, k, true) > r.reach ? `Zu schwierig, du kommst bis ${terrName(r.reach)}` : r.adj === 'city' ? 'Liegt nicht neben deiner Stadt' : 'Liegt nicht neben deinem Gebiet');
+  }
+  if (r.type === 'handel' && ok) return h.town != null ? Y('marker', `Handeln: +2 auf ${tn(E.TOWNS[g.towns[h.town].def].type)} und Bündniskarte`) : h.city ? Y('marker', 'Handeln: +2 und Handelsabkommen') : Y('haendler', 'Händler hierher ziehen');
+  if (r.type === 'bau' && r.mode === 'city') {
+    if (ok) return Y('stadt', `Stadt gründen${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`);
+    if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || h.nat != null || (h.owner != null && h.owner !== me.id)) return null;
+    if (E.neighbors(g, k).some(n => g.hex[n].city || g.hex[n].town != null || g.hex[n].fort)) return Nn('Zu nah an einer Stadt oder einem Ort');
+    if (E.diff(g, me.id, k, true) > r.slot) return Nn(`Zu schwierig, du kommst bis ${terrName(r.slot)}`);
+    return Nn(E.barbAt(g, k) ? 'Plünderer besetzen das Feld' : 'Zu weit von deinem Gebiet');
+  }
+  if (r.type === 'bau' && ok) return Y('wunder', `${E.WONDER[r.w].name} hier errichten`);
+  if (r.type === 'land' && ok) return r.mode === 'district' ? Y('bezirk', 'Bezirk anlegen') : Y('fest', 'Feld befestigen');
+  if (r.type === 'wehr' && ok) {
+    if (r.mode === 'reinforce') return Y('fest', 'Feld befestigen');
+    if (r.mode === 'attack') return fight(r.base);
+    const i = E.armyInfo(g, me.id, r.sel, r).get(k);
+    return i.kind === 'attack' ? fight(r.base) : i.kind === 'explore' ? Y('nebel', 'Nebel lüften, 1 Schritt') : Y('schritt', i.cost ? `Hierher ziehen, ${plural(i.cost, 'Schritt', 'Schritte')}` : 'Armee hier aufstellen');
+  }
+  return null;
+}
+
+const svg = $('map'), world = $('world');
+function applyView() { world.setAttribute('transform', `translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.s.toFixed(4)})`); }
+function fit() {
+  const b = svg.getBoundingClientRect();
+  if (!b.width || !b.height || !g) return;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const k in g.hex) { if (g.hex[k].fog) continue; const [x, y] = hx(g.hex[k]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const pad = g.x ? 1.1 * W : 16;        // etwas Nebelrand zeigen
+  const w = x1 - x0 + W + pad, h = y1 - y0 + 2 * S + pad;
+  view.s = Math.max(0.3, Math.min(2.4, Math.min(b.width / w, b.height / h)));
+  view.x = b.width / 2 - (x0 + x1) / 2 * view.s; view.y = b.height / 2 - (y0 + y1) / 2 * view.s; view.user = false;
+  applyView();
+}
+function zoomAt(f, cx, cy) {
+  const s = Math.max(0.3, Math.min(3, view.s * f));
+  view.x = cx - (cx - view.x) * (s / view.s); view.y = cy - (cy - view.y) * (s / view.s); view.s = s; view.user = true;
+  applyView();
+}
+const ptr = new Map(); let drag = null, pinch = null, moved = false;
+svg.addEventListener('pointerdown', e => {
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+  ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (e.pointerType === 'touch') { hideTip(); }
+  if (ptr.size === 1) { moved = false; const t = e.target.closest ? e.target.closest('[data-k]') : null; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, k: t ? t.dataset.k : null };
+    if (e.pointerType === 'touch' && drag.k) { const k = drag.k, x = e.clientX, y = e.clientY - 40; hold = setTimeout(() => { if (!moved && ptr.size === 1) { moved = true; tipXY = [x, y]; hoverHex(k); } }, 420); } }
+  else if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; moved = true; }
+});
+svg.addEventListener('pointermove', e => {
+  if (!ptr.has(e.pointerId)) {
+    if (e.pointerType === 'touch') return;
+    const t = e.target.closest ? e.target.closest('[data-k]') : null, k = t ? t.dataset.k : null;
+    tipXY = [e.clientX, e.clientY];
+    if (k !== hoverK) hoverHex(k); else if (k) placeTip(e.clientX, e.clientY);
+    return;
+  }
+  const prev = ptr.get(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptr.size === 1 && drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) < 7) return;
+    if (!moved) hideTip(); moved = true; view.x = drag.vx + dx; view.y = drag.vy + dy; view.user = true; applyView();
+  } else if (ptr.size === 2 && pinch) {
+    const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, rect = svg.getBoundingClientRect();
+    view.x += (e.clientX - prev.x) / 2; view.y += (e.clientY - prev.y) / 2;
+    zoomAt(d / pinch.d, (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top);
+    pinch.d = d;
+  }
+});
+function pointerEnd(e) {
+  if (!ptr.has(e.pointerId)) return;
+  ptr.delete(e.pointerId); clearTimeout(hold);
+  if (ptr.size === 0) { if (!moved && drag && drag.k && e.type === 'pointerup') tapHex(drag.k); drag = null; pinch = null; }
+  else if (ptr.size === 1) { const [a] = [...ptr.values()]; drag = { x: a.x, y: a.y, vx: view.x, vy: view.y, k: null }; pinch = null; moved = true; }
+}
+svg.addEventListener('pointerup', pointerEnd);
+svg.addEventListener('pointercancel', pointerEnd);
+svg.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideTip(); });
+svg.addEventListener('contextmenu', e => e.preventDefault());
+svg.addEventListener('wheel', e => { e.preventDefault(); hideTip(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+addEventListener('resize', () => { if (!view.user) fit(); });
+if (window.ResizeObserver) new ResizeObserver(() => { if (!view.user) fit(); }).observe($('stage'));
+
+function tapHex(k) {
+  if (preview) return;
+  if (!mine()) return openHex(k);
+  if (g.phase === 'resolve' && g.res && !g.res.combat) {
+    const r = g.res, p = E.cur(g), ok = E.hexOptions(g).includes(k);
+    if (ok && r.type === 'land' && r.mode === 'district') return openDistrict(k);
+    if (ok && ((r.type === 'wehr' && r.mode === 'attack') || (armyMode(r) && E.armyInfo(g, p.id, r.sel, r).get(k).kind === 'attack'))) return openAttack(k);
+    if (ok) return run({ t: 'hex', k });
+    if (r.type === 'handel') { const i = p.car.findIndex((c, j) => c === k && !r.moved.includes(j)); if (i >= 0 && i !== r.sel) return run({ t: 'pick', i }); }
+    if (armyMode(r)) { const i = p.arm.findIndex((a, j) => a === k && r.mp[j] > 0); if (i >= 0 && i !== r.sel) return run({ t: 'pick', i }); }
+  }
+  openHex(k);
+}
+
+// ---------- Kopf und Fokusleiste ----------
+function renderTop() {
+  const a = preview ? -1 : E.actor(g);
+  $('chips').innerHTML = g.players.map(p => `<button class="chip${p.id === a ? ' on' : ''}" data-do="player:${p.id}" style="--c:${col(p.id)}">${crestOf(p.id)}<span><span class="nm">${esc(p.name)}</span><span class="pips" role="img" aria-label="${p.done.filter(Boolean).length} von ${p.done.length} Siegkarten erfüllt">${p.done.map(d => `<i class="${d ? 'ok' : ''}"></i>`).join('')}</span></span>${net.code && isMine(p.id) ? '<small class="du">du</small>' : kiOf(p.id) ? '<small class="du">KI</small>' : ''}<span class="st"><span title="Städte">${v('stadt', 'Städte')}${E.cityKeys(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')}${E.friendlyKeys(g, p.id).length}</span></span></button>`).join('');
+  const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]);
+  $('when').innerHTML = `<b>Runde ${g.round}</b><span class="evs" title="Ereignisse am Ende der nächsten Runden">${evs.map((e, i) => `<i class="${i ? '' : 'nx'}" title="${E.EVENT_NAME[e]}">${icon(EV_ICON[e])}${i ? '' : E.EVENT_NAME[e]}</i>`).join('')}</span>${net.code && net.live ? `<span>Tisch ${net.code}</span>` : ''}`;
+}
+function canUndo() {
+  return !!undo && !preview && !g.locked && undoKey === g.round + ':' + g.turn && ['resolve', 'confirm', 'token', 'upgrade'].includes(g.phase) && E.actor(g) === E.cur(g).id && mine();
+}
+/** Was eine Karte gerade bewirkt, als Symbolwerte: { i Symbol, n Wert, l Beschriftung, t Gelände, or „oder“ davor, plus Bonus }. */
+function effects(type, p) {
+  const slot = E.slotOf(g, p, type), c = E.cardDef(g, p, type), m = E.mods(g, p.id), tl = n => ({ t: E.SLOT_TERRAIN[Math.min(5, n) - 1], l: `bis ${terrName(n)}` });
+  if (type === 'kultur') return [{ i: 'feld', n: c.n + m.cultureExtra, l: 'Marker legen', plus: m.cultureExtra }, tl(slot + m.cultureReach), { i: c.reach === 'city' ? 'stadt' : 'v-erschl', l: c.reach === 'city' ? 'neben deinen Städten' : 'neben deinem Gebiet', x: 1 }];
+  if (type === 'wissen') return [{ i: 'wissen', n: slot + c.bonus + m.techExtra, l: 'Felder vorrücken', plus: c.bonus + m.techExtra }];
+  if (type === 'handel') return [{ i: 'haendler', n: c.n, l: 'Händler' }, { i: 'schritt', n: c.move + m.caravanMove, l: 'Felder weit', plus: m.caravanMove }, tl(slot), ...(c.water ? [{ i: 'welle', l: 'auch über Wasser', x: 1 }] : [])];
+  if (type === 'bau') return [{ i: 'stadt', n: c.range, l: 'Felder bis zur neuen Stadt' }, Object.assign(tl(slot), { x: 1 }), { i: 'prod', n: slot + c.bonus + m.production, l: 'Produktion für ein Weltwunder', plus: c.bonus + m.production, or: 1 }];
+  if (type === 'land') return [{ i: 'bezirk', n: c.n, l: c.n === 1 ? 'Bezirk anlegen' : 'Bezirke anlegen' }, Object.assign(tl(slot), { x: 1 }), { i: 'fest', n: slot + c.reinforce, l: 'Marker befestigen', plus: c.reinforce, or: 1 }];
+  if (g.x) return [{ i: 'armee', n: p.arm.length, l: p.arm.length === 1 ? 'Armee' : 'Armeen' }, { i: 'schritt', n: slot + (c.march || 0), l: 'Schritte', plus: c.march }, { i: 'kampf', n: slot + c.bonus + m.attack, l: 'Kampfwert', plus: c.bonus + m.attack }];
+  return [{ i: 'reich', n: c.attacks, l: `Angriffe, ${c.range} Felder weit`, x: 1 }, { i: 'kampf', n: slot + c.bonus + m.attack, l: 'Kampfwert', plus: c.bonus + m.attack }, { i: 'fest', n: slot + c.reinforce, l: 'Marker befestigen', plus: c.reinforce, or: 1 }];
+}
+/** Kurzwerte einer Stufe für die Stufenleiter. */
+const levelBits = {
+  kultur: c => [['feld', c.n], [c.reach === 'city' ? 'stadt' : 'erschl', '']],
+  wissen: c => [['wissen', '+' + c.bonus]],
+  handel: c => [['haendler', c.n], ['schritt', c.move], ...(c.water ? [['welle', '']] : [])],
+  bau: c => [['stadt', c.range], ['prod', '+' + c.bonus]],
+  wehr: c => g.x ? [['armee', c.armies], ...(c.march ? [['schritt', '+' + c.march]] : []), ['kampf', '+' + c.bonus]] : [['reich', c.attacks], ['kampf', '+' + c.bonus]],
+  land: c => [['bezirk', c.n], ['fest', '+' + c.reinforce], ...(c.instant ? [['marker', '']] : [])],
+};
+const coins = (n, cap) => Array.from({ length: cap }, (_, j) => (j < n ? v('marker') : '<i></i>')).join('');
+/** Vorderseite einer Fokuskarte, wie sie in der Leiste liegt. */
+function cardFace(p, type, o = {}) {
+  const raw = E.rawSlot(g, p, type), lvl = p.lvl[type], c = E.cardDef(g, p, type), cap = E.tokenCap(g, p.id), gov = p.gov === type;
+  const ef = effects(type, p).filter(e => !e.x && e.n != null).map(e => `<span>${v(e.i)}${e.n}</span>`).join('');
+  return `<${o.tag || 'div'} class="fc s${raw} ${o.cls || ''}" data-t="${type}"${o.attr || ''}><span class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${gov ? '<i class="gv">+1</i>' : ''}</span><span class="lvl${o.up ? ' up' : ''}">${o.up || E.ROMAN[lvl]}</span></span><span class="bd"><span class="ty">${icon('i-' + type)}<span>${E.TYPE_NAME[type]}</span></span><span class="nm">${c.name}</span><span class="ef">${ef}</span><span class="tk">${coins(p.tok[type], cap)}</span></span></${o.tag || 'div'}>`;
+}
+let dealt = null;
+function renderDock() {
+  const pid = viewPid(), my = !preview && mine(), live = !preview && pid === E.actor(g), p = g.players[pid], r = g.res, q = g.queue[0], cap = E.tokenCap(g, pid), me = E.cur(g);
+  const govs = my && g.phase === 'gov' ? E.govOptions(g, pid) : [];
+  $('dock').style.setProperty('--c', col(pid));
+  $('row').className = p.row.length > 5 ? 'six' : '';
+  const box = $('row'), old = {};
+  if (dealt && dealt.pid === pid) box.querySelectorAll('.fc').forEach(el => { old[el.dataset.t] = el.getBoundingClientRect().left; });
+  box.innerHTML = p.row.map(type => {
+    const slot = E.rawSlot(g, p, type), lvl = p.lvl[type], gov = p.gov === type;
+    let cls = '', act = `card:${type}`, up = '';
+    if (!my) { if (live && r && g.phase === 'resolve') cls = r.type === type ? 'act' : 'dim'; }
+    else if (g.phase === 'choose') cls = 'can';
+    else if (g.phase === 'token') { if (p.tok[type] < cap) { cls = 'can'; act = `token:${type}`; } else cls = 'dim'; }
+    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = `${E.ROMAN[lvl]} › ${E.ROMAN[q.level]}`; } else cls = 'dim'; }
+    else if (g.phase === 'gov') { if (govs.includes(type)) { cls = 'can'; act = `gov:${type}`; } else cls = 'dim'; }
+    else if (r) cls = r.type === type ? 'act' : 'dim';
+    return cardFace(p, type, { tag: 'button', cls, up, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
+  }).join('');
+  if (!calm() && !preview) box.querySelectorAll('.fc').forEach((el, i) => {      // Karten gleiten auf ihren neuen Platz; beim Spielerwechsel wird neu ausgeteilt
+    if (!el.animate) return;
+    const x = old[el.dataset.t];
+    if (!dealt || dealt.pid !== pid) el.animate([{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: i * 35, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'backwards' });
+    else if (x != null && Math.abs(x - el.getBoundingClientRect().left) > 4) el.animate([{ transform: `translateX(${x - el.getBoundingClientRect().left}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,.8,.3,1)' });
+  });
+  dealt = preview ? null : { pid };
+
+  let say = '', acts = '';
+  const B = (label, d, cls = '', dis = false) => { acts += `<button class="btn ${cls}" data-do="${d}"${dis ? ' disabled' : ''}>${label}</button>`; };
+  const tok = r ? me.tok[r.type] : 0;
+  if (preview) say = 'Stelle unten die Partie zusammen.';
+  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); }
+  else if (!my) say = waitText();
+  else if (g.phase === 'choose') say = 'Wähle eine Fokuskarte. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. <span class="mouse">Zeig auf eine Karte, um ihre Ziele auf der Insel zu sehen.</span></small>';
+  else if (g.phase === 'token') say = `Lege ${q.n} Handelsmarker auf ${q.n === 1 ? 'eine Fokuskarte' : 'deine Fokuskarten'}. <small>${esc(q.why)}</small>`;
+  else if (g.phase === 'upgrade') say = `Neue Erkenntnis: Tippe die Karte an, die auf Stufe ${E.ROMAN[q.level]} steigt.`;
+  else if (g.phase === 'gov') {
+    say = `Regierungswechsel: Tippe eine deiner beiden linken Karten an. Ihre Regierungsform lässt sie einen Platz stärker wirken. <small>${govs.map(t => `${tn(t)}: ${E.GOV[t]}`).join(', ')}. Bisher: ${p.gov ? E.GOV[p.gov] : 'keine'}.</small>`;
+    B(p.gov ? `${E.GOV[p.gov]} behalten` : 'Keine ausrufen', 'gov:');
+  }
+  else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; B('Zug beenden', 'end', 'pri'); }
+  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); }
+  else if (r) {
+    const none = !E.hexOptions(g).length;
+    const reinforce = name => {
+      say = `${name}: Tippe eigene Marker an, noch ${plural(r.left, 'Befestigung', 'Befestigungen')}.${none ? ' <small>Kein unbefestigter Marker vorhanden.</small>' : ''}`;
+      B(`${v('marker')}+1 <small>(${tok})</small>`, 'spend', '', tok <= 0);
+    };
+    if (r.combat) say = 'Kampf läuft.';
+    else if (r.type === 'kultur') {
+      say = `Kultur: Tippe Felder an, noch ${r.left} Marker. <small>Gelände bis ${terrName(r.reach)}, ${r.adj === 'city' ? 'neben deinen Städten' : 'neben deinem Gebiet'}.</small>`;
+      B(`${v('marker')}+1 Marker <small>(${tok})</small>`, 'spend', '', tok <= 0); B('Fertig', 'done', r.left <= 0 ? 'pri' : '');
+    } else if (r.type === 'wissen') {
+      say = `Wissen: ${r.adv} Felder auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small>`;
+      B(v('wissen') + 'Vorrücken', 'go', 'pri'); B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0);
+    } else if (r.type === 'handel') {
+      say = r.sel == null ? 'Handel: Wähle einen Händler.' : `Handel: Tippe das Ziel für Händler ${r.sel + 1}. <small>${r.range} Felder weit, Gelände bis ${terrName(r.maxD)}${r.water ? ', auch über Wasser' : ''}.${none ? ' Gerade ist nichts erreichbar.' : ''}</small>`;
+      if (me.car.length > 1) me.car.forEach((c, i) => { if (!r.moved.includes(i)) B(`${v('haendler')}Händler ${i + 1}${c == null ? ' <small>(Lager)</small>' : ''}`, `pick:${i}`, i === r.sel ? 'pri' : ''); });
+      B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0); B('Fertig', 'done');
+    } else if (r.type === 'bau') {
+      if (!r.mode) { say = 'Handwerk: Was soll entstehen?'; B(v('stadt') + 'Stadt gründen', 'mode:city', 'pri'); B(v('wunder') + 'Weltwunder bauen', 'mode:wonder', 'pri'); B('Nichts bauen', 'done'); }
+      else if (r.mode === 'city') {
+        say = `Handwerk: Tippe das Feld für die neue Stadt. <small>Gelände bis ${terrName(r.slot)}, höchstens ${r.range} Felder von deinem Gebiet oder auf einem Händlerfeld, nie neben einer Stadt${g.x ? ' oder Festung' : ''}.${none ? ' Gerade passt kein Feld.' : ''}</small>`;
+        B(v('wunder') + 'Lieber Weltwunder', 'mode:wonder'); B('Nichts bauen', 'done');
+      } else if (!r.w) { say = `Handwerk: Wähle ein Weltwunder. <small>Deine Produktion: ${r.prod}.</small>`; B(v('wunder') + 'Weltwunder ansehen', 'sheet:market', 'pri'); B(v('stadt') + 'Lieber Stadt', 'mode:city'); B('Nichts bauen', 'done'); }
+      else {
+        const w = E.WONDER[r.w], rt = E.CAT_RES[w.cat], cost = E.wonderCost(g, r.w);
+        say = `${w.name}: Produktion ${r.prod} von ${cost}. <small>${r.prod >= cost ? 'Tippe die Stadt an, in der es stehen soll.' : 'Setze Handelsmarker oder Rohstoffe ein.'}</small>`;
+        B(`${v('marker')}+1 Marker <small>(${tok})</small>`, 'spend', '', tok <= 0);
+        B(`${resIcon(rt)}+2 ${E.RES[rt].name} <small>(${me.res[rt]})</small>`, 'useRes', '', me.res[rt] <= 0);
+        g.nats.forEach((n, i) => { if (n.holder === me.id && E.NATURALS[n.def].res === rt) B(`${resIcon(rt)}+2 ${E.NATURALS[n.def].name}`, `useNat:${i}`, '', me.natUsed.includes(i)); });
+        if (!r.used) B('Anderes Wunder', 'sheet:market');
+        B('Nichts bauen', 'done');
+      }
+    } else if (r.type === 'wehr') {
+      if (r.mode === 'army') {
+        say = r.sel == null ? 'Wehr: Wähle eine Armee.' : `Wehr: Armee ${r.sel + 1} hat noch ${plural(r.mp[r.sel], 'Schritt', 'Schritte')}. <small>Gelb ziehen, rot angreifen (Kampfwert ${r.base} plus Würfel), hell den Nebel lüften.${me.arm[r.sel] == null ? ' Sie startet in einer deiner Städte.' : ''}</small>`;
+        if (me.arm.length > 1) me.arm.forEach((a, i) => B(`${v('armee')}Armee ${i + 1} <small>(${a == null ? 'Lager, ' : ''}${r.mp[i]})</small>`, `pick:${i}`, i === r.sel ? 'pri' : '', r.mp[i] <= 0));
+        B('Fertig', 'done');
+      }
+      else if (!r.mode) { say = 'Wehr: Angreifen oder befestigen?'; B(`${v('kampf')}Angreifen <small>(${r.attacks}×, Kampfwert ${r.base})</small>`, 'mode:attack', 'pri'); B(`${v('fest')}Befestigen <small>(${r.rein} Marker)</small>`, 'mode:reinforce', 'pri'); B('Nichts tun', 'done'); }
+      else if (r.mode === 'attack') {
+        say = `Wehr: Tippe ein Ziel an. Noch ${plural(r.left, 'Angriff', 'Angriffe')}, Kampfwert ${r.base} plus Würfel. <small>Reichweite ${r.range} ab deinem Gebiet.${none ? ' Gerade ist kein Ziel in Reichweite.' : ''}</small>`;
+        if (!r.did) B(v('fest') + 'Lieber befestigen', 'mode:reinforce'); B('Fertig', 'done');
+      } else { reinforce('Wehr'); if (!r.did && !r.spent) B(v('kampf') + 'Lieber angreifen', 'mode:attack'); B('Fertig', 'done'); }
+    } else if (r.type === 'land') {
+      if (!r.mode) { say = 'Landbau: Bezirk anlegen oder Marker befestigen?'; B(`${v('bezirk')}Bezirk anlegen <small>(${r.n})</small>`, 'mode:district', 'pri'); B(`${v('fest')}Befestigen <small>(${r.rein} Marker)</small>`, 'mode:reinforce', 'pri'); B('Nichts tun', 'done'); }
+      else if (r.mode === 'district') {
+        say = `Landbau: Tippe einen eigenen Marker neben einer deiner Städte an, noch ${plural(r.left, 'Bezirk', 'Bezirke')}. <small>Gelände bis ${terrName(r.slot)}. Du darfst doppelt so viele Bezirke haben wie Städte.${none ? ' Gerade passt kein Feld.' : ''}</small>`;
+        if (!r.did) B(v('fest') + 'Lieber befestigen', 'mode:reinforce'); B('Fertig', 'done');
+      } else { reinforce('Landbau'); if (!r.did && !r.spent) B(v('bezirk') + 'Lieber Bezirk', 'mode:district'); B('Fertig', 'done'); }
+    }
+  }
+  if (canUndo()) B(icon('u-undo', 'v') + 'Zurücknehmen', 'undo');
+  $('prompt').innerHTML = `<button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button><span class="say">${kw(say)}</span>`;
+  $('acts').innerHTML = acts;
+}
+/** Was die anderen Geräte sehen, solange jemand anderes am Zug ist. */
+function waitText() {
+  const a = E.actor(g), r = g.res;
+  const what = g.phase === 'choose' ? 'wählt eine Fokuskarte' : g.phase === 'token' ? 'verteilt Handelsmarker' : g.phase === 'upgrade' ? 'wählt eine höhere Kartenstufe'
+    : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
+  return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
+}
+function render() { renderTop(); renderMap(); renderDock(); }
+
+// ---------- Ablauf ----------
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
+function save() {
+  if (preview || net.code) return;       // Online-Partien liegen am Tisch, nicht im Browser
+  try { if (g.phase === 'over') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(g)); } catch (_) {}
+}
+function load() {
+  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o && o.v === 1 && o.hex && o.players ? o : null; } catch (_) { return null; }
+}
+function run(a) {
+  if (preview) return;
+  if (!mine()) { toast('Du bist gerade nicht am Zug.'); return; }
+  if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
+  const res = E.act(g, a);
+  if (!res.ok) { toast(res.err); return; }
+  commit(); render(); pending();
+}
+/** Hält den neuen Stand fest: im Browser oder am Tisch. */
+function commit() { if (net.code) { net.rev++; push(); } else save(); }
+/** Zeigt den nächsten Pflichtdialog (Kampf, Ereignis, Spielende) oder gibt die Karte frei. */
+function pending() { if (!preview) { nextDialog(); kiSoon(); } }
+function nextDialog() {
+  const r = g.res;
+  const quiet = (a, d) => kiOf(a) && (d == null || kiOf(d));        // Kämpfe unter KI-Gegnern brauchen keinen Dialog
+  if (r && r.combat && !quiet(E.cur(g).id, r.combat.def)) return openCombat(r.combat, false);
+  if (g.combatLog && g.combatLog.id > seen.combat) {
+    if (!quiet(g.combatLog.att, g.combatLog.def)) return openCombat(g.combatLog, true);
+    seen.combat = g.combatLog.id; toast(`${g.players[g.combatLog.att].name}: ${g.combatLog.text}`);
+  }
+  if (g.eventLog && g.eventLog.id > seen.event) return openEvent();
+  if (g.phase === 'over' && !seen.over) return openOver();
+  if (modal && modal !== 'setup') hide();
+  const a = E.actor(g);
+  if (a !== lastActor) { if (lastActor !== -1 && g.phase !== 'over') toast(net.code && isMine(a) ? `Du bist dran, ${g.players[a].name}.` : `${g.players[a].name} ist dran.`); lastActor = a; }
+}
+
+// ---------- KI-Gegner ----------
+let kiTimer = 0;
+/** Plant den nächsten Schritt eines KI-Gegners, in einem Tempo, bei dem man zusehen kann. */
+function kiSoon() {
+  clearTimeout(kiTimer);
+  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
+  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'resolve' ? 520 : 220);
+}
+function kiStep() {
+  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
+  if (['setup', 'event', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
+  const a = EilandKI.choose(g, kiOf(E.actor(g)));
+  if (!a || !E.act(g, a).ok) return;
+  undo = null; commit(); render(); pending();
+}
+
+// ---------- Dialoge ----------
+function show(html, m = null, cls = '') {
+  hideTip(); ghost(null); $('panel').className = cls;
+  $('panel').innerHTML = html; $('sheet').hidden = false; modal = m; $('panel').scrollTop = 0;
+}
+function hide() { hideTip(); $('sheet').hidden = true; modal = null; }
+function head(title, sub, badge) {
+  return `<div class="sh">${badge ? `<span class="badge">${icon(badge)}</span>` : ''}<div style="flex:1;min-width:0"><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="x" data-do="close" aria-label="Schließen">×</button></div>`;
+}
+const cardText = type => ({
+  kultur: 'Lege Marker auf freie Felder und dehne so dein Gebiet aus. Das Gelände darf höchstens so schwierig sein wie der Platz der Karte. Marker auf Rohstofffeldern bringen dir den Rohstoff.',
+  wissen: 'Rücke auf der Wissensscheibe vor. Auf bestimmten Feldern steigt eine deiner Fokuskarten auf eine höhere Stufe.',
+  handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.',
+  bau: 'Gründe eine Stadt oder errichte ein Weltwunder. Für ein Wunder zählt: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.',
+  wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Neben einem Nebelfeld lüftet sie für 1 Schritt den Nebel.'
+    : 'Greife Plünderer, fremde Marker, Städte oder Freie Orte an, oder befestige eigene Marker. Befestigte Marker schützen sich und ihre Nachbarn.',
+  land: 'Lege einen Bezirk auf einen eigenen Marker neben einer deiner Städte, oder befestige eigene Marker. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
+}[type]);
+function openCard(type) {
+  const pid = viewPid(), p = g.players[pid], lvl = p.lvl[type], raw = E.rawSlot(g, p, type), slot = E.slotOf(g, p, type), c = E.cardDef(g, p, type), cap = E.tokenCap(g, pid), i = p.row.indexOf(type), n = p.row.length;
+  const u = g.x && clan(pid).unique.type === type ? clan(pid).unique : null;
+  const levels = E.CARDS[type].map((lc0, j) => {
+    const own = u && j === 0, lc = own ? Object.assign({}, lc0, u.card) : lc0;
+    return `<li class="${j + 1 === lvl ? 'cur' : j + 1 < lvl ? 'old' : ''}"><b>${E.ROMAN[j + 1]}</b><span>${lc.name}</span><span class="le">${levelBits[type](lc).map(([ic, x]) => `<span>${v(ic)}${x}</span>`).join('')}</span>${own ? `<small>Sonderkarte: ${u.text}</small>` : ''}</li>`;
+  }).join('');
+  const playable = !preview && g.phase === 'choose' && mine();
+  const effs = effects(type, p).map(e => `${e.or ? '<span class="or">oder</span>' : ''}<div class="ef1">${e.t ? hexIcon(e.t) : v(e.i)}${e.n != null ? `<b>${e.n}${e.plus ? `<small title="Bonus aus Stufe, Clan, Bündnissen und Wundern">+${e.plus}</small>` : ''}</b>` : ''}<span>${e.l}</span></div>`).join('');
+  show(`<div class="cv"><article class="tc s${raw}"><div class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${slot !== raw ? '<i class="gv">+1</i>' : ''}</span><span class="lvl">${E.ROMAN[lvl]}</span></div>
+<div class="tb"><div class="rib">${icon('i-' + type)}${tn(type)}</div><h2>${c.name}</h2><p>${kw(cardText(type))}</p><div class="coins">${coins(p.tok[type], cap)}<span>${p.tok[type] ? `bis zu +${p.tok[type]} beim Ausspielen` : 'noch keine Handelsmarker'}</span></div></div></article>
+<div><div class="hd"><button class="nav" data-do="card:${p.row[(i + n - 1) % n]}" aria-label="Vorige Karte">‹</button><h3>${`Auf Platz ${raw}`}</h3><button class="nav" data-do="card:${p.row[(i + 1) % n]}" aria-label="Nächste Karte">›</button><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<div class="rail" role="img" aria-label="Platz ${raw}, reicht bis ${terrName(slot)}">${E.SLOT_TERRAIN.map((t, j) => `<i class="s${j + 1}${j + 1 === slot ? ' at' : j + 1 < slot ? ' on' : ''}">${j + 1}${`<svg viewBox="-36 -36 72 72"><use href="#t-${t}" x="-36" y="-36" width="72" height="72"/></svg>`}</i>`).join('')}</div>
+${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
+<div class="effs">${effs}</div>
+<ul class="lad">${levels}</ul>
+${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+}
+function openHex(k) {
+  show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
+}
+function openDistrict(k) {
+  spot = k;
+  const cards = Object.keys(E.DISTRICTS).map(d => {
+    const D = E.DISTRICTS[d], y = E.districtYield(g, k, d);
+    return `<button class="mw" style="border:0;text-align:left;color:inherit" data-do="district:${d}"><span class="em" style="color:var(--buoy)">${icon('i-' + d)}</span><span style="flex:1">${D.name}<small>${tn(d)}, zählt angrenzend: ${D.adj}</small></span><span style="display:flex;gap:2px" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag">${v('marker').repeat(y)}</span></button>`;
+  }).join('');
+  show(head('Welcher Bezirk?', 'Die Münzen zeigen, wie viele Handelsmarker er hier an jedem Markttag bringt.', 'v-bezirk') + `<div class="stack">${cards}</div>`);
+}
+function openAttack(k) {
+  spot = k;
+  const r = g.res, me = E.cur(g), t = E.target(g, me.id, k), h = g.hex[k], pc = odds(r.base, t.dBonus);
+  const what = { barb: 'Plünderer', town: E.TOWNS[(g.towns[h.town] || {}).def || 0].name, city: h.fort ? 'eine besetzte Festung' : 'eine Stadt', cap: 'die Hauptstadt', token: 'ein Feld', fort: 'eine Festung', army: 'eine Armee' }[t.kind];
+  const whose = t.def != null ? ` von ${pname(t.def)}` : '';
+  const warn = t.def != null && me.pacts.includes(t.def) ? `<p class="gline">${v('buendnis')}<span>Der Angriff bricht dein Handelsabkommen mit ${pname(t.def)}.</span></p>` : t.kind === 'town' ? `<p class="gline">${v('dorf')}<span>Ein eroberter Freier Ort handelt nicht mehr, auch nicht mit dir.</span></p>` : '';
+  const lose = armyMode(r) ? ' Verlierst du, sammelt sich die Armee im Lager.' : '';
+  show(head(`Angriff auf ${what}${whose}?`, E.TERRAIN[h.t].name, 'v-kampf')
+    + `<div class="odds"><div class="t"><span>Siegchance ohne Handelsmarker</span><span class="big">${pc} %</span></div><div class="m"><i style="--w:${pc}%"></i></div><div class="t"><span>${v('kampf')} ${r.base} + ${v('wuerfel')}</span><span>${v('schutz')} ${t.dBonus} + ${v('wuerfel')}${t.guard ? ` <small>(${t.guard} durch ${v('armee')})</small>` : ''}</span></div></div>`
+    + `<p>Bei Gleichstand hält die Verteidigung.${lose}</p>${warn}`
+    + `<div class="btns two"><button class="btn big" data-do="close">Abbrechen</button><button class="btn red big" data-do="attack">${v('kampf')}Angreifen</button></div>`);
+}
+function techTrack(p) {
+  let s = '';
+  for (let i = 1; i <= 24; i++) {
+    const th = E.TECH[i], cls = ((p.top || i < p.tech) && i !== p.tech ? 'done' : '') + (th ? ' th' : '') + (i === p.tech ? ' at' : '');
+    s += `<i class="${cls}">${th ? E.ROMAN[th] : i}</i>`;
+  }
+  return `<div class="track" role="img" aria-label="Wissensscheibe, Feld ${p.tech} von 24">${s}</div>`;
+}
+const wonderMini = w => `<div class="mw"><svg class="k-${E.WONDER[w].cat}" style="background:${WCOL[E.WONDER[w].cat]}" aria-hidden="true"><use href="#w-${w}"/></svg><span>${E.WONDER[w].name}<small>${E.WONDER[w].text}</small></span></div>`;
+const WCOL = { kultur: '#f5a93a', wissen: '#a9b9ea', handel: '#8bd6d2', wehr: '#e58a7b' };
+function openPlayer(pid) {
+  const p = g.players[pid], c = clan(pid), num = (ic, n, l) => `<div class="num">${v(ic)}<b>${n}</b><span>${l}</span></div>`, line = (ic, a, b) => `<div class="mw"><span class="em">${v(ic)}</span><span>${a}<small>${b}</small></span></div>`;
+  const home = a => a.filter(y => y == null).length;
+  const res = Object.keys(E.RES).map(r => num('r-' + r, p.res[r], E.RES[r].name)).join('');
+  const nats = g.nats.filter(n => n.holder === pid).map(n => line('nat', E.NATURALS[n.def].name, `liefert jeden Zug ${E.RES[E.NATURALS[n.def].res].name}`)).join('');
+  const dip = [...p.towns.map(i => { const d = E.TOWNS[g.towns[i].def]; return line('dorf', d.name, d.text); }), ...p.pacts.map(o => line('buendnis', `Abkommen mit ${pname(o)}`, '+1 Handelsmarker am Markttag, solange kein Angriff erfolgt'))].join('');
+  const won = E.wondersOf(g, pid).map(wonderMini).join('');
+  const dist = E.districtKeys(g, pid).map(k => { const d = g.hex[k].dist; return line('i-' + d, E.DISTRICTS[d].name, `${E.districtYield(g, k, d)} Handelsmarker auf ${tn(d)} je Markttag`); }).join('');
+  show(`<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
+<h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
+<h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
+    + (dist ? `<h3>Bezirke</h3><div class="minis">${dist}</div>` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : ''), null, 'wide');
+}
+const die = (n, roll) => {
+  const pos = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n];
+  return `<svg class="die${roll ? ' roll' : ''}" viewBox="0 0 46 46" role="img" aria-label="Würfel zeigt ${n}"><rect x="3" y="3" width="40" height="40" rx="9" fill="#fff" stroke="#081c23" stroke-width="3"/>${pos.map(([x, y]) => `<circle cx="${23 + x * 10.5}" cy="${23 + y * 10.5}" r="4" fill="#081c23"/>`).join('')}</svg>`;
+};
+let lastDice = { a: '', d: '' };
+function openCombat(c, final) {
+  const att = final ? c.att : E.cur(g).id, h = g.hex[c.k];
+  const dName = c.kind === 'barb' ? 'Plünderer' : c.kind === 'fort' ? 'Festung' : c.kind === 'town' ? E.TOWNS[g.towns[h.town].def].name : pname(c.def);
+  const dCol = c.kind === 'barb' ? '#2a1416' : c.def != null ? col(c.def) : '#a6b3b9', dInk = c.kind === 'barb' ? '#eef4ef' : c.def != null ? clan(c.def).ink : '#081c23';
+  const dEm = c.kind === 'barb' ? '#p-barb' : c.kind === 'fort' ? '#v-fest' : c.kind === 'town' && c.def == null ? '#v-dorf' : `#c-${g.players[c.def].clan}`;
+  const title = { barb: 'Kampf gegen Plünderer', town: 'Kampf um einen Freien Ort', city: h.fort ? 'Kampf um eine Festung' : 'Kampf um eine Stadt', cap: 'Sturm auf die Hauptstadt', token: 'Kampf um ein Feld', fort: 'Kampf um eine Festung', army: 'Kampf gegen eine Armee' }[c.kind];
+  const aT = c.aRoll + c.aBonus + c.aSpent, dT = c.dRoll + c.dBonus + c.dSpent, lead = aT > dT;
+  const ka = `${g.round}.${g.turn}.${c.k}.${c.aRoll}.${!!c.aRe}`, kd = `${g.round}.${g.turn}.${c.k}.${c.dRoll}.${!!c.dRe}`, ra = !final && ka !== lastDice.a, rd = !final && kd !== lastDice.d;
+  if (!final) lastDice = { a: ka, d: kd };
+  const side = (color, ink, em, name, roll, spin, ic, bonus, spent, tot, end) => `<div class="side ${end}" style="--c:${color};--k:${ink}"><div class="hd"><svg class="em" aria-hidden="true" style="color:${ink}"><use href="${em}"/></svg>${name}</div>${die(roll, spin)}<div class="sum"><span>${v('wuerfel', 'Wurf')}${roll}</span><span>${v(ic, ic === 'kampf' ? 'Kampfwert' : 'Schutz')}+${bonus}</span>${spent ? `<span>${v('marker', 'Handelsmarker')}+${spent}</span>` : ''}</div><div class="tot">${tot}</div></div>`;
+  const choices = (n, used, passLabel) => `<div class="btns ${g.x ? '' : 'two'}"><button class="btn big" data-do="spend"${n ? '' : ' disabled'}>${v('marker')}+1 einsetzen <small>(${n} da)</small></button>${g.x ? `<button class="btn big" data-do="reroll"${n && !used ? '' : ' disabled'}>${v('wuerfel')}${used ? 'Schon neu gewürfelt' : `Neu würfeln <small>(kostet 1)</small>`}</button>` : ''}<button class="btn pri big" data-do="pass">${passLabel}</button></div>`;
+  let foot;
+  if (final) foot = `<p class="verdict">${esc(c.text)}</p><button class="btn pri big" data-do="next">Weiter</button>`;
+  else if (!mine()) foot = `<p>${pname(c.stage === 'att' ? att : c.def)} entscheidet, ob noch Handelsmarker fließen. Bei Gleichstand hält die Verteidigung.</p>`;
+  else if (c.stage === 'att') foot = `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>` + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
+  else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
+  show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat');
+}
+const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone', wunder: 'v-wunder' };
+function openEvent() {
+  const e = g.eventLog;
+  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div><ul class="log" style="margin-bottom:14px">${e.lines.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">Weiter</button>`, 'event');
+}
+function openOver() {
+  const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
+  const n = g.players[g.winner].done.filter(Boolean).length;
+  show(`<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+}
+const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
+const SHEETS = {
+  victory() {
+    const cards = g.victory.map((vi, i) => {
+      const V = E.VICTORY[vi], done = g.players.filter(p => p.done[i]);
+      return `<div class="pc vc"><div class="top"><h3>${V.name}</h3>${done.map(p => crestOf(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map(a => `<div class="goal">${v(AG_ICON[a] || 'sieg')}<span>${E.AGENDA[a].text}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
+    }).join('');
+    show(head('Siegkarten', `Wer am Ende einer Runde auf ${g.x ? 'vier der fünf Karten' : 'jeder Karte'} ein Ziel erfüllt hat, gewinnt.`, 'v-sieg') + `<div class="minis" style="margin-bottom:14px">${g.players.map(p => who(p.id)).join('')}</div><div class="grid2 g3">${cards}</div>`, null, 'wide');
+  },
+  market() {
+    const r = g.res, me = E.cur(g), pick = !preview && mine() && g.phase === 'resolve' && r && r.type === 'bau' && r.mode === 'wonder' && !r.used;
+    const freeCity = E.cityKeys(g, me.id).some(k => !g.hex[k].city.w);
+    const cards = E.CATS.map(cat => {
+      const id = g.market[cat][0], rt = E.CAT_RES[cat];
+      if (!id) return `<div class="pc"><div class="in"><h3>${tn(cat)}</h3><p>Alle Weltwunder dieser Art stehen bereits.</p></div></div>`;
+      const w = E.WONDER[id], cost = E.wonderCost(g, id);
+      let btn = '';
+      if (pick) {
+        const nat = g.nats.filter((n, i) => n.holder === me.id && !me.natUsed.includes(i) && E.NATURALS[n.def].res === rt).length;
+        const pot = r.prod + me.tok.bau + 2 * (me.res[rt] + nat), ok = pot >= cost && freeCity;
+        btn = `<button class="btn ${ok ? 'pri' : ''} big" data-do="wonder:${id}"${ok ? '' : ' disabled'}>${v('prod')}${!freeCity ? 'Keine Stadt ohne Weltwunder' : pot >= cost ? `Bauen (du erreichst ${pot})` : `Reicht nicht (du erreichst ${pot})`}</button>`;
+      }
+      return `<div class="pc wc k-${cat}"><div class="art"><svg viewBox="0 0 120 80" aria-hidden="true"><use href="#w-${id}"/></svg><span class="cost" title="Kosten in Produktion">${v('prod', 'Kosten')}${cost}${cost < w.cost ? `<s>${w.cost}</s>` : ''}</span><span class="era">${E.ERA_NAME[w.era]}</span></div><div class="in"><h3>${w.name}</h3><p>${kw(w.text)}</p><div class="minis"><span class="tag">${icon('i-' + cat)}${tn(cat)}</span><span class="tag">${resIcon(rt)}${E.RES[rt].name} +2</span></div>${btn}</div></div>`;
+    }).join('');
+    const built = g.players.map(p => E.wondersOf(g, p.id).map(w => wonderMini(w).replace('<small>', `<small>${pname(p.id)}. `)).join('')).join('');
+    show(head('Weltwunder', 'Handwerk baut sie. Die Zahl am Zahnrad nennt die nötige Produktion.', 'v-wunder') + `<div class="grid2">${cards}</div>` + (built ? `<h3>Errichtet</h3><div class="minis">${built}</div>` : ''), null, 'wide');
+  },
+  log() {
+    const items = g.log.slice(-90).reverse().map(l => `<li style="--c:${l.p != null ? col(l.p) : 'var(--line)'}"><i></i><span>${l.p != null ? `<b>${pname(l.p)}</b> ` : ''}${esc(l.t)}</span><small>Runde ${l.r}</small></li>`).join('');
+    show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
+  },
+  menu() {
+    const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
+    const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+      + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
+      + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
+  },
+  rules() {
+    show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
+<h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
+<h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
+<h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
+<h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
+<h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und vergrößert dein Gebiet.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
+<h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
+<h3>Wissensscheibe</h3><p>Auf den Feldern 3, 6 und 9 steigt eine Karte deiner Wahl auf Stufe II, auf 12, 15 und 18 auf Stufe III, auf 21 und 24 auf Stufe IV. Nach Feld 24 geht es bei Feld 16 weiter.</p>
+<h3>Städte und Weltwunder</h3><p>Eine Stadt darf nie neben einer anderen Stadt oder einem Freien Ort stehen. Sie gilt als erschlossen, wenn auf allen Nachbarfeldern eigene Marker liegen. Händler starten in der Hauptstadt oder in erschlossenen Städten. Für ein Weltwunder brauchst du Produktion in Höhe der Kosten: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff. Naturwunder liefern ihren Rohstoff in jedem Zug neu.</p>
+<h3>Kampf</h3><p>Beide Seiten würfeln. Du zählst deinen Kampfwert dazu, die Verteidigung ihren Schutz: Plünderer das Gelände, Marker das Gelände plus Befestigungen, Städte das doppelte Gelände, Freie Orte 8. Bei Gleichstand hält die Verteidigung. Hauptstädte fallen nie, ein Sieg erbeutet bis zu 2 Handelsmarker. Wer einen Mitspieler angreift, verliert das Handelsabkommen mit ihm.</p>
+<h3>Rundenende</h3><p>Nach dem letzten Spieler folgt reihum ein Ereignis: Plünderer ziehen, Markttag, Plünderer ziehen, Plünderer kehren zurück. Plünderer ziehen ein Feld in eine gewürfelte Richtung. Sie vertreiben Händler, überrennen unbefestigte Marker und zerstören Städte. Befestigte Marker und Hauptstädte halten stand. Am Markttag erhält jeder 1 Handelsmarker plus 1 je erschlossener Stadt und je Handelsabkommen.</p>
+<h3>Erweiterung Neuland</h3><ul>
+<li><b>Sieg:</b> Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.</li>
+<li><b>Sechs Karten:</b> Die Leiste hat die Plätze 1, 1, 2, 3, 4, 5. Neu ist <b>Landbau</b>: Bezirke anlegen oder Marker befestigen. Jeder Clan hat auf Stufe I eine Sonderkarte.</li>
+<li><b>Armeen:</b> Wehr bewegt Armeen statt aus der Ferne anzugreifen. Eine Armee zieht so viele Felder, wie der Platz zeigt, und startet in einer deiner Städte. Betritt sie ein gegnerisches Feld, wird gekämpft. Siegt sie, rückt sie ein; verliert sie, sammelt sie sich im Lager. Eine Armee gibt ihrem Feld +2 Schutz, und Plünderer meiden sie. Im Kampf darfst du für 1 Handelsmarker einmal neu würfeln.</li>
+<li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Eine Armee neben einem Nebelfeld lüftet ihn für 1 Schritt und bringt 1 Handelsmarker.</li>
+<li><b>Festungen:</b> Sie liegen im Neuland und verteidigen sich mit 6. Wer eine einnimmt, besetzt sie als Stadt. Neben Festungen entstehen keine Städte, auf ihnen keine Marker.</li>
+<li><b>Bezirke:</b> Sie liegen auf eigenen Markern neben eigenen Städten, höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
+<li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>
+<li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag, Baumeisterjahr. Im Baumeisterjahr wird jedes ausliegende Weltwunder 1 günstiger.</li></ul></div>`);
+  },
+  setup() { openSetup(); },
+};
+/** Jeder Clan tritt nur einmal an. */
+function dedupe() {
+  const used = new Set();
+  for (let j = 0; j < setup.n; j++) {
+    if (used.has(setup.p[j].clan)) setup.p[j].clan = Object.keys(E.CLANS).find(k => !used.has(k));
+    used.add(setup.p[j].clan);
+  }
+}
+function syncSetup() {
+  for (let i = 0; i < setup.n; i++) { const n = $('pn' + i); if (n) setup.p[i].name = n.value; }
+  const x = $('xon'); if (x) setup.x = x.checked;
+}
+const tabsHtml = () => `<div class="seg tabs" role="group" aria-label="Spielart"><button data-do="tab:local" aria-pressed="${tab === 'local'}">Solo / ein Gerät</button><button data-do="tab:online" aria-pressed="${tab === 'online'}">Online</button></div>`;
+const xToggle = () => `<label class="tog"><input type="checkbox" id="xon"${setup.x ? ' checked' : ''}><span><b>Mit Erweiterung Neuland</b><small>Armeen, Nebel und Festungen, Bezirke, Regierungsformen, bis zu 5 Clans. Ohne Haken läuft das Grundspiel.</small></span></label>`;
+const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">${(setup.x ? [2, 3, 4, 5] : [2, 3, 4]).map(n => `<button data-do="count:${n}" aria-pressed="${n === setup.n}">${n}</button>`).join('')}</div>`;
+/** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
+function clanRow(i, pl) {
+  const c = E.CLANS[pl.clan], taken = setup.p.slice(0, setup.n).map(x => x.clan);
+  return `<div class="prow">${crest(pl.clan, 'xl')}<div style="min-width:0"><input id="pn${i}" value="${esc(pl.name)}" placeholder="${c.name}" maxlength="18" autocomplete="off" aria-label="Name von Spieler ${i + 1}"></div><div class="seg kis" role="group" aria-label="Wer spielt?">${[[0, 'Mensch'], ...Object.entries(EilandKI.LEVELS).map(([n, t]) => [+n, 'KI ' + t.toLowerCase()])].map(([n, t]) => `<button data-do="ki:${i}.${n}" aria-pressed="${pl.ki === n}">${t}</button>`).join('')}</div><div class="cp" role="group" aria-label="Clan">${Object.keys(E.CLANS).map(k => `<button data-do="clan:${i}.${k}" class="${taken.includes(k) && k !== pl.clan ? 'tk2' : ''}" aria-pressed="${k === pl.clan}" title="${E.CLANS[k].name}" aria-label="${E.CLANS[k].name}">${crest(k)}</button>`).join('')}</div><small style="grid-column:1/-1"><b>${c.name}.</b> ${kw(c.text)}${setup.x ? ` <b>${c.unique.card.name}:</b> ${c.unique.text}` : ''}</small></div>`;
+}
+/** Clanwechsel im Startdialog: Ist der Clan vergeben, tauschen die beiden Spieler. */
+function chooseClan(i, k) {
+  const old = setup.p[i].clan;
+  syncSetup(); setup.p[i].clan = k;
+  setup.p.forEach((pl, j) => { if (j !== i && pl.clan === k) pl.clan = old; });
+  dedupe();
+  const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y;
+}
+function openSetup() {
+  if (tab === 'online') return openOnline();
+  const running = !preview && g.phase !== 'over';
+  const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${tabsHtml()}
+${xToggle()}
+<h3>Wie viele spielen?</h3>${countSeg()}
+<h3>Wer tritt an?</h3><div class="stack">${rows}</div>
+<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+}
+
+// ---------- Online: Tische ----------
+const seatedHere = () => !!(net.meta && net.be && net.be.uid && net.meta.seats.some(s => s && s.uid === net.be.uid));
+/** Der eine Tisch, an dem ich gerade sitze. */
+const ownTable = () => (net.be && net.tables ? EilandTische.ownTable(net.tables, net.be.uid) : null);
+const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Minuten` : m < 1440 ? `vor ${plural(Math.round(m / 60), 'Stunde', 'Stunden')}` : `vor ${plural(Math.round(m / 1440), 'Tag', 'Tagen')}`; };
+const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
+function gameCard(t, own) {
+  const free = t.seats.filter(s => !s || s.uid === N.FREI).length, lobby = t.status === 'lobby', here = own && own.code === t.code;
+  const enterable = free && !own && net.be.canWrite;
+  const label = here ? (lobby ? 'Zum Tisch' : 'Weiterspielen') : enterable ? (lobby ? 'Mitspielen' : 'Einsteigen') : lobby ? 'Ansehen' : 'Zuschauen';
+  const info = lobby ? (free ? `${plural(free, 'Platz', 'Plätze')} frei` : 'voll besetzt, startet gleich') : `Runde ${t.round || 1}${free ? `, ${plural(free, 'Platz', 'Plätze')} frei` : ''}`;
+  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span><span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
+}
+function tablesHtml() {
+  if (!net.tables) return '<p class="note">Spiele werden geladen …</p>';
+  const own = ownTable(), rest = net.tables.filter(t => t !== own), open = rest.filter(t => t.status === 'lobby'), play = rest.filter(t => t.status === 'play');
+  const group = (title, list, empty) => `<h3>${title} <span class="gcount">${list.length}</span></h3>${list.length ? `<div class="stack">${list.map(t => gameCard(t, own)).join('')}</div>` : `<p class="note">${empty}</p>`}`;
+  return (own ? `<h3>Deine Partie</h3>${gameCard(own, own)}` : '') + group('Offene Tische', open, own ? 'Sonst wartet gerade niemand auf Mitspieler.' : 'Gerade wartet niemand auf Mitspieler. Eröffne den ersten Tisch.') + group('Laufende Partien', play, own && own.status === 'play' ? 'Sonst läuft gerade keine Partie.' : 'Gerade läuft keine Partie.');
+}
+/** Oben im Online-Dialog: erst der Name, dann der eigene Tisch oder ein neuer. */
+function meHtml() {
+  if (!net.be.canWrite) return '<p class="note">Du hast hier nur Lesezugriff und kannst Partien zuschauen. Zum Mitspielen brauchst du Schreibrecht auf die Seite.</p>';
+  const me = net.be.me;
+  if (!me) return `<div class="card login"><label class="fld">Dein Benutzername<input id="myname" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="nickname" autocapitalize="words" spellcheck="false"></label><button class="btn pri big" data-do="login">${net.wish ? `Weiter zu Tisch ${net.wish}` : 'Los geht’s'}</button><small>Ein Passwort brauchst du nicht. Der Name gehört diesem Browser, bis du dich abmeldest.</small></div>`;
+  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
+}
+const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
+  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
+function lobbyHtml() {
+  const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
+  const rows = m.seats.map((s, i) => {
+    if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">Platz nehmen</button>` : ''}</div>`;
+    const c = E.CLANS[s.clan], me = s.uid === uid;
+    const pick = me ? `<label>Clan<select id="sc${i}">${clans.map(k => `<option value="${k}"${k === s.clan ? ' selected' : ''}${m.seats.some((o, j) => o && j !== i && o.clan === k) ? ' disabled' : ''}>${E.CLANS[k].name}</option>`).join('')}</select></label>` : `<span class="tag">${c.name}</span>`;
+    return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b>${me ? ' <small>(du)</small>' : ''}${s.uid === m.host ? ' <small>leitet den Tisch</small>' : ''}</div>${pick}<small>${c.text}</small></div>`;
+  }).join('');
+  const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein zweiter Clan' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
+  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
+<div class="btns" style="margin-top:12px">${start}<button class="btn big" data-do="leave">Zur Spieleliste</button>${seated ? '<button class="btn big" data-do="quit">Platz aufgeben</button>' : ''}${host && taken.length > 1 ? '<button class="btn big" data-do="dissolve">Tisch auflösen</button>' : ''}</div>`;
+}
+function openOnline() {
+  netStart();
+  const running = !preview && g.phase !== 'over';
+  let body;
+  if (net.st !== 'ready' && net.st !== 'none') body = '<p class="note">Verbindung wird gesucht …</p>';
+  else if (net.st === 'none') body = `<p class="note">Online-Spiel ist hier nicht erreichbar. ${window.claude ? 'Dafür musst du bei Claude angemeldet sein und Zugriff auf diese Seite haben.' : /^https?:$/.test(location.protocol) ? 'Unter dieser Adresse antwortet kein Eiland-Server.' : 'Die Seite ist als Datei geöffnet; für Online-Spiel braucht sie den mitgelieferten Server.'}</p>`;
+  else if (net.code && !net.meta) body = '<p class="note">Tisch wird geladen …</p><div class="btns"><button class="btn big" data-do="leave">Abbrechen</button></div>';
+  else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
+  else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
+  else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name und deine Züge sind für alle sichtbar, die diese Seite öffnen können.</p>`;
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${tabsHtml()}${body}
+<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+}
+/** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
+function refreshList() {
+  if (!$('tlist')) return refreshSetup();
+  syncSetup();
+  $('tlist').innerHTML = tablesHtml(); $('newbox').innerHTML = newTableHtml();
+  if (net.be.me) $('mebox').innerHTML = meHtml();
+}
+/** Die Liste läuft nur mit, solange man nicht in einer Partie steckt. */
+function watchList(on) {
+  if (!on) { if (net.unlist) net.unlist(); net.unlist = null; net.tables = null; return; }
+  if (net.unlist || !net.be) return;
+  net.unlist = net.be.list(ts => { net.tables = ts.map(N.cleanMeta).filter(Boolean); refreshList(); }, () => {});
+}
+/** Zeichnet den Online-Dialog neu, aber nie unter einem Feld weg, in dem gerade jemand tippt. */
+function refreshSetup() {
+  if (modal !== 'setup' || tab !== 'online') return;
+  const a = document.activeElement;
+  if (a && $('panel').contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)) { net.stale = true; return; }
+  openSetup();
+}
+function netStart() {
+  if (net.st !== 'idle') return;
+  net.st = 'loading';
+  setTimeout(() => { if (net.st === 'loading') { net.st = 'slow'; refreshSetup(); setTimeout(() => { if (net.st === 'slow') { net.st = 'none'; refreshSetup(); } }, 50000); } }, 10000);
+  N.detect().then(be => {
+    net.be = be; net.st = be ? 'ready' : 'none';
+    if (be) {
+      watchList(true);
+      if (net.resume) { const c = net.resume; net.resume = null; return enter(c); }
+    } else { net.resume = null; if (!tabPicked && modal === 'setup' && tab === 'online') { tab = 'local'; openSetup(); } }      // reiner Webspace: gleich zum Spiel an einem Gerät
+    refreshSetup();
+  });
+}
+/** Führt eine Tisch-Aktion aus, nie zwei zugleich, und meldet Fehlschläge verständlich. */
+async function guard(fn) {
+  if (net.busy) { toast('Einen Moment, die letzte Änderung am Tisch läuft noch.'); return; }
+  net.busy = true;
+  try { await fn(); }
+  catch (e) {
+    toast((e && e.message && e.code !== undefined && e.message) || (e && e.code === 'busy' ? 'Am Tisch ändert gerade jemand anderes etwas. Bitte noch einmal.' : 'Das hat nicht geklappt. Steht die Verbindung?'));
+    if (e && e.code === 'anmelden') { if (!net.live) openSetup(); }
+    else if (modal === 'setup' && tab === 'online' && net.be) refreshList();
+  }
+  net.busy = false;
+}
+function dropTable() {
+  if (net.unsub) net.unsub();
+  clearTimeout(net.timer); clearTimeout(net.wait);
+  Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0 });
+  store.set('eiland.table', null);
+}
+/** Zurück vom Tisch: lokale Partie wieder aufnehmen oder die Vorschau zeigen. */
+function leaveTable(msg) {
+  const was = net.live;
+  dropTable();
+  if (was || preview) {
+    const s = load();
+    undo = null;
+    if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = E.actor(g); }
+    else { g = previewGame(); preview = true; }
+    render(); fit();
+  }
+  watchList(true);
+  tab = 'online'; openSetup();
+  if (msg) toast(msg);
+}
+function enter(code) {
+  dropTable();
+  net.code = code; store.set('eiland.table', code);
+  net.unsub = net.be.watch(code, onTable, () => toast('Die Verbindung zum Tisch ist abgerissen. Bitte öffne die Seite neu.'));
+  net.wait = setTimeout(() => { if (net.code === code && !net.meta) leaveTable('Der Tisch ist nicht erreichbar.'); }, 12000);
+  tab = 'online'; openSetup();
+}
+/** Jede Änderung am Tisch kommt hier an: Plätze, Start, neue Züge. */
+function onTable(d) {
+  const meta = N.cleanMeta(d.meta);
+  if (!meta) return leaveTable(net.meta ? 'Der Tisch wurde aufgelöst.' : 'Diesen Tisch gibt es nicht mehr.');
+  const before = net.meta;
+  net.meta = meta;
+  if (net.live && before) seatNews(before, meta);
+  const st = N.cleanState(d.state);
+  net.srev = st ? st.rev : 0;
+  if (meta.status === 'lobby') return refreshSetup();
+  if (!st) return;                                   // die Partie startet gerade
+  if (net.live && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); return; }   // eigenes Echo oder nur ein Platzwechsel
+  let ng;
+  try { ng = N.unpack(st.s); } catch (e) { if (!net.live) leaveTable('Der Spielstand an diesem Tisch ist nicht lesbar.'); return; }
+  if (ng.players.length !== meta.seats.filter(Boolean).length) return;
+  ng.players.forEach((p, i) => { p.name = meta.seats[i].name; });      // wer eingestiegen ist, spielt unter eigenem Namen weiter
+  const first = !net.live;
+  g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
+  if (first) {
+    watchList(false);
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = -1;
+    if (modal === 'setup') hide();
+  }
+  render(); if (first) fit(); pending();
+}
+/** Sagt den anderen, wenn jemand geht oder einsteigt. */
+function seatNews(a, b) {
+  b.seats.forEach((s, i) => {
+    const o = a.seats[i];
+    if (!s || !o || s.uid === o.uid) return;
+    if (s.uid === N.FREI) toast(`${o.name} hat die Partie verlassen.${b.host === net.be.uid ? ' Im Menü kannst du den Platz übernehmen, sobald er am Zug ist.' : ' Der Platz ist frei.'}`);
+    else if (o.uid === net.be.uid) toast('Dein Platz wurde übernommen. Du schaust jetzt zu.');
+    else if (s.uid !== net.be.uid && o.uid === N.FREI) toast(`${s.name} ist eingestiegen.`);
+  });
+}
+function push() { net.dirty = true; clearTimeout(net.timer); net.timer = setTimeout(flush, 220); }
+/** Schreibt den neuesten Stand an den Tisch: immer nur ein Schreibvorgang, Zwischenstände werden übersprungen. */
+async function flush() {
+  if (net.writing || !net.dirty || !net.code || !net.live) return;
+  net.writing = true; net.dirty = false;
+  const code = net.code, over = g.phase === 'over';
+  try {
+    await net.be.putState(code, { s: N.pack(g), rev: net.rev, by: N.cid, round: g.round, over });
+    net.fails = 0;
+  } catch (e) {
+    if (e && ['verboten', 'weg', 'anmelden'].includes(e.code)) { net.writing = false; toast(e.message || 'Du sitzt nicht mehr an diesem Tisch.'); return; }
+    net.dirty = true; net.fails++;
+    if (net.fails === 1 || net.fails % 6 === 0) toast('Der Zug ist noch nicht am Tisch angekommen. Ich versuche es weiter.');
+  }
+  net.writing = false;
+  if (net.dirty && net.code === code) net.timer = setTimeout(flush, net.fails ? Math.min(8000, 700 * net.fails) : 40);
+}
+const tableOps = {
+  login() {
+    return guard(async () => {
+      const el = $('myname'), name = el ? el.value.trim() : '';
+      if (!name) { toast('Trag zuerst deinen Namen ein.'); if (el) el.focus(); return; }
+      await net.be.login(name);
+      const wish = net.wish; net.wish = null;
+      if (el) el.blur();
+      if (wish && !ownTable()) try { await net.be.act(wish, { t: 'join' }); return enter(wish); } catch (e) { openSetup(); throw e; }
+      openSetup();
+    });
+  },
+  logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
+  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n })).code); }); },
+  watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
+  join(code) {
+    if (!N.CODE.test(code) || !net.be) return;
+    if (!net.be.me) { net.wish = code; if (!$('myname')) openSetup(); document.querySelector('[data-do="login"]').textContent = `Weiter zu Tisch ${code}`; $('myname').focus(); toast('Trag deinen Namen ein, dann geht es an den Tisch.'); return; }
+    return guard(async () => { await net.be.act(code, { t: 'join' }); enter(code); });
+  },
+  seat(i) {
+    if (!net.be.me) { const c = net.code; dropTable(); return tableOps.join(c); }
+    return guard(() => net.be.act(net.code, { t: 'join', seat: +i }));
+  },
+  clan(clan) { return guard(() => net.be.act(net.code, { t: 'clan', clan })); },
+  startOnline() {
+    return guard(async () => {
+      const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
+      if (taken.length < 2) return;
+      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x });
+      await net.be.act(net.code, { t: 'start', rev: m.rev, state: { s: N.pack(ng), rev: net.srev + 1, by: N.cid } });
+    });
+  },
+  /** Zurück zur Liste. Der eigene Platz bleibt bestehen, die Partie steht dort unter „Deine Partie“. */
+  leave() { return guard(async () => { await settle(); leaveTable(); }); },
+  /** Platz endgültig räumen. */
+  quit() { return guard(async () => { const code = net.code; if (!code) return; await settle(); await net.be.act(code, { t: 'leave' }); leaveTable('Du hast deinen Platz geräumt.'); }); },
+  askQuit() {
+    show(head('Partie aufgeben?', 'Dein Platz wird frei, und jemand anderes kann deinen Clan weiterspielen. Danach kannst du eine neue Partie beginnen.', 'u-flag') + '<div class="btns"><button class="btn red big" data-do="quit">Partie aufgeben</button><button class="btn big" data-do="back">Weiterspielen</button></div>');
+  },
+  dissolve() { return guard(async () => { await net.be.act(net.code, { t: 'dissolve' }); if (net.code) leaveTable('Der Tisch ist aufgelöst.'); }); },
+  takeover() { return guard(async () => { const a = E.actor(g); hide(); await net.be.act(net.code, { t: 'takeover', seat: a }); }); },
+};
+/** Wartet kurz, bis der letzte Zug am Tisch angekommen ist, bevor die Verbindung endet. */
+async function settle() {
+  clearTimeout(net.timer);
+  for (let i = 0; i < 20 && (net.writing || net.dirty); i++) { if (!net.writing) await flush(); else await new Promise(r => setTimeout(r, 100)); clearTimeout(net.timer); }
+}
+function startGame() {
+  syncSetup();
+  if (net.code) dropTable();
+  watchList(false);
+  const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
+  g = E.newGame({ players, x: setup.x }); preview = false;
+  g.players.forEach((p, i) => { p.ki = setup.p[i].ki; });
+  undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
+  lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
+}
+
+const DO = {
+  card: openCard,
+  play(t) { hide(); run({ t: 'play', card: t }); },
+  token(t) { run({ t: 'token', card: t }); },
+  upgrade(t) { run({ t: 'upgrade', card: t }); },
+  gov(t) { run({ t: 'gov', card: t || null }); },
+  spend() { run({ t: 'spend' }); }, reroll() { run({ t: 'reroll' }); }, done() { run({ t: 'done' }); }, go() { run({ t: 'go' }); }, pass() { run({ t: 'pass' }); },
+  end() { undo = null; run({ t: 'end' }); },
+  mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
+  pick(i) { run({ t: 'pick', i: +i }); },
+  useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
+  wonder(id) { hide(); run({ t: 'wonder', id }); },
+  district(d) { hide(); run({ t: 'district', k: spot, d }); },
+  attack() { hide(); run({ t: 'hex', k: spot }); },
+  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; commit(); render(); toast('Zug zurückgenommen.'); },
+  tab(t) { if (modal === 'setup') syncSetup(); tab = t === 'online' ? 'online' : 'local'; tabPicked = true; net.stale = false; if (net.be && tab === 'online' && !net.live) watchList(true); openSetup(); },
+  ...Object.fromEntries(['login', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
+  sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
+  player(pid) { if (!preview) openPlayer(+pid); },
+  close() { if (preview) openSetup(); else hide(); },
+  back() { hide(); },
+  next() {
+    if (modal === 'combatEnd') seen.combat = g.combatLog.id;
+    else if (modal === 'event') seen.event = g.eventLog.id;
+    else if (modal === 'over') seen.over = true;
+    hide(); pending();
+  },
+  zoom(d) { const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
+  fit, fitclose() { hide(); fit(); },
+  count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
+  start: startGame,
+  clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
+  ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },
+};
+document.addEventListener('click', e => {
+  const gl = e.target.closest('[data-gl]');
+  if (gl) { glossTip(gl.dataset.gl, e.clientX, e.clientY); return; }
+  if (!e.target.closest('#map') && $('tip').className === 'gl') hideTip();
+  const el = e.target.closest('[data-do]');
+  if (el) { if (el.disabled) return; const i = el.dataset.do.indexOf(':'), name = i < 0 ? el.dataset.do : el.dataset.do.slice(0, i); if (DO[name]) DO[name](i < 0 ? undefined : el.dataset.do.slice(i + 1)); return; }
+  if (e.target === $('sheet') && !MODALS.includes(modal)) DO.close();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'xon') { syncSetup(); if (!setup.x && setup.n > 4) setup.n = 4; openSetup(); return; }
+  const sc = /^sc(\d)$/.exec(e.target.id || '');
+  if (sc) { e.target.blur(); tableOps.clan(e.target.value); return; }
+});
+document.addEventListener('focusout', () => { if (net.stale) { net.stale = false; setTimeout(refreshSetup, 0); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'myname') { tableOps.login(); return; } if (e.key === 'Escape' && !$('sheet').hidden && !MODALS.includes(modal)) DO.close(); });
+
+// ---------- Start ----------
+function start(data) {
+  const code = (data && data.table) || store.get('eiland.table');
+  const s = (data && data.g && data.g.v === 1 ? data.g : null) || (code ? null : load());
+  if (s) {
+    g = s; preview = false;
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false };
+    lastActor = E.actor(g);
+    render(); fit(); pending();
+  } else {
+    g = previewGame(); preview = true;
+    if (code && N.CODE.test(code)) { net.resume = code; tab = 'online'; }       // zurück an den Tisch, an dem dieses Gerät zuletzt saß
+    render(); fit(); openSetup();
+  }
+  requestAnimationFrame(() => { if (!view.user) fit(); });
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => (net.code ? { table: net.code } : preview ? {} : { g }));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+window.__eiland = { get g() { return g; }, run, E, net, mine };
+})();

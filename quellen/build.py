@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Fügt Seite, Engine und Oberfläche unverändert zu einer Datei zusammen."""
+import pathlib
+src = pathlib.Path(__file__).parent / "src"
+page = (src / "page.html").read_text(encoding="utf-8")
+page = page.replace("/*STYLE*/", (src / "style.css").read_text(encoding="utf-8"))
+page = page.replace("<!--ART-->", (src / "art.html").read_text(encoding="utf-8"))
+page = page.replace("/*ENGINE*/", (src / "engine.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = Eiland;\n", ""))
+rules = (src / "tische.js").read_text(encoding="utf-8")
+page = page.replace("/*NET*/", rules.replace("if (typeof module !== 'undefined') module.exports = EilandTische;\n", "") + (src / "net.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandNet;\n", ""))
+ki = src / "ki.js"          # KI-Gegner, sobald es die Datei gibt
+page = page.replace("/*KI*/", ki.read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandKI;\n", "") if ki.exists() else "")
+page = page.replace("/*UI*/", (src / "ui.js").read_text(encoding="utf-8"))
+root = pathlib.Path(__file__).resolve().parent.parent
+# Dieselbe Seite für statischen Webspace, Node-Server und Cloudflare-Worker
+for out in (root / "index.html", root / "node" / "index.html", root / "cloudflare" / "public" / "index.html"):
+    out.write_text(page, encoding="utf-8")
+    print(out, len(page), "Zeichen")
+# Die Tischregeln laufen auch auf beiden Servern
+for out in (root / "node" / "tische.js", root / "cloudflare" / "src" / "tische.js"):
+    out.write_text("/* Erzeugt von quellen/build.py. Bitte nur quellen/src/tische.js ändern. */\n" + rules, encoding="utf-8")
+    print(out)

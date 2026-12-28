@@ -9,10 +9,16 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   Kein Framework, kein Build-Werkzeug; nur zwei Google-Schriften werden nachgeladen.
 - **Regel-Engine** (`quellen/src/engine.js`): ohne DOM. Der Spielzustand ist ein JSON-Objekt, jede Aktion
   ein kleines JSON-Objekt, der Zufall läuft über einen Seed im Zustand.
+- **Tischregeln** (`quellen/src/tische.js`): Benutzernamen, Plätze, eine Partie pro Person. Dieselbe Datei läuft auf
+  beiden Servern und in der Seite; `build.py` kopiert sie nach `node/` und `cloudflare/src/`.
 - **Sync-Schicht** (`quellen/src/net.js`): Ein Tisch besteht aus Kopfdaten (Plätze, Status) und dem gepackten
   Spielzustand. Wer am Zug ist, schreibt den neuen Stand; alle anderen bekommen ihn zugeschickt.
   Zwei Anschlüsse mit derselben Schnittstelle: die eingebaute Ablage von Claude oder ein eigener Server.
-- **Oberfläche** (`quellen/src/ui.js`, `quellen/src/page.html`): SVG-Karte, Fokusleiste, Dialoge.
+- **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die
+  nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer. Bisher nur in Partien an einem Gerät.
+- **Oberfläche** (`quellen/src/ui.js`, `page.html`, `style.css`): SVG-Karte, Fokusleiste, Dialoge, Hover-Infos.
+- **Symbole und Bilder** (`quellen/src/art.html`): alle Zeichnungen als SVG-Symbole. Welche Begriffe im Text ein
+  Symbol und eine Erklärung bekommen, steht in `ui.js` in `GLOSS` und `KW`.
 
 ## Drei Wege, es zu hosten
 
@@ -28,8 +34,12 @@ Reiter „Online“ mit Tischen. Sonst bleibt es beim Spiel an einem Gerät.
 ## Weiterentwickeln
 
 `python3 quellen/build.py` baut aus `quellen/src/` die Seite und schreibt sie nach `index.html`, `node/` und `cloudflare/public/`.
+Die Dateien dort sind erzeugt, ebenso `node/tische.js` und `cloudflare/src/tische.js`.
 
 ## Sicherheit
 
-Die Server kennen keine Anmeldung. Wer die Adresse kennt, kann Tische sehen und ändern.
+Zum Mitspielen genügt ein Benutzername, ein Passwort gibt es noch nicht. Der Name gehört dem Browser, der ihn zuerst nimmt,
+bis man sich abmeldet oder 7 Tage nicht da war und an keinem Tisch sitzt. Der Server prüft jede Änderung: Nur wer am Tisch
+sitzt, schreibt Züge, und jeder sitzt höchstens an einem Tisch. Zuschauen kann jeder, der die Adresse kennt.
+Ob ein Zug den Spielregeln entspricht, prüft der Server nicht; das tun die Geräte der Mitspieler.
 # civ-board-game

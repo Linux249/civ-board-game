@@ -1,0 +1,93 @@
+/* Eiland auf Cloudflare: ein Worker liefert die Seite aus (statische Datei in ./public) und reicht
+   alles unter /api/ an ein einziges Durable Object weiter. Dieses hält die Online-Tische in seiner
+   eingebauten SQLite-Ablage und meldet Änderungen über WebSockets an alle verbundenen Geräte.
+
+   Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Node-Server.
+
+     GET    /api/health                 Lebenszeichen ({ ws: true }: Änderungen kommen per WebSocket)
+     POST   /api/me                     { name }: mit einem Benutzernamen anmelden, liefert { id, name, token }
+     GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
+     DELETE /api/me                     abmelden, der Name wird frei
+     GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
+     GET    /api/tables/CODE            ein Tisch: { meta, state }
+     POST   /api/tables                 { x, n }: Tisch eröffnen
+     POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'dissolve', … }
+     PUT    /api/tables/CODE/state      { s, rev, by, round, over }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte
+     GET    /api/stream[?code=CODE]     WebSocket: Spieleliste oder ein Tisch, bei jeder Änderung neu
+
+   Zuschauen darf jeder. Alles andere braucht den Schlüssel aus der Anmeldung (Kopfzeile „Authorization: Bearer …“).
+   Die Anmeldung ist nur ein Name ohne Passwort: Er gehört dem Browser, der ihn zuerst nimmt. */
+import { DurableObject } from 'cloudflare:workers';
+import Tische from './tische.js';
+
+const CODE = Tische.CODE, MAX_BODY = 600 * 1024;
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) return env.TABLES.get(env.TABLES.idFromName('eiland')).fetch(request);   // ein Objekt für alle Tische
+    return env.ASSETS.fetch(request);
+  },
+};
+
+export class Tables extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec('DROP TABLE IF EXISTS tables');            // Tische aus der Zeit vor den Benutzernamen passen zu niemandem mehr
+    this.sql.exec('CREATE TABLE IF NOT EXISTS tische (code TEXT PRIMARY KEY, meta TEXT NOT NULL, state TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, seen INTEGER NOT NULL)');
+    // Lebenszeichen der Geräte beantwortet Cloudflare selbst, ohne das Objekt zu wecken.
+    try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (_) {}
+    const all = (q, ...a) => this.sql.exec(q, ...a).toArray(), one = (q, ...a) => all(q, ...a)[0] || null;
+    this.db = {
+      metas: () => all('SELECT meta FROM tische').map(r => JSON.parse(r.meta)),
+      table: code => { const r = one('SELECT meta, state FROM tische WHERE code = ?', code); return r && { meta: JSON.parse(r.meta), state: r.state ? JSON.parse(r.state) : null }; },
+      saveTable: (code, meta, state) => { all('INSERT OR REPLACE INTO tische (code, meta, state) VALUES (?, ?, ?)', code, JSON.stringify(meta), state ? JSON.stringify(state) : null); },
+      dropTable: code => { all('DELETE FROM tische WHERE code = ?', code); },
+      userByToken: t => one('SELECT * FROM users WHERE token = ?', t),
+      userByKey: k => one('SELECT * FROM users WHERE key = ?', k),
+      userCount: () => one('SELECT COUNT(*) AS n FROM users').n,
+      users: () => all('SELECT * FROM users'),
+      saveUser: u => { all('INSERT OR REPLACE INTO users (id, name, key, token, seen) VALUES (?, ?, ?, ?, ?)', u.id, u.name, u.key, u.token, u.seen); },
+      dropUser: id => { all('DELETE FROM users WHERE id = ?', id); },
+    };
+  }
+
+  tableBody(code) { return JSON.stringify(this.db.table(code) || { meta: null, state: null }); }
+  listBody() { return JSON.stringify({ tables: Tische.listOf(this.db.metas(), Date.now()) }); }
+  send(tag, body) { for (const ws of this.ctx.getWebSockets(tag)) try { ws.send(body); } catch (_) {} }
+
+  async fetch(request) {
+    const url = new URL(request.url), parts = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean), method = request.method;
+    if (parts[0] === 'health') return json(200, { ok: true, name: 'eiland', ws: true });
+    if (parts[0] === 'stream') {
+      const code = url.searchParams.get('code');
+      if (code && !CODE.test(code)) return json(400, { error: 'eingabe' });
+      if (request.headers.get('Upgrade') !== 'websocket') return json(426, { error: 'websocket' });
+      const pair = new WebSocketPair(), client = pair[0], server = pair[1];
+      this.ctx.acceptWebSocket(server, [code ? 't:' + code : 'list']);       // ruht mit, wenn das Objekt ruht
+      server.send(code ? this.tableBody(code) : this.listBody());
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    const body = method === 'POST' || method === 'PUT' ? await readJson(request) : null;
+    if (body === undefined) return json(400, { error: 'eingabe', text: 'Anfrage unlesbar oder zu groß.' });
+    const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+    const r = Tische.handle(this.db, { method, parts, body, token, now: Date.now() });
+    if (r.table) this.send('t:' + r.table, this.tableBody(r.table));
+    if (r.list) this.send('list', this.listBody());
+    return json(r.status, r.body);
+  }
+
+  webSocketMessage() {}                                   // die Geräte senden nur Lebenszeichen
+  webSocketClose(ws, code) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch (_) {} }
+  webSocketError() {}
+}
+
+async function readJson(request) {
+  try {
+    const text = await request.text();
+    return text.length > MAX_BODY ? undefined : JSON.parse(text || 'null');
+  } catch (_) { return undefined; }
+}

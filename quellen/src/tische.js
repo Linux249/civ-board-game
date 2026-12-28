@@ -1,0 +1,202 @@
+/* Eiland – Tischregeln: Anmeldung per Benutzername, Plätze, eine Partie pro Person.
+   Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
+   (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
+
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at }
+   Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
+const EilandTische = (() => {
+'use strict';
+const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
+const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
+const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100;
+const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY;
+const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
+
+const HTTP = { name: 409, partie: 409, voll: 409, stand: 409, anmelden: 401, verboten: 403, weg: 404, viele: 507 };
+function fail(code, text, extra) { throw Object.assign(new Error(text), { code, extra }); }
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const copy = o => JSON.parse(JSON.stringify(o));
+function random(n, abc) { return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(n)), b => abc[b % abc.length]).join(''); }   // abc hat 16 oder 32 Zeichen, daher ohne Schieflage
+const newCode = () => random(4, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+
+// ---------- Namen ----------
+function cleanName(raw) {
+  const name = String(raw == null ? '' : raw).normalize('NFKC').replace(/\s+/g, ' ').trim();
+  if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'-]{1,17}$/u.test(name) || name.length > 18) fail('eingabe', 'Der Name braucht 2 bis 18 Zeichen: Buchstaben, Ziffern, Leerzeichen, Punkt oder Strich.');
+  return name;
+}
+const nameKey = name => name.toLowerCase();
+
+// ---------- Plätze ----------
+const sits = (m, uid) => m.seats.some(s => s && s.uid === uid);
+/** Der eine Tisch, an dem jemand gerade sitzt (wartend oder in laufender Partie). */
+const ownTable = (metas, uid) => (uid && metas.find(m => m.status !== 'over' && sits(m, uid))) || null;
+function assertFree(metas, user, except) {
+  const own = ownTable(metas.filter(m => m.code !== except), user.id);
+  if (own) fail('partie', `Du bist schon an Tisch ${own.code}. Mehr als eine Partie gleichzeitig geht nicht.`, { code: own.code });
+}
+const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
+
+function create(code, opt, user, now) {
+  const x = !!opt && opt.x === true, n = opt && opt.n;
+  if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
+  const seats = Array(n).fill(null);
+  seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now };
+}
+/** Führt eine Tisch-Aktion aus. Liefert den neuen Tisch, oder null, wenn er sich damit auflöst. */
+function act(meta, a, user, now) {
+  const m = copy(meta), i = a && a.seat, host = m.host === user.id;
+  switch (a && a.t) {
+    case 'join': {
+      if (sits(m, user.id)) return m;
+      if (m.status === 'over') fail('stand', 'Diese Partie ist schon zu Ende.');
+      const open = s => (m.status === 'lobby' ? !s : !!s && s.uid === FREI);
+      const k = Number.isInteger(i) ? i : m.seats.findIndex(open);
+      if (k < 0 || k >= m.seats.length || !open(m.seats[k])) fail('voll', Number.isInteger(i) ? 'Der Platz ist gerade vergeben worden.' : 'An diesem Tisch ist kein Platz mehr frei.');
+      const used = m.seats.filter(Boolean).map(s => s.clan);
+      m.seats[k] = { uid: user.id, name: user.name, clan: m.status === 'lobby' ? CLANS.find(c => !used.includes(c)) : m.seats[k].clan };
+      break;
+    }
+    case 'leave': {
+      if (!sits(m, user.id)) return m;
+      if (m.status === 'over') return m;
+      m.seats = m.seats.map(s => (s && s.uid === user.id ? (m.status === 'lobby' ? null : Object.assign(s, { uid: FREI })) : s));
+      const next = m.seats.find(s => s && s.uid !== FREI && !s.ki);
+      if (!next) return null;
+      if (host) m.host = next.uid;
+      break;
+    }
+    case 'clan': {
+      const s = m.seats.find(o => o && o.uid === user.id);
+      if (!s || m.status !== 'lobby') fail('verboten', 'Den Clan wählst du an deinem Platz, bevor die Partie beginnt.');
+      if (!CLANS.includes(a.clan)) fail('eingabe', 'Diesen Clan gibt es nicht.');
+      if (m.seats.some(o => o && o !== s && o.clan === a.clan)) fail('voll', 'Dieser Clan ist schon vergeben.');
+      s.clan = a.clan;
+      break;
+    }
+    case 'start': {
+      if (!host) fail('verboten', 'Nur wer den Tisch eröffnet hat, startet die Partie.');
+      if (m.status !== 'lobby' || a.rev !== m.rev) fail('stand', 'Am Tisch hat sich gerade etwas geändert. Bitte starte noch einmal.');
+      m.seats = m.seats.filter(Boolean); m.n = m.seats.length;
+      if (m.n < 2) fail('stand', 'Es fehlt noch ein zweiter Clan.');
+      m.status = 'play'; m.round = 1;
+      break;
+    }
+    case 'takeover': {
+      if (!host || m.status !== 'play') fail('verboten', 'Nur wer den Tisch leitet, übernimmt fremde Plätze.');
+      if (!Number.isInteger(i) || !m.seats[i]) fail('eingabe', 'Diesen Platz gibt es nicht.');
+      m.seats[i].uid = user.id;
+      break;
+    }
+    case 'dissolve': {
+      if (!host || m.status !== 'lobby') fail('verboten', 'Auflösen kann den Tisch nur, wer ihn leitet, und nur vor dem Start.');
+      return null;
+    }
+    default: fail('eingabe', 'Unbekannte Aktion.');
+  }
+  m.rev = (m.rev | 0) + 1; m.at = now;
+  return m;
+}
+/** Trägt einen neuen Spielstand in die Kopfdaten ein (Runde, Spielende). */
+function progress(meta, st, now) {
+  const m = copy(meta), round = Number.isInteger(st.round) && st.round > 0 && st.round < 10000 ? st.round : m.round | 0, over = st.over === true;
+  const news = round !== (m.round | 0) || over;
+  m.round = round; m.at = now;
+  if (over) m.status = 'over';
+  if (news) m.rev = (m.rev | 0) + 1;
+  return { meta: m, news };
+}
+function okState(s) {
+  return isObj(s) && typeof s.s === 'string' && s.s.length <= MAX_STATE && Number.isInteger(s.rev) && s.rev >= 0 && typeof s.by === 'string' && s.by.length <= 40;
+}
+const packState = (s, now) => ({ s: s.s, rev: s.rev, by: s.by, at: now });
+const listOf = (metas, now) => metas.filter(m => m.status !== 'over' && !expired(m, now)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, LIST);
+
+// ---------- Anfragen an den Server ----------
+/* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
+   db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), saveUser(u), dropUser(id) }
+   Alles läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
+   Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
+function handle(db, req) {
+  try { return route(db, req); }
+  catch (e) { if (!e || !e.code) throw e; return { status: HTTP[e.code] || 400, body: Object.assign({ error: e.code, text: e.message }, e.extra) }; }
+}
+function route(db, { method, parts, body, token, now }) {
+  const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
+  if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
+  const user = () => found || fail('anmelden', 'Bitte melde dich mit einem Namen an.');
+  const own = u => { const t = ownTable(db.metas(), u.id); return t && !expired(t, now) ? t.code : null; };
+  const pub = u => ({ id: u.id, name: u.name, table: own(u) });
+
+  if (parts[0] === 'me') {
+    if (method === 'GET') return { status: 200, body: pub(user()) };
+    if (method === 'POST') {
+      const name = cleanName(body && body.name), key = nameKey(name), old = db.userByKey(key);
+      if (found && found.key === key) return { status: 200, body: Object.assign(pub(found), { token: found.token }) };
+      if (found && own(found)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du den Namen wechseln.', { code: own(found) });
+      if (old) {
+        if (now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
+        db.dropUser(old.id);
+      }
+      if (db.userCount() >= MAX_USERS) {
+        for (const u of db.users()) if (now - u.seen > NAME_IDLE && !own(u)) db.dropUser(u.id);
+        if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade sind zu viele Spieler angemeldet.');
+      }
+      const u = { id: 'n-' + random(16, '0123456789abcdef'), name, key, token: random(32, '0123456789abcdef'), seen: now };
+      if (found) db.dropUser(found.id);
+      db.saveUser(u);
+      return { status: 201, body: Object.assign(pub(u), { token: u.token }) };
+    }
+    if (method === 'DELETE') {
+      const u = user();
+      if (own(u)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du dich abmelden.', { code: own(u) });
+      db.dropUser(u.id);
+      return { status: 200, body: { ok: true } };
+    }
+    return { status: 405, body: { error: 'methode' } };
+  }
+  if (parts[0] !== 'tables') return { status: 404, body: { error: 'unbekannt' } };
+
+  const code = parts[1];
+  if (!code) {
+    if (method === 'GET') return { status: 200, body: listOf(db.metas(), now) };
+    if (method !== 'POST') return { status: 405, body: { error: 'methode' } };
+    const u = user();
+    for (const m of db.metas()) if (expired(m, now)) db.dropTable(m.code);
+    const metas = db.metas();
+    assertFree(metas, u);
+    if (metas.length >= MAX_TABLES) fail('viele', 'Gerade sind alle Tische belegt. Bitte versuch es später noch einmal.');
+    let c = newCode(); while (db.table(c)) c = newCode();
+    const meta = create(c, body, u, now);
+    db.saveTable(c, meta, null);
+    return { status: 201, body: { meta }, table: c, list: true };
+  }
+  const t = CODE.test(code) ? db.table(code) : null;
+  if (!t) fail('weg', 'Diesen Tisch gibt es nicht mehr.');
+  if (!parts[2] && method === 'GET') return { status: 200, body: t };
+  if (parts[2] === 'act' && method === 'POST') {
+    const u = user();
+    if (!isObj(body)) fail('eingabe', 'Anfrage unlesbar.');
+    if (body.t === 'join') assertFree(db.metas().filter(m => !expired(m, now)), u, code);
+    if (body.t === 'start' && !okState(body.state)) fail('eingabe', 'Spielstand unvollständig.');
+    const meta = act(t.meta, body, u, now);
+    if (!meta) db.dropTable(code);
+    else db.saveTable(code, meta, body.t === 'start' ? packState(body.state, now) : t.state);
+    return { status: 200, body: { meta }, table: code, list: true };
+  }
+  if (parts[2] === 'state' && method === 'PUT') {
+    const u = user();
+    if (!okState(body)) fail('eingabe', 'Spielstand unvollständig.');
+    if (!sits(t.meta, u.id)) fail('verboten', 'Du sitzt nicht mehr an diesem Tisch.');
+    if (t.meta.status !== 'play' || (t.state && body.rev <= t.state.rev)) fail('stand', 'Der Tisch ist schon weiter.');
+    const p = progress(t.meta, body, now);
+    db.saveTable(code, p.meta, packState(body, now));
+    return { status: 200, body: { ok: true }, table: code, list: p.news };
+  }
+  return { status: 405, body: { error: 'methode' } };
+}
+
+return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+})();
+if (typeof module !== 'undefined') module.exports = EilandTische;

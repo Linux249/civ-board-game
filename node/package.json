@@ -1,0 +1,7 @@
+{
+  "name": "eiland-server",
+  "private": true,
+  "description": "Eiland zum Selbsthosten: liefert die Seite aus und synchronisiert Online-Tische. Keine Abhängigkeiten.",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js" }
+}
