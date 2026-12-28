@@ -7,14 +7,15 @@ page = page.replace("/*STYLE*/", (src / "style.css").read_text(encoding="utf-8")
 page = page.replace("<!--ART-->", (src / "art.html").read_text(encoding="utf-8"))
 page = page.replace("<!--CLANS-->", (src / "clans.html").read_text(encoding="utf-8"))      # Bilder der Clans
 page = page.replace("/*ENGINE*/", (src / "engine.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = Eiland;\n", ""))
-rules = (src / "tische.js").read_text(encoding="utf-8")
+ruhm = (src / "erfolge.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandRuhm;\n", "")
+rules = ruhm + (src / "tische.js").read_text(encoding="utf-8")      # Erfolge und Tischregeln laufen auch auf den Servern
 page = page.replace("/*NET*/", rules.replace("if (typeof module !== 'undefined') module.exports = EilandTische;\n", "") + (src / "net.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandNet;\n", ""))
 for mark, name, var in (("/*CLANS*/", "clans.js", "EilandClans"), ("/*STATISTIK*/", "statistik.js", "EilandStat"), ("/*TON*/", "ton.js", "EilandTon"), ("/*EINFUEHRUNG*/", "einfuehrung.js", "EilandLehre")):
     page = page.replace(mark, (src / name).read_text(encoding="utf-8").replace(f"if (typeof module !== 'undefined') module.exports = {var};\n", ""))
 ki = src / "ki.js"          # KI-Gegner, sobald es die Datei gibt
 page = page.replace("/*KI*/", ki.read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandKI;\n", "") if ki.exists() else "")
 page = page.replace("/*DREI*/", (src / "three.min.js").read_text(encoding="utf-8") + (src / "brett3d.js").read_text(encoding="utf-8"))      # Spielbrett in 3D
-page = page.replace("/*UI*/", (src / "ui.js").read_text(encoding="utf-8"))
+page = page.replace("/*UI*/", (src / "ui.js").read_text(encoding="utf-8").replace("/*HALLE*/", (src / "ruhmeshalle.js").read_text(encoding="utf-8")))
 root = pathlib.Path(__file__).resolve().parent.parent
 # Dieselbe Seite für statischen Webspace, Node-Server und Cloudflare-Worker
 for out in (root / "index.html", root / "node" / "index.html", root / "cloudflare" / "public" / "index.html"):
@@ -22,5 +23,5 @@ for out in (root / "index.html", root / "node" / "index.html", root / "cloudflar
     print(out, len(page), "Zeichen")
 # Die Tischregeln laufen auch auf beiden Servern
 for out in (root / "node" / "tische.js", root / "cloudflare" / "src" / "tische.js"):
-    out.write_text("/* Erzeugt von quellen/build.py. Bitte nur quellen/src/tische.js ändern. */\n" + rules, encoding="utf-8")
+    out.write_text("/* Erzeugt von quellen/build.py. Bitte nur quellen/src/erfolge.js und tische.js ändern. */\n" + rules, encoding="utf-8")
     print(out)

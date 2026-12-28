@@ -599,7 +599,7 @@ function run(a) {
   commit(); render(); pending();
 }
 /** Hält den neuen Stand fest: im Browser oder am Tisch. */
-function commit() { if (net.code) { net.rev++; push(); } else save(); }
+function commit() { if (net.code) { net.rev++; push(); } else { verbucheHier(); save(); } }
 /** Zeigt den nächsten Pflichtdialog (Kampf, Ereignis, Spielende) oder gibt die Karte frei. */
 function pending() { if (!preview) { EilandTon.sieh(g); nextDialog(); kiSoon(); } }
 function nextDialog() {
@@ -835,7 +835,7 @@ function awards() {
 function openOver() {
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
 const SHEETS = {
@@ -869,10 +869,11 @@ const SHEETS = {
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
   stats: openStats,
+  ruhm() { halle.ort = null; openHalle(); },
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
@@ -939,7 +940,7 @@ function openSetup() {
 ${xToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
-<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 
 // ---------- Online: Tische ----------
@@ -991,9 +992,9 @@ function openOnline() {
   else if (net.code && !net.meta) body = '<p class="note">Tisch wird geladen …</p><div class="btns"><button class="btn big" data-do="leave">Abbrechen</button></div>';
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
-  else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name und deine Züge sind für alle sichtbar, die diese Seite öffnen können.</p>`;
+  else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name, deine Züge und dein Platz in der Bestenliste sind für alle sichtbar, die diese Seite öffnen können.</p>`;
   show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${lehreTop()}${gallery()}${tabsHtml()}${body}
-<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
 function refreshList() {
@@ -1073,7 +1074,7 @@ function onTable(d) {
   const meta = N.cleanMeta(d.meta);
   if (!meta) return leaveTable(net.meta ? 'Der Tisch wurde aufgelöst.' : 'Diesen Tisch gibt es nicht mehr.');
   const before = net.meta;
-  net.meta = meta;
+  net.meta = meta; zeigeErtrag();
   if (net.live && before) seatNews(before, meta);
   const st = N.cleanState(d.state);
   net.srev = st ? st.rev : 0;
@@ -1168,6 +1169,7 @@ async function settle() {
   clearTimeout(net.timer);
   for (let i = 0; i < 20 && (net.writing || net.dirty); i++) { if (!net.writing) await flush(); else await new Promise(r => setTimeout(r, 100)); clearTimeout(net.timer); }
 }
+/*HALLE*/
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
@@ -1206,6 +1208,7 @@ const DO = {
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
   lore(a) { const [from, k] = a.split('.'); openClan(k, from); },
   metric(m) { metric = m; const y = $('panel').scrollTop; SHEETS.stats(); $('panel').scrollTop = y; },
+  ruhm(ort) { openHalle(ort === 'zurueck' ? halle.ort : ort); }, wer(i) { openWer(+i); },
   back() { hide(); },
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;
