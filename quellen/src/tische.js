@@ -1,14 +1,17 @@
 /* Eiland – Tischregeln: Anmeldung per Benutzername, Plätze, eine Partie pro Person.
    Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
+   Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
-   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at }
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+                   ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
 const EilandTische = (() => {
 'use strict';
 const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
-const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100;
+const R = EilandRuhm;
+const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY;
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
@@ -113,9 +116,38 @@ function okState(s) {
 const packState = (s, now) => ({ s: s.s, rev: s.rev, by: s.by, at: now });
 const listOf = (metas, now) => metas.filter(m => m.status !== 'over' && !expired(m, now)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, LIST);
 
+// ---------- Bestenliste ----------
+/** Trägt eine beendete Partie bei allen ein, die am Ende am Tisch sitzen. Sie zählt nur, wenn das mindestens zwei Personen sind. */
+function werten(db, meta, text, now) {
+  let g = null; try { g = JSON.parse(text); } catch (_) {}
+  if (!R.zuEnde(g) || g.players.length !== meta.seats.length) return null;
+  const leute = [...new Set(meta.seats.filter(s => s && s.uid !== FREI && !s.ki).map(s => s.uid))];
+  if (leute.length < 2) return null;
+  return leute.map(uid => {
+    const w = meta.seats[g.winner], seat = w && w.uid === uid ? g.winner : meta.seats.findIndex(s => s && s.uid === uid);      // wer mehrere Plätze führt, zählt einmal
+    const old = db.ruhm(uid), u = db.user(uid), b = R.bilanz(old, uid, meta.seats[seat].name);
+    const r = R.verbuche(b, R.fakten(g, seat, leute.length - 1), now, false);
+    if (!old) { const all = db.ruhmAlle(); if (all.length >= MAX_RUHM) db.dropRuhm(all.reduce((x, y) => (y.at < x.at ? y : x)).id); }
+    db.saveRuhm(b, u ? u.token : null);
+    return { seat, plus: r.plus, neu: r.neu };
+  });
+}
+/** Die Besten und, wenn angemeldet, der eigene Platz. */
+function bestenliste(db, uid) {
+  const all = R.ordnen(db.ruhmAlle().map(b => R.bilanz(b))), i = all.findIndex(b => b.id === uid);
+  return { n: all.length, top: all.slice(0, TOP), ich: i < 0 ? null : { platz: i + 1, b: all[i] } };
+}
+/** Neuer Name oder neue Anmeldung: Die Bilanz zieht mit, wenn der alte Schlüssel beweist, dass es dieselbe Person ist. */
+function umziehen(db, b, u) {
+  if (!b) return;
+  db.dropRuhm(b.id);
+  db.saveRuhm(R.bilanz(b, u.id, u.name), u.token);
+}
+
 // ---------- Anfragen an den Server ----------
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
-   db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), saveUser(u), dropUser(id) }
+   db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
+         ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token), dropRuhm(id) }
    Alles läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
 function handle(db, req) {
@@ -144,8 +176,10 @@ function route(db, { method, parts, body, token, now }) {
         if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade sind zu viele Spieler angemeldet.');
       }
       const u = { id: 'n-' + random(16, '0123456789abcdef'), name, key, token: random(32, '0123456789abcdef'), seen: now };
+      const alt = body.alt, frueher = found ? db.ruhm(found.id) : typeof alt === 'string' && alt.length === 32 ? db.ruhmByToken(alt) : null;
       if (found) db.dropUser(found.id);
       db.saveUser(u);
+      if (frueher && (found || (nameKey(frueher.name) === key && !db.user(frueher.id)))) umziehen(db, frueher, u);
       return { status: 201, body: Object.assign(pub(u), { token: u.token }) };
     }
     if (method === 'DELETE') {
@@ -156,6 +190,7 @@ function route(db, { method, parts, body, token, now }) {
     }
     return { status: 405, body: { error: 'methode' } };
   }
+  if (parts[0] === 'ruhm') return method === 'GET' ? { status: 200, body: bestenliste(db, found && found.id) } : { status: 405, body: { error: 'methode' } };
   if (parts[0] !== 'tables') return { status: 404, body: { error: 'unbekannt' } };
 
   const code = parts[1];
@@ -191,6 +226,7 @@ function route(db, { method, parts, body, token, now }) {
     if (!sits(t.meta, u.id)) fail('verboten', 'Du sitzt nicht mehr an diesem Tisch.');
     if (t.meta.status !== 'play' || (t.state && body.rev <= t.state.rev)) fail('stand', 'Der Tisch ist schon weiter.');
     const p = progress(t.meta, body, now);
+    if (p.meta.status === 'over') try { const r = werten(db, p.meta, body.s, now); if (r) p.meta.ruhm = r; } catch (e) { console.error('Bestenliste nicht geschrieben:', code, e); }      // der Endstand wird trotzdem gespeichert
     db.saveTable(code, p.meta, packState(body, now));
     return { status: 200, body: { ok: true }, table: code, list: p.news };
   }

@@ -11,6 +11,9 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   ein kleines JSON-Objekt, der Zufall läuft über einen Seed im Zustand.
 - **Tischregeln** (`quellen/src/tische.js`): Benutzernamen, Plätze, eine Partie pro Person. Dieselbe Datei läuft auf
   beiden Servern und in der Seite; `build.py` kopiert sie nach `node/` und `cloudflare/src/`.
+- **Bestenliste und Erfolge** (`quellen/src/erfolge.js`): liest aus dem Endstand, was eine Partie jedem gebracht hat. `build.py` setzt die
+  Datei auf den Servern vor `tische.js`. Online-Partien zählen in die gemeinsame Liste auf dem Server, sobald am Ende mindestens zwei Personen
+  am Tisch sitzen; Partien an einem Gerät stehen nur im Browser. Die Anzeige liegt in `ruhmeshalle.js` und wird in `ui.js` eingesetzt.
 - **Sync-Schicht** (`quellen/src/net.js`): Ein Tisch besteht aus Kopfdaten (Plätze, Status) und dem gepackten
   Spielzustand. Wer am Zug ist, schreibt den neuen Stand; alle anderen bekommen ihn zugeschickt.
   Zwei Anschlüsse mit derselben Schnittstelle: die eingebaute Ablage von Claude oder ein eigener Server.
@@ -57,5 +60,7 @@ Datei `cloudflare/public/index.html`.
 Zum Mitspielen genügt ein Benutzername, ein Passwort gibt es noch nicht. Der Name gehört dem Browser, der ihn zuerst nimmt,
 bis man sich abmeldet oder 7 Tage nicht da war und an keinem Tisch sitzt. Der Server prüft jede Änderung: Nur wer am Tisch
 sitzt, schreibt Züge, und jeder sitzt höchstens an einem Tisch. Zuschauen kann jeder, der die Adresse kennt.
-Ob ein Zug den Spielregeln entspricht, prüft der Server nicht; das tun die Geräte der Mitspieler.
+Ob ein Zug den Spielregeln entspricht, prüft der Server nicht; das tun die Geräte der Mitspieler. Wer am Tisch sitzt, könnte also
+auch einen falschen Endstand für die Bestenliste schicken. Einträge dort bleiben nach dem Abmelden stehen; meldet sich derselbe Browser
+wieder mit demselben Namen an, zählt er dort weiter.
 # civ-board-game
