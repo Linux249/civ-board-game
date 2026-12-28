@@ -26,7 +26,7 @@ function clone(g) {
   c.towns = g.towns.map(t => Object.assign({}, t)); c.nats = g.nats.map(t => Object.assign({}, t)); c.barbs = g.barbs.map(b => Object.assign({}, b));
   c.market = {}; for (const m in g.market) c.market[m] = g.market[m].slice();
   if (g.sturm) c.sturm = Object.assign({}, g.sturm, { von: g.sturm.von.slice() });
-  c.disc = Object.assign({}, g.disc); c.queue = g.queue.map(q => Object.assign({}, q)); c.log = [];
+  c.disc = Object.assign({}, g.disc); c.queue = g.queue.map(q => Object.assign({}, q)); c.log = []; c.taten = [];
   if (g.res) { c.res = Object.assign({}, g.res); if (g.res.moved) c.res.moved = g.res.moved.slice(); if (g.res.mp) c.res.mp = g.res.mp.slice(); if (g.res.combat) c.res.combat = Object.assign({}, g.res.combat); }
   return c;
 }

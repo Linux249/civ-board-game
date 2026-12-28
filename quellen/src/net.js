@@ -128,6 +128,13 @@ function unpack(s) {
       aRoll: int(cl.aRoll, 1, 6, 1), dRoll: int(cl.dRoll, 1, 6, 1), aBonus: int(cl.aBonus, -99, 99, 0), dBonus: int(cl.dBonus, -99, 99, 0), aSpent: int(cl.aSpent, 0, 9, 0), dSpent: int(cl.dSpent, 0, 9, 0),
       aT: int(cl.aT, -99, 99, 0), dT: int(cl.dT, -99, 99, 0), win: cl.win === true, text: str(cl.text, 160) } : null,
     eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
+    taten: T.taten(o.taten, n).filter(t => hk(t.k)).map(t => {
+      const c = { id: t.id, r: int(t.r, 1, 9999, 1), an: t.an, von: t.von, art: t.art, k: t.k };
+      if (t.ab === true) c.ab = true;
+      if (E.DISTRICTS[t.d]) c.d = t.d; if (E.WONDER[t.w]) c.w = t.w;
+      for (const [f, hi] of [['n', 9], ['a', 9], ['z', 99]]) if (int(t[f], 0, hi, null) != null) c[f] = t[f];
+      return c;
+    }),
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
   if (o.v === 2) {
@@ -324,7 +331,7 @@ async function serverBackend() {
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm(mon, len) { return req('GET', `/ruhm/${mon || 'alle'}/${len || 0}`); },
     // Push-Nachrichten (melden.js); null, wenn der Server keine schickt
-    push: pushKey && { key: pushKey, an: (sub, test) => req('POST', '/push', { sub, test, seite: new URL('./', location.href).href }), aus: endpoint => req('POST', '/push/aus', { endpoint }), gesehen: code => req('POST', '/push/gesehen', { code }) },
+    push: pushKey && { key: pushKey, an: (sub, test) => req('POST', '/push', { sub, test, seite: new URL('./', location.href).href }), aus: endpoint => req('POST', '/push/aus', { endpoint }), gesehen: (code, tat) => req('POST', '/push/gesehen', { code, tat }) },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
     async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); return true; } catch (e) { if (e.code !== 'stand') throw e; return false; } },

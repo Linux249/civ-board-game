@@ -697,25 +697,32 @@ function startCombat(g, pid, k, army) {
   r.combat = { k, kind: t.kind, def: t.def, army: army == null ? null : army, guard: t.guard, aRoll: d6(g), dRoll: d6(g), aBonus: r.base, dBonus: t.dBonus, aSpent: 0, dSpent: 0, aRe: false, dRe: false, stage: 'att' };
   g.locked = true;
 }
+/* g.taten: was andere einem Clan angetan haben, damit er es auch erfährt, wenn er nicht dabei war. Die Oberfläche zeigt es ihm, der Server ruft ihn (push.js).
+   { id, r: Runde, an: betroffener Clan, von: Angreifer (null: Plünderer), art: token city fort cap town army car bund, ab: true, wenn der Angriff abgewehrt ist, k: Feld,
+     n: verlorene Handelsmarker, d: verlorener Bezirk, w: verlorenes Weltwunder, a: verlorene Armeen, z: Zeile im Ereignis }
+   Ein Kampf trägt die id seines combatLog. */
+const MAX_TATEN = 40;
+function tat(g, t) { g.taten = [...(g.taten || []), Object.assign({ id: t.id || ++g.seq, r: g.round }, t)].slice(-MAX_TATEN); }      // immer eine neue Liste: Die KI probiert Züge auf flachen Kopien aus
 function resolveCombat(g) {
   const r = g.res, c = r.combat, p = cur(g), pid = p.id, h = g.hex[c.k];
   const aT = c.aRoll + c.aBonus + c.aSpent, dT = c.dRoll + c.dBonus + c.dSpent, win = aT > dT;
   let text = 'Angriff abgewehrt.', lair = null;
+  const fort = c.kind === 'city' && h.fort, verlust = {}, opfer = [];      // Folgen für den Verteidiger und für Dritte
   if (win) {
-    for (const a of armiesAt(g, c.k)) if (a.pid !== pid) { P(g, a.pid).arm[a.i] = null; log(g, a.pid, 'verliert eine Armee; sie sammelt sich im Lager.'); }
+    for (const a of armiesAt(g, c.k)) if (a.pid !== pid) { P(g, a.pid).arm[a.i] = null; log(g, a.pid, 'verliert eine Armee; sie sammelt sich im Lager.'); if (a.pid === c.def) verlust.a = (verlust.a || 0) + 1; else opfer.push({ an: a.pid, art: 'army' }); }
     if (c.kind === 'barb') { const b = barbAt(g, c.k); b.pos = null; p.kills++; if (g.sturm && b.home === c.k) lair = b; gainFree(g, pid, 1, 'Beute'); text = lair ? 'Plünderer in ihrem Lager geschlagen, es ist zerstört.' : 'Plünderer vertrieben.'; }
-    else if (c.kind === 'token') { h.owner = pid; h.rf = false; h.dist = null; if (h.nat != null) g.nats[h.nat].holder = pid; text = 'Feld erobert.'; }
-    else if (c.kind === 'city') { h.city.o = pid; text = h.fort ? 'Festung erobert.' : 'Stadt erobert.'; }
+    else if (c.kind === 'token') { if (h.dist) verlust.d = h.dist; h.owner = pid; h.rf = false; h.dist = null; if (h.nat != null) g.nats[h.nat].holder = pid; text = 'Feld erobert.'; }
+    else if (c.kind === 'city') { if (h.city.w) verlust.w = h.city.w; h.city.o = pid; text = h.fort ? 'Festung erobert.' : 'Stadt erobert.'; }
     else if (c.kind === 'fort') { h.city = { o: pid, cap: false, w: null }; text = 'Festung eingenommen und als Stadt besetzt.'; }
     else if (c.kind === 'army') { text = 'Armee geschlagen.'; }
     else if (c.kind === 'cap') {
       const d = P(g, c.def); let n = 0;
       for (let i = 0; i < 2; i++) { const t = T(g).slice().sort((y, z) => d.tok[z] - d.tok[y])[0]; if (d.tok[t] > 0) { d.tok[t]--; n++; } }
-      gainFree(g, pid, n, 'Tribut'); text = `Hauptstadt geplündert, ${n} Handelsmarker erbeutet.`;
+      verlust.n = n; gainFree(g, pid, n, 'Tribut'); text = `Hauptstadt geplündert, ${n} Handelsmarker erbeutet.`;
     } else if (c.kind === 'town') {
       const ti = h.town, t = g.towns[ti];
       t.lord = pid;
-      for (const q of g.players) { const i = q.towns.indexOf(ti); if (i >= 0 && q.id !== pid) q.towns.splice(i, 1); }
+      for (const q of g.players) { const i = q.towns.indexOf(ti); if (i >= 0 && q.id !== pid) { q.towns.splice(i, 1); if (q.id !== c.def) opfer.push({ an: q.id, art: 'bund' }); } }
       if (!p.towns.includes(ti)) p.towns.push(ti);
       gainFixed(g, pid, TOWNS[t.def].type, 2);
       text = `${TOWNS[t.def].name} erobert.`;
@@ -723,6 +730,8 @@ function resolveCombat(g) {
     if (c.army != null && c.kind !== 'cap') p.arm[c.army] = c.k;      // die Armee rückt ein
   } else if (c.army != null) { p.arm[c.army] = null; text = 'Angriff abgewehrt, die Armee sammelt sich im Lager.'; }
   g.combatLog = { id: ++g.seq, att: pid, def: c.def, kind: c.kind, k: c.k, guard: c.guard, aRoll: c.aRoll, dRoll: c.dRoll, aBonus: c.aBonus, dBonus: c.dBonus, aSpent: c.aSpent, dSpent: c.dSpent, aT, dT, win, text };
+  if (c.def != null) { tat(g, Object.assign({ id: g.combatLog.id, an: c.def, von: pid, art: fort ? 'fort' : c.kind, k: c.k }, win ? verlust : { ab: true })); }
+  for (const o of opfer) tat(g, Object.assign({ von: pid, k: c.k }, o));
   log(g, pid, `greift an (${aT} gegen ${dT}): ${text}`);
   r.combat = null; r.did++;
   if (r.mode !== 'army') r.left--;
@@ -832,25 +841,27 @@ function runEvent(g) {
   const ev = nextEvent(g); g.ev++;
   const lines = []; let dir = null;
   if (ev === 'zug') {
-    const harm = n => { if (g.sturm) g.sturm.not += n; };
+    const harm = n => { if (g.sturm) g.sturm.not += n; }, trifft = (an, art, k, x) => tat(g, Object.assign({ an, von: null, art, k, z: lines.length - 1 }, x));      // gehört zur letzten Zeile
     if (!g.sturm) dir = rint(g, 6);
     for (const b of g.barbs) {
       if (b.pos == null || g.hex[b.pos].fog) continue;      // im Nebel schlafen die Lager noch
       const to = g.sturm ? raidDir(g, b.pos) : dir, k = to == null ? null : raidStep(g, b.pos, to), h = g.hex[k];
       if (!k) continue;
-      if (h.city && h.city.cap) { const n = loseTokens(g, h.city.o, 2); harm(1); lines.push(`Plünderer bedrängen die Hauptstadt von ${nm(g, h.city.o)} (${n} Handelsmarker verloren).`); continue; }
-      if (h.owner != null && h.rf) { h.rf = false; lines.push(`Ein befestigtes Feld von ${nm(g, h.owner)} hält stand, verliert aber seine Befestigung.`); continue; }
+      if (h.city && h.city.cap) { const n = loseTokens(g, h.city.o, 2); harm(1); lines.push(`Plünderer bedrängen die Hauptstadt von ${nm(g, h.city.o)} (${n} Handelsmarker verloren).`); trifft(h.city.o, 'cap', k, { n }); continue; }
+      if (h.owner != null && h.rf) { h.rf = false; lines.push(`Ein befestigtes Feld von ${nm(g, h.owner)} hält stand, verliert aber seine Befestigung.`); trifft(h.owner, 'token', k, { ab: true }); continue; }
       if (h.city) {
         harm(2);
         lines.push(`Plünderer zerstören eine Stadt von ${nm(g, h.city.o)}${h.city.w ? ' samt ' + WONDER[h.city.w].name : ''}.`);
+        trifft(h.city.o, 'city', k, h.city.w ? { w: h.city.w } : null);
         h.city = null;
       } else if (h.owner != null) {
         harm(1);
         lines.push(`Plünderer überrennen ein Feld von ${nm(g, h.owner)}${h.dist ? ' samt ' + DISTRICTS[h.dist].name : ''}.`);
+        trifft(h.owner, 'token', k, h.dist ? { d: h.dist } : null);
         if (h.nat != null) g.nats[h.nat].holder = null;
         h.owner = null; h.dist = null;
       }
-      for (const pl of g.players) pl.car.forEach((c, i) => { if (c === k) { pl.car[i] = null; lines.push(`Ein Händler von ${pl.name} wird vertrieben.`); } });
+      for (const pl of g.players) pl.car.forEach((c, i) => { if (c === k) { pl.car[i] = null; lines.push(`Ein Händler von ${pl.name} wird vertrieben.`); trifft(pl.id, 'car', k); } });
       b.pos = k;
     }
     if (!lines.length) lines.push('Niemand kommt zu Schaden.');
@@ -868,15 +879,15 @@ function runEvent(g) {
       lines.push(line + '.');
     }
   } else if (ev === 'rueck') {
-    let back = 0;
+    let back = 0; lines.push('');      // Platz für die Überschrift
     for (const b of g.barbs) {
       if (b.pos != null || b.tot) continue;
       const h = g.hex[b.home];
       if (h.city || h.owner != null || barbAt(g, b.home) || armiesAt(g, b.home).length) continue;
-      for (const pl of g.players) pl.car.forEach((c, i) => { if (c === b.home) { pl.car[i] = null; lines.push(`Ein Händler von ${pl.name} wird vertrieben.`); } });
+      for (const pl of g.players) pl.car.forEach((c, i) => { if (c === b.home) { pl.car[i] = null; lines.push(`Ein Händler von ${pl.name} wird vertrieben.`); tat(g, { an: pl.id, von: null, art: 'car', k: b.home, z: lines.length - 1 }); } });
       b.pos = b.home; back++;
     }
-    lines.unshift(back ? `${back} Plünderlager ${back === 1 ? 'ist' : 'sind'} wieder besetzt.` : 'Kein Lager wird neu besetzt.');
+    lines[0] = back ? `${back} Plünderlager ${back === 1 ? 'ist' : 'sind'} wieder besetzt.` : 'Kein Lager wird neu besetzt.';
   } else if (ev === 'regierung') {
     for (const p of g.players) g.queue.push({ k: 'gov', pid: p.id });
     lines.push('Reihum darf jeder Clan eine neue Regierungsform ausrufen.');

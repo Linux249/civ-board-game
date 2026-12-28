@@ -219,6 +219,22 @@ function okState(s) {
 const packState = (s, now) => ({ s: s.s, rev: s.rev, by: s.by, at: now });
 const listOf = (metas, now) => metas.filter(m => m.status !== 'over' && !expired(m, now)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, LIST);
 
+// ---------- Angriffe ----------
+const TAT_ART = ['token', 'city', 'fort', 'cap', 'town', 'army', 'car', 'bund'];
+/** Eine Tat gegen einen Clan (g.taten in engine.js) in einem Satz an den Betroffenen. name: Angreifer, null für Plünderer. */
+function tatSatz(t, name) {
+  if (name == null) return t.art === 'cap' ? 'Plünderer haben deine Hauptstadt überfallen' : t.art === 'city' ? 'Plünderer haben deine Stadt zerstört' : t.art === 'car' ? 'Plünderer haben deinen Händler vertrieben'
+    : t.ab ? 'Dein befestigtes Feld hat Plünderern standgehalten' : 'Plünderer haben dein Feld überrannt';
+  const was = { token: 'dein Feld', city: 'deine Stadt', fort: 'deine Festung', cap: 'deine Hauptstadt', town: 'deinen Freien Ort', army: 'deine Armee' }[t.art];
+  if (t.ab) return `${name} hat ${was} angegriffen und verloren`;
+  return t.art === 'bund' ? `${name} hat einen Freien Ort erobert, mit dem du verbündet warst` : `${name} hat ${was} ${t.art === 'cap' ? 'geplündert' : t.art === 'army' ? 'geschlagen' : 'erobert'}`;
+}
+/** Liest g.taten aus einem Spielstand, dem man nicht trauen kann; n: Zahl der Clans. */
+function taten(l, n) {
+  const pid = v => Number.isInteger(v) && v >= 0 && v < n;
+  return (Array.isArray(l) ? l : []).slice(-40).filter(t => isObj(t) && Number.isInteger(t.id) && t.id > 0 && t.id < 1e9 && pid(t.an) && (t.von === null || pid(t.von)) && t.von !== t.an && TAT_ART.includes(t.art));
+}
+
 // ---------- Bestenliste ----------
 /** Trägt eine beendete Partie bei allen ein, die am Ende am Tisch sitzen. Sie zählt nur, wenn das mindestens zwei Personen sind. */
 function werten(db, meta, text, now) {
@@ -371,6 +387,6 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

@@ -7,7 +7,7 @@ const melden = (() => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const kann = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
   const AN = 'eiland.push';      // Kennung des Kontos, für das dieses Gerät Nachrichten bekommt
-  let sw = null, laeuft = false, gesehen = '', still = 0, eingabe = Date.now();
+  let sw = null, laeuft = false, gesehen = '', gesehenTat = '', still = 0, eingabe = Date.now();
 
   const moeglich = () => !!push() && (kann || ios);
   const istAn = () => kann && Notification.permission === 'granted' && !!push() && store.get(AN) === net.be.uid;
@@ -57,7 +57,7 @@ const melden = (() => {
   }
   function dialog() {
     if (!moeglich()) return;
-    const was = '<p class="lead">Eiland ruft dich, sobald du am Zug bist oder auf einen Angriff antworten musst. Hast du den Tisch gerade offen vor dir, bleibt es still.</p>';
+    const was = '<p class="lead">Eiland ruft dich, sobald du am Zug bist, auf einen Angriff antworten musst oder angegriffen wurdest. Hast du den Tisch gerade offen vor dir, bleibt es still.</p>';
     let teil;
     if (!kann) teil = ios ? `<div class="card"><b>So geht es auf iPhone und iPad</b><ol style="margin:6px 0 0;padding-left:20px;display:grid;gap:6px"><li>Öffne Eiland in Safari und tippe auf das Teilen-Symbol. Je nach Ansicht steckt es hinter den drei Punkten.</li><li>Wähle „Zum Home-Bildschirm“ und lass „Als Web-App öffnen“ eingeschaltet, falls es dasteht.</li><li>Öffne Eiland über das neue Symbol und melde dich dort noch einmal an.</li><li>Schalte die Nachrichten dort unter deinem Namen ein.</li></ol></div><p class="note" style="margin-top:8px">Apple erlaubt Nachrichten nur für Seiten auf dem Home-Bildschirm, ab iOS 16.4.</p>` : '';
     else if (Notification.permission === 'denied') teil = `<p class="note">Nachrichten sind für diese Seite gesperrt. Erlaube sie ${ios ? 'in den Einstellungen des Geräts unter „Mitteilungen“ bei Eiland' : 'in den Einstellungen des Browsers für diese Seite'} und öffne Eiland danach neu.</p>`;
@@ -78,12 +78,21 @@ const melden = (() => {
   const da = () => document.visibilityState === 'visible' && document.hasFocus() && Date.now() - eingabe < 3e5;      // ein offenes Fenster, vor dem niemand sitzt, zählt nicht
   /** Wer seinen Zug schon vor sich hat, braucht keine Nachricht: dem Server Bescheid geben, einmal je Zug oder Rückfrage. */
   function schauen() {
+    tatGesehen();
     const a = net.live && !preview && g && g.phase !== 'over' ? E.actor(g) : -1;
     if (a < 0 || !push() || !isMine(a)) { gesehen = ''; return; }
     const key = [net.code, g.round, g.turn, a].join(':');
     if (gesehen === key || !da() || net.dirty || net.writing || Date.now() < still) return;      // erst muss der eigene Stand am Tisch sein
     gesehen = key; aufraeumen();
     push().gesehen(net.code).catch(() => { gesehen = ''; still = Date.now() + 3000; });
+  }
+  /** Dasselbe für Angriffe: Wer sie am Tisch miterlebt, braucht keine Nachricht darüber. */
+  function tatGesehen() {
+    if (!net.live || preview || !g || !push() || !da() || net.dirty || net.writing || Date.now() < still) return;
+    const id = Math.max(0, ...(g.taten || []).filter(t => isMine(t.an)).map(t => t.id)), key = net.code + ':' + id;
+    if (!id || gesehenTat === key) return;
+    gesehenTat = key;
+    push().gesehen(net.code, id).catch(() => { gesehenTat = ''; still = Date.now() + 3000; });
   }
   /** Nimmt Nachrichten weg, die sich mit dem Öffnen erledigt haben. */
   function aufraeumen() {

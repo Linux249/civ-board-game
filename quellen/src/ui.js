@@ -8,7 +8,7 @@ const S = 36, W = Math.sqrt(3) * S;
 const poly = s => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return (s * Math.cos(a)).toFixed(1) + ',' + (s * Math.sin(a)).toFixed(1); }).join(' ');
 const P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
 const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
-const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'over', 'setup'];
+const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'taten', 'over', 'setup'];
 
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
@@ -683,11 +683,57 @@ function nextDialog() {
     if (isMine(g.sageLog.pid)) return openSageEnd();
     seen.sage = g.sageLog.id; const l = sageAt(g.sageLog); toast(`${g.players[g.sageLog.pid].name}, „${l.kap.titel}“: ${l.wahl.t}`);
   }
+  if (g.phase !== 'over' && neueTaten().length) return openTaten();
   if (g.phase === 'over' && !seen.over) return openOver();
   if (g.phase === 'sage' && mine()) { lastActor = E.actor(g); return openSage(); }
   if (modal && modal !== 'setup') hide();
   const a = E.actor(g);
   if (a !== lastActor) { if (lastActor !== -1 && g.phase !== 'over') toast(net.code && isMine(a) ? `Du bist dran, ${g.players[a].name}.` : `${g.players[a].name} ist dran.`); lastActor = a; }
+}
+
+// ---------- Angriffe auf eigene Clans ----------
+/* Die Engine schreibt sie in g.taten. Wer beim Kampf oder Ereignis dabei war, sieht dort gleich, was es für ihn heißt. Alles andere kommt gesammelt,
+   sobald der Betroffene wieder da ist. Was gelesen ist, merkt sich dieses Gerät. */
+const tatenKey = () => 'eiland.taten.' + (net.code ? 'tisch' : 'hier');
+/** Clans, deren Spieler gerade vor diesem Gerät sitzen. Teilen sich mehrere eins, ist es der am Zug. */
+function betrachter() {
+  const l = g.players.map(p => p.id).filter(isMine);
+  return net.code || l.length < 2 ? l : l.filter(p => p === E.actor(g));
+}
+/** Gelesenes: { spiel, ids }. Ohne Eintrag gilt alles vor der letzten Runde als bekannt, etwa für jemanden, der einen Platz übernimmt. */
+function gelesen() {
+  const spiel = net.code ? `${net.code}.${net.be.uid}` : 'hier'; let o = null;
+  try { o = JSON.parse(store.get(tatenKey())); } catch (_) {}
+  if (o && o.spiel === spiel && Array.isArray(o.ids)) return o;
+  return { spiel, ids: (g.taten || []).filter(t => t.r < g.round - 1).map(t => t.id) };
+}
+const neueTaten = () => { const alle = g.taten || []; if (!alle.length) return []; const b = betrachter(), ids = gelesen().ids; return alle.filter(t => b.includes(t.an) && !ids.includes(t.id)); };
+function merkeTaten(l) {
+  if (!l.length) return;
+  const o = gelesen(), da = (g.taten || []).map(t => t.id);
+  store.set(tatenKey(), JSON.stringify({ spiel: o.spiel, ids: [...new Set([...o.ids, ...l.map(t => t.id)])].filter(i => da.includes(i)) }));
+}
+const tatVon = t => (t.von == null ? null : g.players[t.von].name);
+/** Was die Tat gekostet hat, als ganze Sätze. */
+function tatFolgen(t) {
+  const s = [];
+  if (t.art === 'town' && !t.ab) s.push(`${E.TOWNS[g.towns[g.hex[t.k].town].def].name} gehört dir nicht mehr.`);
+  if (t.art === 'bund') s.push(`Die Bündniskarte von ${E.TOWNS[g.towns[g.hex[t.k].town].def].name} ist weg.`);
+  if (t.n != null) s.push(t.n ? `Du verlierst ${plural(t.n, 'Handelsmarker', 'Handelsmarker')}.` : 'Es gab keine Handelsmarker zu holen.');
+  if (t.d) s.push(`Damit ist auch dein Bezirk ${E.DISTRICTS[t.d].name} verloren.`);
+  if (t.w) s.push(`Damit ist auch dein Weltwunder ${E.WONDER[t.w].name} verloren.`);
+  if (t.a || (t.art === 'army' && !t.ab)) s.push('Deine Armee sammelt sich im Lager.');
+  if (t.ab && t.von == null) s.push('Seine Befestigung ist weg.');
+  return s.join(' ');
+}
+const TAT_ICON = { token: 'v-feld', city: 'v-stadt', fort: 'p-fort', cap: 'p-cap', town: 'v-dorf', army: 'v-armee', car: 'v-haendler', bund: 'v-buendnis' };
+const tatZeile = t => `<li class="tat${t.ab ? ' ab' : ''}">${v(TAT_ICON[t.art])}<span><b>${esc(EilandTische.tatSatz(t, tatVon(t)))}.</b>${tatFolgen(t) ? `<small>${esc(tatFolgen(t))}</small>` : ''}</span>${t.von == null ? v('p-barb', 'Plünderer') : crestOf(t.von, 'sm')}</li>`;
+let tatenSig = '';
+function openTaten() {
+  const l = neueTaten(), sig = l.map(t => t.id).join(); if (modal === 'taten' && sig === tatenSig) return;
+  tatenSig = sig;
+  const teilen = !net.code && g.players.filter(p => isMine(p.id)).length > 1, runden = [...new Set(l.map(t => t.r))].reverse(), schlimm = l.some(t => !t.ab);
+  show(`<div class="evhead${schlimm ? ' bad' : ''}">${icon(schlimm ? 'v-kampf' : 'v-schutz')}<div style="flex:1"><h2>${l.length > 1 ? 'Angriffe auf dich' : 'Angriff auf dich'}</h2><p>${teilen ? `${pname(l[0].an)}, das ist seit deinem letzten Zug passiert.` : schlimm ? 'Das ist passiert.' : 'Du hast standgehalten.'}</p></div></div>${runden.map(r => `<h3>Runde ${r}</h3><ul class="log taten">${l.filter(t => t.r === r).reverse().map(tatZeile).join('')}</ul>`).join('')}<button class="btn pri big" data-do="next" style="margin-top:14px">Weiter</button>`, 'taten');
 }
 
 // ---------- KI-Gegner ----------
@@ -714,7 +760,7 @@ function kiSoon() {
 }
 function kiStep() {
   if (preview || g.phase === 'over' || !kiStufe(E.actor(g)) || kiRang() < 0) return;
-  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
+  if (['setup', 'event', 'sageEnd', 'combatEnd', 'taten', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
   if (kiRang() > 0) kiHier = true;
   const a = EilandKI.choose(g, kiStufe(E.actor(g)));
   if (!a || !EilandStat.act(g, a).ok) return;
@@ -884,16 +930,19 @@ function openCombat(c, final) {
   const side = (color, ink, em, name, roll, spin, ic, bonus, spent, tot, end) => `<div class="side ${end}" style="--c:${color};--k:${ink}"><div class="hd"><svg class="em" aria-hidden="true" style="color:${ink}"><use href="${em}"/></svg>${name}</div>${die(roll, spin)}<div class="sum"><span>${v('wuerfel', 'Wurf')}${roll}</span><span>${v(ic, ic === 'kampf' ? 'Kampfwert' : 'Schutz')}+${bonus}</span>${spent ? `<span>${v('marker', 'Handelsmarker')}+${spent}</span>` : ''}</div><div class="tot">${tot}</div></div>`;
   const choices = (n, used, passLabel) => `<div class="btns ${g.x ? '' : 'two'}"><button class="btn big" data-do="spend"${n ? '' : ' disabled'}>${v('marker')}+1 einsetzen <small>(${n} da)</small></button>${g.x ? `<button class="btn big" data-do="reroll"${n && !used ? '' : ' disabled'}>${v('wuerfel')}${used ? 'Schon neu gewürfelt' : `Neu würfeln <small>(kostet 1)</small>`}</button>` : ''}<button class="btn pri big" data-do="pass">${passLabel}</button></div>`;
   let foot;
-  if (final) foot = `<p class="verdict">${esc(c.text)}</p><button class="btn pri big" data-do="next">Weiter</button>`;
+  const mich = final && (g.taten || []).find(t => t.id === c.id && betrachter().includes(t.an));
+  if (final) foot = `${mich ? `<p class="verdict">${esc(EilandTische.tatSatz(mich, tatVon(mich)))}.</p>${tatFolgen(mich) ? `<p style="text-align:center">${esc(tatFolgen(mich))}</p>` : ''}` : `<p class="verdict">${esc(c.text)}</p>`}<button class="btn pri big" data-do="next">Weiter</button>`;
   else if (!mine()) foot = `<p>${pname(c.stage === 'att' ? att : c.def)} entscheidet, ob noch Handelsmarker fließen. Bei Gleichstand hält die Verteidigung.</p>`;
   else if (c.stage === 'att') foot = `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>` + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
   else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
   show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat');
 }
 const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone' };
+/** Was das Ereignis denen vor diesem Gerät angetan hat. */
+const tatenVon = e => { const b = betrachter(); return (g.taten || []).filter(t => t.von == null && t.r === e.round && t.id < e.id && b.includes(t.an)); };
 function openEvent() {
-  const e = g.eventLog;
-  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div><ul class="log" style="margin-bottom:14px">${e.lines.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">Weiter</button>`, 'event');
+  const e = g.eventLog, meine = tatenVon(e), rest = e.lines.filter((_, i) => !meine.some(t => t.z === i));
+  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div>${meine.length ? `<h3>Das trifft dich</h3><ul class="log taten">${meine.map(tatZeile).join('')}</ul>${rest.length ? '<h3>Außerdem</h3>' : ''}` : ''}<ul class="log" style="margin-bottom:14px">${rest.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">Weiter</button>`, 'event');
 }
 // ---------- Clans: Bilder und Geschichten ----------
 let clanFrom = null, setupY = 0;      // Platz, für den im Startdialog gerade ein Clan angesehen wird
@@ -1139,13 +1188,14 @@ const SHEETS = {
 <h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
-<h3>Nachricht, wenn du dran bist</h3><p>An Online-Tischen kann dich Eiland auf dem Handy oder Rechner rufen, sobald du am Zug bist oder im Zug eines anderen antworten musst. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein und wieder aus, unter deinem Namen in der Spieleliste oder im Menü.</p>
+<h3>Nachricht, wenn du dran bist</h3><p>An Online-Tischen kann dich Eiland auf dem Handy oder Rechner rufen, sobald du am Zug bist oder im Zug eines anderen antworten musst. Auch wenn dich ein Clan angegriffen hat oder Plünderer eine Stadt von dir zerstört haben, meldet es sich. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein und wieder aus, unter deinem Namen in der Spieleliste oder im Menü.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
 <h3>Wissensscheibe</h3><p>Auf den Feldern 3, 6 und 9 steigt eine Karte deiner Wahl auf Stufe II, auf 12, 15 und 18 auf Stufe III, auf 21 und 24 auf Stufe IV. Nach Feld 24 geht es bei Feld 16 weiter.</p>
 <h3>Städte und Weltwunder</h3><p>Eine Stadt darf nie neben einer anderen Stadt oder einem Freien Ort stehen. Sie gilt als erschlossen, wenn auf allen Nachbarfeldern eigene Marker liegen. Händler starten in der Hauptstadt oder in erschlossenen Städten. Für ein Weltwunder brauchst du Produktion in Höhe der Kosten: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff. Naturwunder liefern ihren Rohstoff in jedem Zug neu.</p><p>Je Art liegt ein Weltwunder aus. Alle 3 Runden erhält jedes einen Marker und wird 1 günstiger. Mit dem 2. Marker geht es aus dem Spiel, und das nächste seiner Art rückt ohne Marker nach. Nur das letzte jeder Art bleibt liegen, bis es jemand baut.</p>
 <h3>Kampf</h3><p>Beide Seiten würfeln. Du zählst deinen Kampfwert dazu, die Verteidigung ihren Schutz: Plünderer das Gelände, Marker das Gelände plus Befestigungen, Städte das doppelte Gelände, Freie Orte 8. Bei Gleichstand hält die Verteidigung. Hauptstädte fallen nie, ein Sieg erbeutet bis zu 2 Handelsmarker. Wer einen Mitspieler angreift, verliert das Handelsabkommen mit ihm.</p>
+<h3>Angriffe auf dich</h3><p>Greift dich jemand an, siehst du danach, wer es war und was du verloren hast. Warst du nicht dabei, bekommst du alles gesammelt, sobald du zurück bist oder dein Zug beginnt. Das gilt auch für Plünderer.</p>
 <h3>Rundenende</h3><p>Nach dem letzten Spieler folgt reihum ein Ereignis: Plünderer ziehen, Markttag, Plünderer ziehen, Plünderer kehren zurück. Plünderer ziehen ein Feld in eine gewürfelte Richtung. Sie vertreiben Händler, überrennen unbefestigte Marker und zerstören Städte. Befestigte Marker und Hauptstädte halten stand. Am Markttag erhält jeder 1 Handelsmarker plus 1 je erschlossener Stadt und je Handelsabkommen.</p>
 <h3>Erweiterung Neuland</h3><ul>
 <li><b>Sieg:</b> Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.</li>
@@ -1492,6 +1542,7 @@ function beginGame(cfg, kis, tut) {
   g.players.forEach((p, i) => { p.ki = kis[i]; });
   if (tut) g.tut = tut;
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
+  store.set(tatenKey(), JSON.stringify({ spiel: 'hier', ids: [] }));
   EilandTon.merke(g); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
   if (g.sturm && $('sheet').hidden) openStorm();
 }
@@ -1524,8 +1575,9 @@ const DO = {
   ruhm(ort) { if (ort === 'zurueck') zeigeHalle(); else openHalle(ort); }, rmonat(m) { filterHalle({ mon: m || null }); }, rlen(n) { filterHalle({ len: +n }); }, wer(i) { openWer(+i); },
   back() { hide(); },
   next() {
-    if (modal === 'combatEnd') seen.combat = g.combatLog.id;
-    else if (modal === 'event') seen.event = g.eventLog.id;
+    if (modal === 'combatEnd') { seen.combat = g.combatLog.id; merkeTaten(neueTaten().filter(t => t.id === g.combatLog.id)); }
+    else if (modal === 'event') { seen.event = g.eventLog.id; merkeTaten(tatenVon(g.eventLog)); }
+    else if (modal === 'taten') merkeTaten(neueTaten());
     else if (modal === 'sageEnd') seen.sage = g.sageLog.id;
     else if (modal === 'over') seen.over = true;
     hide(); pending();

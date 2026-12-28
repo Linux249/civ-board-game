@@ -324,6 +324,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .odds .m i{display:block;height:100%;width:var(--w);background:var(--blood);border-right:3px solid var(--ink)}
 .odds .t{display:flex;justify-content:space-between;align-items:center;font-weight:700;gap:10px}
 .odds .big{font:800 44px/1 var(--display)}
+.taten{margin-bottom:12px}
+.taten .tat{grid-template-columns:30px 1fr auto;align-items:center;background:var(--raised);box-shadow:inset 4px 0 0 var(--blood);padding:9px 12px 9px 14px;font-size:15.5px}
+.taten .tat.ab{box-shadow:inset 4px 0 0 var(--foam)}
+.taten .tat>svg.v{width:28px;height:28px}
+.taten .tat small{display:block;font-size:14px;margin-top:2px}
 .evhead{display:flex;align-items:center;gap:15px;margin:-16px -16px 14px;padding:18px 16px;background:var(--buoy);color:var(--ink)}
 .evhead.bad{background:var(--blood)}
 .evhead>svg{width:66px;height:66px;flex:none}
