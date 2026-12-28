@@ -547,7 +547,39 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { renderTop(); renderMap(); renderDock(); }
+function render() { renderTop(); renderMap(); renderDock(); renderCoach(); }
+
+// ---------- Einführungspartie ----------
+let coachSig = '';
+/** Begleiter über der Fokusleiste. Zeigt den Tipp zum Stand und umrandet, was man antippen soll. */
+function renderCoach() {
+  const t = preview ? null : EilandLehre.tip(g), el = $('coach');
+  document.querySelectorAll('.aim').forEach(x => x.classList.remove('aim'));
+  el.hidden = !t; $('app').classList.toggle('coached', !!t);
+  if (!t) { coachSig = ''; return; }
+  if (t.aim) { const x = document.querySelector(t.aim); if (x) x.classList.add('aim'); }
+  const done = EilandLehre.played(g), sig = JSON.stringify([t, done]);
+  if (sig === coachSig) return;
+  coachSig = sig;
+  el.innerHTML = `<div class="cpic">${clanArt(g.players[0].clan)}</div><div class="ctx"><h3>${t.title}</h3><p>${kw(t.text)}</p></div><button class="x" data-do="lehre:aus" aria-label="Einführung beenden" title="Einführung beenden">×</button>
+<div class="cft">${t.end ? '' : `<span class="cdots" role="img" aria-label="${done.length} von 5 Karten ausprobiert">${g.types.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('')}</span>`}${t.next ? '<button class="btn pri" data-do="lehre:weiter">Weiter</button>' : ''}${t.end ? '<button class="btn pri" data-do="lehre:ende">Weiterspielen</button><button class="btn" data-do="lehre:neu">Eigene Partie</button>' : ''}</div>`;
+}
+/** Einstieg für neue Spieler, oben im Startdialog, bis die Einführung einmal geschafft ist. */
+const lehreOffen = () => !net.code && (preview || g.phase === 'over') && store.get('eiland.tut') !== 'fertig';
+const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
+const lehreUnten = () => (lehreOffen() || net.code ? '' : '<button class="btn big" data-do="lehre:start">Einführungspartie spielen</button>');
+function lehre(a) {
+  if (a === 'start') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.GAME, EilandLehre.LEVELS, EilandLehre.start()); return; }
+  if (!g.tut) return;
+  if (a === 'weiter') g.tut.step++;
+  else {
+    if (a !== 'aus') store.set('eiland.tut', 'fertig');
+    delete g.tut; undo = null;
+    if (a === 'aus') toast('Du spielst ohne Begleiter weiter.');
+  }
+  save(); render();
+  if (a === 'neu') openSetup();
+}
 
 // ---------- Ablauf ----------
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
@@ -903,11 +935,11 @@ function openSetup() {
   if (tab === 'online') return openOnline();
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${gallery()}${tabsHtml()}
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${lehreTop()}${gallery()}${tabsHtml()}
 ${xToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
-<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 
 // ---------- Online: Tische ----------
@@ -960,8 +992,8 @@ function openOnline() {
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
   else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name, deine Züge und dein Platz in der Bestenliste sind für alle sichtbar, die diese Seite öffnen können.</p>`;
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${gallery()}${tabsHtml()}${body}
-<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${lehreTop()}${gallery()}${tabsHtml()}${body}
+<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
 function refreshList() {
@@ -1139,11 +1171,16 @@ async function settle() {
 /*HALLE*/
 function startGame() {
   syncSetup();
+  const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
+  beginGame({ players, x: setup.x }, setup.p.map(pl => pl.ki));
+}
+/** Startet eine Partie an diesem Gerät. kis: KI-Stufe je Platz, tut: Stand der Einführung. */
+function beginGame(cfg, kis, tut) {
   if (net.code) dropTable();
   watchList(false);
-  const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  g = E.newGame({ players, x: setup.x }); EilandStat.begin(g); preview = false;
-  g.players.forEach((p, i) => { p.ki = setup.p[i].ki; });
+  g = E.newGame(cfg); EilandStat.begin(g); preview = false;
+  g.players.forEach((p, i) => { p.ki = kis[i]; });
+  if (tut) g.tut = tut;
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
   lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
 }
@@ -1183,7 +1220,7 @@ const DO = {
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
-  start: startGame,
+  start: startGame, lehre,
   clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
   ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },
 };

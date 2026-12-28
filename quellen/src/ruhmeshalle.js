@@ -19,6 +19,7 @@ function verbucheHier() {
     if (!b) list.push(b = R.bilanz(null, id, name));
     const f = R.fakten(g, p.id, g.players.length - 1);
     f.schwer = g.players.some(o => kiOf(o.id) === 3);
+    f.lehre = store.get('eiland.tut') === 'fertig';
     g.ruhm.push(Object.assign({ seat: p.id }, R.verbuche(b, f, Date.now(), true)));
   }
   store.set(HALLE, JSON.stringify(list.sort((a, b) => b.at - a.at).slice(0, HALLE_MAX)));

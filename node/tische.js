@@ -14,6 +14,7 @@ const ja = b => (b ? 1 : 0);
 /* wert(f, b) liefert den Stand nach einer Partie (f: Fakten der Partie, b: Bilanz einschließlich dieser Partie).
    Erreicht er das Ziel, ist der Erfolg geschafft. „laufend“ zählt über mehrere Partien, sonst gilt der beste Wert einer Partie. */
 const ERFOLGE = [
+  { id: 'lehre', name: 'Angelandet', text: 'Schließe die Einführung ab und spiele danach eine Partie zu Ende.', ic: 'v-feld', ziel: 1, geraet: true, wert: f => ja(f.lehre) },
   { id: 'sieg1', name: 'Erste Krone', text: 'Gewinne eine Partie.', ic: 'v-krone', ziel: 1, laufend: true, wert: (f, b) => b.s },
   { id: 'sieg10', name: 'Zehn Kronen', text: 'Gewinne zehn Partien.', ic: 'v-krone', ziel: 10, laufend: true, wert: (f, b) => b.s },
   { id: 'serie3', name: 'Rückenwind', text: 'Gewinne drei Partien in Folge.', ic: 'v-welle', ziel: 3, laufend: true, wert: (f, b) => b.lang },
@@ -31,8 +32,8 @@ const ERFOLGE = [
   { id: 'wunder4', name: 'Wunderwerk', text: 'Besitze am Ende 4 Weltwunder.', ic: 'v-wunder', ziel: 4, wert: f => f.wunder },
   { id: 'wissen40', name: 'Sternenklar', text: 'Rücke in einer Partie 40 Schritte auf der Wissensscheibe vor.', ic: 'v-wissen', ziel: 40, wert: f => f.wissen },
   { id: 'jagd5', name: 'Plünderschreck', text: 'Vertreibe in einer Partie 5 Plünderer.', ic: 'p-barb', ziel: 5, wert: f => f.jagd },
-  { id: 'klinge7', name: 'Scharfe Klinge', text: 'Gewinne in einer Partie 7 Angriffe.', ic: 'v-kampf', ziel: 7, wert: f => f.gewonnen },
-  { id: 'wall5', name: 'Bollwerk', text: 'Wehre in einer Partie 5 Angriffe ab.', ic: 'v-schutz', ziel: 5, wert: f => f.abgewehrt },
+  { id: 'klinge7', name: 'Klingensturm', text: 'Gewinne in einer Partie 7 Angriffe.', ic: 'v-kampf', ziel: 7, wert: f => f.gewonnen },
+  { id: 'wall5', name: 'Felsenfest', text: 'Wehre in einer Partie 5 Angriffe ab.', ic: 'v-schutz', ziel: 5, wert: f => f.abgewehrt },
   { id: 'nebel3', name: 'Nebelspäher', text: 'Entdecke in einer Partie 3 Gebiete im Nebel.', ic: 'v-nebel', ziel: 3, wert: f => f.entdeckt },
   { id: 'glueck', name: 'Glückskind', text: 'Würfle im Schnitt mindestens 4,5 bei 6 oder mehr Würfen.', ic: 'v-wuerfel', ziel: 1, wert: f => ja(f.wuerfe >= 6 && f.schnitt >= 4.5) },
   { id: 'pech', name: 'Jetzt erst recht', text: 'Gewinne mit einem Würfelschnitt unter 3 bei 6 oder mehr Würfen.', ic: 'v-wuerfel', ziel: 1, wert: f => ja(f.sieg && f.wuerfe >= 6 && f.schnitt < 3) },
@@ -65,7 +66,7 @@ function fakten(g, i, gegner) {
   const st = obj(g.stat), q = obj(Array.isArray(st.p) && st.p[i]), rows = (Array.isArray(st.rows) ? st.rows : []).filter(r => r && Array.isArray(r.v) && Array.isArray(r.v[i]));
   const last = rows.length ? rows[rows.length - 1].v[i] : [], mid = rows.length > 3 ? rows[rows.length >> 1].v : null, wuerfe = zahl(q.rolls);
   return {
-    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, runden: zahl(g.round, 9999), karten: karten(p), schwer: false,
+    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
     knapp: g.players.some((o, j) => j !== i && karten(o) >= need - 1),
     hinten: !!mid && mid.some((v, j) => j !== i && Array.isArray(v) && zahl(v[VERLAUF.sieg]) > zahl(mid[i][VERLAUF.sieg])),
     chronik: rows.length > 0 && st.from === 1, angriffe: zahl(q.won) + zahl(q.lost), gewonnen: zahl(q.won, 9999), abgewehrt: zahl(q.held, 9999),
