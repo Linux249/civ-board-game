@@ -455,6 +455,33 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 }
 @media (max-width:520px){.gal span:not(.crest){font-size:12.5px;padding:3px 5px;gap:4px}.cmp tbody th .v{display:none}.cmp thead th span:not(.crest){display:none}.cmp tbody th{font-size:14px;padding:7px 8px}.cmp tbody td{min-width:46px}.cban q{font-size:18px}}
 
+/* Einführungspartie */
+.lehre{display:grid;grid-template-columns:132px 1fr;align-items:center;gap:4px 14px;width:100%;border:0;border-radius:13px;overflow:hidden;padding:0 14px 0 0;margin:2px 0 14px;background:var(--buoy);color:var(--ink);text-align:left;font-size:15px;line-height:1.25}
+.lehre .cart{grid-row:1/3;height:100%;min-height:104px}
+.lehre span{align-self:end;padding-top:9px}.lehre b{display:block;font:700 22px/1.1 var(--display)}
+.lehre i{align-self:start;justify-self:start;font-style:normal;font-weight:700;background:var(--deep);color:var(--foam);border-radius:8px;padding:6px 11px;margin-bottom:9px}
+.lehre:hover i{background:var(--raised)}
+#coach{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 11px;background:var(--paper);color:var(--ink);padding:9px 10px;align-items:start}
+#coach[hidden]{display:none}
+#coach .cpic{width:64px;height:64px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px var(--ink)}
+#coach .cpic svg{width:150px;margin-left:-73px}
+#coach h3{font-size:20px;line-height:1.1}
+#coach p{margin:2px 0 0;font-size:14.5px;line-height:1.35}
+#coach .x{width:30px;height:30px;font-size:18px;color:var(--foam)}
+#coach .cft{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#coach .btn{padding:8px 14px 10px}
+#coach .btn:not(.pri){background:var(--ink)}
+.cdots{display:flex;gap:4px;margin-right:auto}
+.cdots i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink);opacity:.45}
+.cdots i.on{background:var(--buoy);opacity:1}
+.cdots .v{width:16px;height:16px;vertical-align:0}
+.aim{outline:4px solid var(--buoy);outline-offset:3px;border-radius:10px;animation:aim 1.1s ease-in-out infinite alternate}
+#row.aim{outline-offset:-3px}
+@keyframes aim{to{outline-color:var(--foam);outline-offset:6px}}
+.coached #toast{bottom:auto;top:58px}
+@media (min-width:900px){#coach{position:absolute;left:12px;bottom:calc(100% + 16px);width:372px;border-radius:14px;padding:13px;box-shadow:0 0 0 2px var(--ink),0 12px 30px rgba(4,14,18,.55);z-index:3}}
+@media (max-width:899px){.coached #prompt .say small{display:none}#coach .cpic{width:46px;height:46px}#coach .cpic svg{width:108px;margin-left:-53px}#coach p{font-size:14px;line-height:1.3}}
+
 </style>
 </head>
 <body>
@@ -657,6 +684,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <div id="toast" role="status"></div>
   </main>
   <section id="dock" aria-label="Fokusleiste">
+    <aside id="coach" aria-live="polite" hidden></aside>
     <div id="dockin">
       <div id="prompt"></div>
       <div id="acts"></div>
@@ -1767,6 +1795,79 @@ function clean(o, n, types) {
   return { from: int(o.from, 9999) || 1, rows, p: o.p.map(q => { q = q || {}; const z = { play: Object.fromEntries(types.map(t => [t, int(q.play && q.play[t], 9999)])) }; for (const k of ['won', 'lost', 'held', 'fell', 'dice', 'rolls', 'steps']) z[k] = int(q[k], 99999); return z; }) };
 }
 return { KEYS, begin, act, clean };
+})();
+
+/* Eiland – Einführungspartie: feste Insel, leichte KI und ein Begleiter, der zum Stand der Partie passende Tipps gibt.
+   Der Stand liegt in g.tut = { step }. Der Begleiter schreibt nichts vor: Wer anders spielt, bekommt den Tipp dazu. */
+const EilandLehre = (() => {
+'use strict';
+const E = Eiland, ME = 0;
+const GAME = { seed: 9, x: false, story: false, players: [{ clan: 'hainbund', name: 'Hainbund' }, { clan: 'sternleser', name: 'Sternleser' }] };
+const LEVELS = [0, 1];      // Platz 1 Mensch, Platz 2 leichte KI
+
+const TOUR = [
+  { title: 'Willkommen auf Eiland', text: 'Ich bin Eskil vom Hainbund und zeige dir die ersten fünf Züge. Das violette Feld ist deine Hauptstadt, von hier aus wächst dein Reich. Zieh an der Karte, um dich umzusehen.' },
+  { title: 'So gewinnst du', text: 'Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Du kannst sie jederzeit oben ansehen.', aim: '#tools [data-do="sheet:victory"]' },
+  { title: 'Deine fünf Karten', text: 'In jedem Zug spielst du genau eine Karte. Ganz rechts auf Platz 5 ist sie am stärksten. Danach wandert sie nach links auf Platz 1, und die anderen rücken auf. Warten macht Karten also stärker.', aim: '#row' },
+];
+const PLAY = {
+  kultur: ['Vergrößere dein Gebiet', 'Kultur legt Marker rund um deine Städte. Sie liegt auf Platz 5 und erreicht damit jedes Gelände, sogar Gebirge.'],
+  bau: ['Gründe eine zweite Stadt', 'Mit Handwerk entstehen Städte und Weltwunder. Mehr Städte heißt mehr Platz zum Wachsen.'],
+  wissen: ['Werde klüger', 'Wissen rückt auf der Wissensscheibe vor. Auf manchen Feldern steigt eine deiner Karten auf eine höhere Stufe.'],
+  wehr: ['Vertreibe die Plünderer', 'Mit Wehr greifst du Plünderer und Gegner an. Auf einem hohen Platz ist dein Kampfwert am besten.'],
+  handel: ['Schick deinen Händler los', 'Freie Orte belohnen Händler mit Handelsmarkern und einer Bündniskarte, die dauerhaft hilft.'],
+};
+const EVENT = {
+  zug: 'Am Rundenende sind die Plünderer ein Feld weitergezogen. Sie überrennen Marker ohne Befestigung.',
+  markt: 'Eben war Markttag: Jeder Clan bekam Handelsmarker. Beim Ausspielen einer Karte kannst du sie als +1 einsetzen.',
+  rueck: 'Vertriebene Plünderer sind in ihre Lager zurückgekehrt. Bleib wachsam.',
+};
+const card = t => `#row [data-t="${t}"]`, act = d => `#acts [data-do="${d}"]`;
+const start = () => ({ step: 0 });
+const played = g => (g.stat ? g.types.filter(t => g.stat.p[ME].play[t] > 0) : []);
+
+function resolving(g) {
+  const r = g.res, none = !E.hexOptions(g).length;
+  if (r.combat) return { title: 'Kampf', text: 'Beide Seiten würfeln und zählen ihren Wert dazu. Mit Handelsmarkern kannst du nachlegen.' };
+  if (r.type === 'kultur') return r.left > 0 && !none ? { title: 'Wähle Felder', text: `Tippe leuchtende Felder an, noch ${r.left}. Felder mit einem runden Zeichen bringen dir einen Rohstoff für Weltwunder.` }
+    : { title: 'Alles gelegt', text: 'Tippe auf „Fertig“.', aim: act('done') };
+  if (r.type === 'bau') {
+    if (!r.mode) return { title: 'Stadt oder Weltwunder?', text: 'Weltwunder sind am Anfang noch teuer. Gründe lieber eine Stadt.', aim: act('mode:city') };
+    if (r.mode === 'city') return none ? { title: 'Kein Platz', text: 'Gerade passt kein Feld. Tippe auf „Nichts bauen“ und versuche es später.', aim: act('done') }
+      : { title: 'Wähle den Bauplatz', text: 'Tippe ein leuchtendes Feld an. Gut sind Plätze mit viel freiem Land ringsum: Sind alle Nachbarfelder dein, gilt die Stadt als erschlossen.' };
+    return { title: 'Weltwunder', text: 'Deine Produktion muss die Kosten decken. Handelsmarker und passende Rohstoffe helfen dabei. Reicht es nicht, tippe auf „Nichts bauen“.' };
+  }
+  if (r.type === 'wissen') return { title: 'Rücke vor', text: `Du kommst ${r.adv} Felder weit. Auf Feld 3 und 6 steigt jeweils eine Karte auf Stufe II.`, aim: act('go') };
+  if (r.type === 'wehr') {
+    if (!r.mode) return { title: 'Angreifen oder befestigen?', text: 'Greif an, solange dein Kampfwert hoch ist. Befestigen schützt deine Marker vor Plünderern.', aim: act('mode:attack') };
+    if (r.mode === 'attack') return none ? { title: 'Kein Ziel mehr', text: 'In Reichweite ist niemand mehr. Tippe auf „Fertig“.', aim: act('done') }
+      : { title: 'Wähle ein Ziel', text: `Rote Felder kannst du angreifen. Plünderer schützt nur ihr Gelände, sie sind leichte Beute. Freie Orte verteidigen sich mit 8. Dein Kampfwert ist ${r.base} plus Würfel.` };
+    return none ? { title: 'Alles befestigt', text: 'Tippe auf „Fertig“.', aim: act('done') } : { title: 'Befestige Marker', text: 'Tippe eigene Marker an. Befestigte Marker schützen auch ihre Nachbarn.' };
+  }
+  if (r.type === 'handel') {
+    if (r.sel == null) return { title: 'Wähle einen Händler', text: 'Tippe unten einen Händler an.', aim: '#acts' };
+    return none ? { title: 'Nichts erreichbar', text: 'Für einen Handelsmarker kommt der Händler ein Feld weiter. Sonst tippe auf „Fertig“.', aim: act('done') }
+      : { title: 'Schick den Händler los', text: 'Tippe ein leuchtendes Feld an. Am besten einen Freien Ort: das Dorf mit dem runden Zeichen. Ist er zu weit weg, geh ihm entgegen, der Händler bleibt stehen und zieht später weiter.' };
+  }
+  return null;
+}
+/** Tipp zum Stand der Partie: { title, text, aim?, next?, end? }. */
+function tip(g) {
+  if (!g.tut) return null;
+  if (g.phase === 'over') return null;
+  if (g.tut.step < TOUR.length && g.phase === 'choose' && g.round === 1) return Object.assign({ next: true }, TOUR[g.tut.step]);
+  if (E.actor(g) !== ME) return { title: 'Die Sternleser sind am Zug', text: 'Sieh zu, wohin sie sich ausbreiten. Diesen Clan spielt der Computer, auf der leichten Stufe.' };
+  if (g.phase === 'token') return { title: 'Lege Handelsmarker', text: 'Leg sie auf Karten, die du bald spielen willst. Jeder Marker zählt dort später +1.', aim: '#row' };
+  if (g.phase === 'upgrade') return { title: 'Eine Karte wird besser', text: 'Tippe die Karte an, die aufsteigen soll. Kultur ist ein guter Anfang: Auf Stufe II legt sie drei Marker statt zwei.', aim: g.players[ME].lvl.kultur < g.queue[0].level ? card('kultur') : '#row' };
+  if (g.phase === 'confirm') return { title: 'Zug beenden', text: 'Passt alles? Bis hierhin kannst du den ganzen Zug noch zurücknehmen, solange nicht gewürfelt wurde.', aim: act('end') };
+  if (g.phase === 'resolve' && g.res) return resolving(g);
+  if (g.phase !== 'choose') return null;
+  const done = played(g), rest = g.players[ME].row.slice().reverse().filter(t => !done.includes(t));
+  if (!rest.length) return { title: 'Du bist bereit', text: 'Du hast alle fünf Karten gespielt und kennst damit das Grundspiel. Schau nach, welche Siegkarten in Reichweite sind, und spiel diese Partie zu Ende. Oder starte gleich eine eigene.', end: true, aim: '#tools [data-do="sheet:victory"]' };
+  const t = rest[0], ev = g.eventLog && g.eventLog.round === g.round - 1 ? EVENT[g.eventLog.ev] + ' ' : '';
+  return { title: PLAY[t][0], text: `${ev}${PLAY[t][1]} Tippe die Karte ${E.TYPE_NAME[t].replace('\u00AD', '')} an und dann auf „Karte ausspielen“.`, aim: card(t) };
+}
+return { GAME, LEVELS, TOUR, start, played, tip };
 })();
 
 </script>
@@ -8025,7 +8126,39 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { renderTop(); renderMap(); renderDock(); }
+function render() { renderTop(); renderMap(); renderDock(); renderCoach(); }
+
+// ---------- Einführungspartie ----------
+let coachSig = '';
+/** Begleiter über der Fokusleiste. Zeigt den Tipp zum Stand und umrandet, was man antippen soll. */
+function renderCoach() {
+  const t = preview ? null : EilandLehre.tip(g), el = $('coach');
+  document.querySelectorAll('.aim').forEach(x => x.classList.remove('aim'));
+  el.hidden = !t; $('app').classList.toggle('coached', !!t);
+  if (!t) { coachSig = ''; return; }
+  if (t.aim) { const x = document.querySelector(t.aim); if (x) x.classList.add('aim'); }
+  const done = EilandLehre.played(g), sig = JSON.stringify([t, done]);
+  if (sig === coachSig) return;
+  coachSig = sig;
+  el.innerHTML = `<div class="cpic">${clanArt(g.players[0].clan)}</div><div class="ctx"><h3>${t.title}</h3><p>${kw(t.text)}</p></div><button class="x" data-do="lehre:aus" aria-label="Einführung beenden" title="Einführung beenden">×</button>
+<div class="cft">${t.end ? '' : `<span class="cdots" role="img" aria-label="${done.length} von 5 Karten ausprobiert">${g.types.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('')}</span>`}${t.next ? '<button class="btn pri" data-do="lehre:weiter">Weiter</button>' : ''}${t.end ? '<button class="btn pri" data-do="lehre:ende">Weiterspielen</button><button class="btn" data-do="lehre:neu">Eigene Partie</button>' : ''}</div>`;
+}
+/** Einstieg für neue Spieler, oben im Startdialog, bis die Einführung einmal geschafft ist. */
+const lehreOffen = () => !net.code && (preview || g.phase === 'over') && store.get('eiland.tut') !== 'fertig';
+const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
+const lehreUnten = () => (lehreOffen() || net.code ? '' : '<button class="btn big" data-do="lehre:start">Einführungspartie spielen</button>');
+function lehre(a) {
+  if (a === 'start') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.GAME, EilandLehre.LEVELS, EilandLehre.start()); return; }
+  if (!g.tut) return;
+  if (a === 'weiter') g.tut.step++;
+  else {
+    if (a !== 'aus') store.set('eiland.tut', 'fertig');
+    delete g.tut; undo = null;
+    if (a === 'aus') toast('Du spielst ohne Begleiter weiter.');
+  }
+  save(); render();
+  if (a === 'neu') openSetup();
+}
 
 // ---------- Ablauf ----------
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
@@ -8380,11 +8513,11 @@ function openSetup() {
   if (tab === 'online') return openOnline();
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${gallery()}${tabsHtml()}
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${lehreTop()}${gallery()}${tabsHtml()}
 ${xToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
-<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 
 // ---------- Online: Tische ----------
@@ -8437,8 +8570,8 @@ function openOnline() {
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
   else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name und deine Züge sind für alle sichtbar, die diese Seite öffnen können.</p>`;
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${gallery()}${tabsHtml()}${body}
-<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${lehreTop()}${gallery()}${tabsHtml()}${body}
+<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
 function refreshList() {
@@ -8615,11 +8748,16 @@ async function settle() {
 }
 function startGame() {
   syncSetup();
+  const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
+  beginGame({ players, x: setup.x }, setup.p.map(pl => pl.ki));
+}
+/** Startet eine Partie an diesem Gerät. kis: KI-Stufe je Platz, tut: Stand der Einführung. */
+function beginGame(cfg, kis, tut) {
   if (net.code) dropTable();
   watchList(false);
-  const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  g = E.newGame({ players, x: setup.x }); EilandStat.begin(g); preview = false;
-  g.players.forEach((p, i) => { p.ki = setup.p[i].ki; });
+  g = E.newGame(cfg); EilandStat.begin(g); preview = false;
+  g.players.forEach((p, i) => { p.ki = kis[i]; });
+  if (tut) g.tut = tut;
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
   lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
 }
@@ -8658,7 +8796,7 @@ const DO = {
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
-  start: startGame,
+  start: startGame, lehre,
   clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
   ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },
 };
