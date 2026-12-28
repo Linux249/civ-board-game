@@ -97,7 +97,7 @@ function kw(html) {
 const EDGE = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]];      // Nachbar hinter Kante i (von Ecke i zu Ecke i+1)
 const corner = (i, s) => { const a = Math.PI / 180 * (60 * i - 90); return [s * Math.cos(a), s * Math.sin(a)]; };
 const ownerOf = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
-let lastSig = null;
+let lastSig = null, brett = null, brett3d = null;      // brett: das 3D-Brett, solange es zu sehen ist
 function renderMap() {
   const my = !preview && mine(), r = g.res, me = E.cur(g), opts = new Set(my ? E.hexOptions(g) : []);
   const atk = r && r.type === 'wehr' && r.mode === 'attack';
@@ -108,6 +108,13 @@ function renderMap() {
     (p.arm || []).forEach((a, i) => { if (a != null) (arms[a] = arms[a] || []).push({ pid: p.id, i }); });
   });
   const selHex = !r || r.sel == null ? null : r.type === 'handel' ? me.car[r.sel] : armyMode(r) ? me.arm[r.sel] : null;
+  if (brett) {
+    const felder = new Map([...opts].map(k => [k, g.hex[k].fog ? 'nebel' : atk || (info && info.get(k) && info.get(k).kind === 'attack') ? 'angriff' : 'ziel']));
+    ghostOf = null;
+    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
+    if (hoverK) hoverHex(g.hex[hoverK] ? hoverK : null);
+    return;
+  }
   const keys = Object.keys(g.hex).sort((a, b) => g.hex[a].r - g.hex[b].r || g.hex[a].q - g.hex[b].q);
   const sig = {};
   let sea = '', foam = '', low = '', tops = '', bd0 = '', bd1 = '', marks = '', pieces = '';
@@ -172,14 +179,14 @@ function placeTip(x, y) {
   if (ly + h > innerHeight - 8) ly = Math.max(8, Math.min(innerHeight - h - 8, y - h - 18));
   t.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - w - 8, lx)))}px,${Math.round(ly)}px)`;
 }
-function hideTip() { $('tip').hidden = true; $('cursor').setAttribute('display', 'none'); svg.classList.remove('go'); hoverK = null; clearTimeout(hold); }
+function hideTip() { $('tip').hidden = true; $('brett').classList.remove('go'); $('cursor').setAttribute('display', 'none'); svg.classList.remove('go'); hoverK = null; clearTimeout(hold); }
 function hoverHex(k) {
   if (!k || preview || !$('sheet').hidden) return hideTip();
   hoverK = k;
   const [x, y] = hx(g.hex[k]), c = $('cursor');
   c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); c.removeAttribute('display');
   const t = $('tip'), a = hexAction(k);
-  svg.classList.toggle('go', !!(a && a.ok));
+  svg.classList.toggle('go', !!(a && a.ok)); $('brett').classList.toggle('go', !!(a && a.ok));
   t.className = ''; t.innerHTML = hexHead(k) + `<div class="hx-b">${hexFacts(k, false)}${reachBy(k)}${a ? `<div class="act${a.ok ? a.atk ? ' atk' : '' : ' no'}">${a.icon ? v(a.icon) : ''}<span>${a.text}</span></div>` : ''}</div>`;
   t.hidden = false; placeTip(...tipXY);
 }
@@ -187,6 +194,7 @@ function hoverHex(k) {
 function ghost(type) {
   if (type === ghostOf && type) return;
   ghostOf = type;
+  if (brett) brett.vorschau([]);
   if (!type) { $('ghost').innerHTML = ''; return; }
   const c = JSON.parse(JSON.stringify(g)), hit = new Set(), take = () => E.hexOptions(c).forEach(k => hit.add(k));
   if (!E.act(c, { t: 'play', card: type }).ok || !c.res) return;
@@ -197,6 +205,7 @@ function ghost(type) {
   if (type === 'handel') E.cur(c).car.forEach((_, i) => { c.res.sel = i; take(); });
   else if (type === 'wehr' && g.x) E.cur(c).arm.forEach((_, i) => { c.res.sel = i; take(); });
   else take();
+  if (brett) return brett.vorschau([...hit]);
   $('ghost').innerHTML = [...hit].map(k => { const [x, y] = hx(g.hex[k]); return `<polygon class="gh" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" points="${P_IN}"/>`; }).join('');
 }
 function glossTip(id, x, y) {
@@ -305,9 +314,23 @@ function hexAction(k) {
   return null;
 }
 
+// Das Brett steht in 3D (brett3d.js); die flache Karte bleibt für Geräte ohne WebGL und auf Wunsch
+function setBrett(an) {
+  const el = $('brett');
+  if (an && !brett3d) brett3d = EilandBrett.create(el, {
+    tippen: k => tapHex(k),
+    zeigen(k, e) { if (e) tipXY = [e.clientX, e.clientY - (e.pointerType === 'touch' ? 40 : 0)]; if (k !== hoverK) hoverHex(k); else if (k) placeTip(...tipXY); },
+    verloren() { setTimeout(() => { if (brett && brett3d.verloren()) { setBrett(false); render(); fit(); } }, 4000); },
+  });
+  brett = an ? brett3d : null;
+  hideTip(); el.hidden = !brett; svg.toggleAttribute('hidden', !!brett); if (brett3d) brett3d.zeige(!!brett);
+  document.querySelector('.nur3d').hidden = !brett;
+  const b = $('flach'), t = brett ? 'Flache Karte zeigen' : 'Karte in 3D zeigen'; b.hidden = an && !brett3d; b.textContent = brett ? '2D' : '3D'; b.title = t; b.setAttribute('aria-label', t);
+}
 const svg = $('map'), world = $('world');
 function applyView() { world.setAttribute('transform', `translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.s.toFixed(4)})`); }
 function fit() {
+  if (brett) return brett.fit();
   const b = svg.getBoundingClientRect();
   if (!b.width || !b.height || !g) return;
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -323,8 +346,9 @@ function zoomAt(f, cx, cy) {
   view.x = cx - (cx - view.x) * (s / view.s); view.y = cy - (cy - view.y) * (s / view.s); view.s = s; view.user = true;
   applyView();
 }
-const ptr = new Map(); let drag = null, pinch = null, moved = false;
+const ptr = new Map(); let drag = null, pinch = null, moved = false, tapped = null;
 svg.addEventListener('pointerdown', e => {
+  tapped = null;
   try { svg.setPointerCapture(e.pointerId); } catch (_) {}
   ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (e.pointerType === 'touch') { hideTip(); }
@@ -355,16 +379,18 @@ svg.addEventListener('pointermove', e => {
 function pointerEnd(e) {
   if (!ptr.has(e.pointerId)) return;
   ptr.delete(e.pointerId); clearTimeout(hold);
-  if (ptr.size === 0) { if (!moved && drag && drag.k && e.type === 'pointerup') tapHex(drag.k); drag = null; pinch = null; }
+  if (ptr.size === 0) { if (!moved && drag && drag.k && e.type === 'pointerup') tapped = drag.k; drag = null; pinch = null; }
   else if (ptr.size === 1) { const [a] = [...ptr.values()]; drag = { x: a.x, y: a.y, vx: view.x, vy: view.y, k: null }; pinch = null; moved = true; }
 }
+// Erst beim Klick handeln: sonst trifft der nachgereichte Klick am Handy den gerade geöffneten Dialog und schließt ihn wieder
+svg.addEventListener('click', () => { const k = tapped; tapped = null; if (k) tapHex(k); });
 svg.addEventListener('pointerup', pointerEnd);
 svg.addEventListener('pointercancel', pointerEnd);
 svg.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideTip(); });
 svg.addEventListener('contextmenu', e => e.preventDefault());
 svg.addEventListener('wheel', e => { e.preventDefault(); hideTip(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-addEventListener('resize', () => { if (!view.user) fit(); });
-if (window.ResizeObserver) new ResizeObserver(() => { if (!view.user) fit(); }).observe($('stage'));
+addEventListener('resize', () => { if (!view.user && !brett) fit(); });
+if (window.ResizeObserver) new ResizeObserver(() => { if (!view.user && !brett) fit(); }).observe($('stage'));
 
 function tapHex(k) {
   if (preview) return;
@@ -1056,7 +1082,9 @@ const DO = {
     else if (modal === 'over') seen.over = true;
     hide(); pending();
   },
-  zoom(d) { const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
+  dreh() { if (brett) brett.dreh(Math.PI / 3); },
+  flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },
+  zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
   start: startGame,
@@ -1093,10 +1121,11 @@ function start(data) {
     if (code && N.CODE.test(code)) { net.resume = code; tab = 'online'; }       // zurück an den Tisch, an dem dieses Gerät zuletzt saß
     render(); fit(); openSetup();
   }
-  requestAnimationFrame(() => { if (!view.user) fit(); });
+  requestAnimationFrame(() => { if (!view.user && !brett) fit(); });
 }
+setBrett(store.get('eiland.brett') !== 'flach');
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => (net.code ? { table: net.code } : preview ? {} : { g }));
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
-window.__eiland = { get g() { return g; }, run, E, net, mine };
+window.__eiland = { get g() { return g; }, get brett() { return brett; }, tap: tapHex, run, E, net, mine };
 })();

@@ -10,6 +10,7 @@ rules = (src / "tische.js").read_text(encoding="utf-8")
 page = page.replace("/*NET*/", rules.replace("if (typeof module !== 'undefined') module.exports = EilandTische;\n", "") + (src / "net.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandNet;\n", ""))
 ki = src / "ki.js"          # KI-Gegner, sobald es die Datei gibt
 page = page.replace("/*KI*/", ki.read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandKI;\n", "") if ki.exists() else "")
+page = page.replace("/*DREI*/", (src / "three.min.js").read_text(encoding="utf-8") + (src / "brett3d.js").read_text(encoding="utf-8"))      # Spielbrett in 3D
 page = page.replace("/*UI*/", (src / "ui.js").read_text(encoding="utf-8"))
 root = pathlib.Path(__file__).resolve().parent.parent
 # Dieselbe Seite für statischen Webspace, Node-Server und Cloudflare-Worker

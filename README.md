@@ -6,7 +6,7 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
 ## Aufbau
 
 - **Eine Seite, eine Datei:** `index.html` enthält Regel-Engine, Sync-Schicht und Oberfläche.
-  Kein Framework, kein Build-Werkzeug; nur zwei Google-Schriften werden nachgeladen.
+  Kein Framework, kein Build-Werkzeug; für das Brett ist three.js eingebettet, und nur zwei Google-Schriften werden nachgeladen.
 - **Regel-Engine** (`quellen/src/engine.js`): ohne DOM. Der Spielzustand ist ein JSON-Objekt, jede Aktion
   ein kleines JSON-Objekt, der Zufall läuft über einen Seed im Zustand.
 - **Tischregeln** (`quellen/src/tische.js`): Benutzernamen, Plätze, eine Partie pro Person. Dieselbe Datei läuft auf
@@ -19,6 +19,9 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
 - **Oberfläche** (`quellen/src/ui.js`, `page.html`, `style.css`): SVG-Karte, Fokusleiste, Dialoge, Hover-Infos.
 - **Symbole und Bilder** (`quellen/src/art.html`): alle Zeichnungen als SVG-Symbole. Welche Begriffe im Text ein
   Symbol und eine Erklärung bekommen, steht in `ui.js` in `GLOSS` und `KW`.
+- **Spielbrett in 3D** (`quellen/src/brett3d.js`): zeichnet die Insel mit WebGL aus einfachen Körpern, ohne Bild- oder Modelldateien.
+  Es bekommt nur Spielzustand und Markierungen und meldet Tippen und Zeigen. Ohne WebGL oder über die Taste „2D“ erscheint die flache Karte aus `ui.js`.
+  `quellen/src/three.min.js` ist die passende Auswahl aus [three.js](https://threejs.org) (MIT-Lizenz), siehe unten.
 
 ## Drei Wege, es zu hosten
 
@@ -35,6 +38,9 @@ Reiter „Online“ mit Tischen. Sonst bleibt es beim Spiel an einem Gerät.
 
 `python3 quellen/build.py` baut aus `quellen/src/` die Seite und schreibt sie nach `index.html`, `node/` und `cloudflare/public/`.
 Die Dateien dort sind erzeugt, ebenso `node/tische.js` und `cloudflare/src/tische.js`.
+
+Nur wenn `brett3d.js` weitere Teile von three.js braucht: in `quellen/three-teil.js` ergänzen, `npm i three@0.188.0 esbuild` in einem
+Ordner daneben und mit `npx esbuild three-teil.js --bundle --minify --format=iife --global-name=THREE` neu nach `quellen/src/three.min.js` packen.
 
 ## Sicherheit
 
