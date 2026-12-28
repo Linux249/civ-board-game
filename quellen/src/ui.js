@@ -69,7 +69,7 @@ const GLOSS = {
   prod: ['prod', 'Produktion', 'Muss die Kosten eines Weltwunders erreichen: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.'],
   armee: ['armee', 'Armee', 'Zieht über Land und kämpft. Gibt ihrem Feld +2 Schutz.'],
   haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit. In Neuland lüftet er auch den Nebel.'],
-  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker: 1, plus 1 je passendem Nachbarfeld, höchstens 3.'],
+  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker auf eine bestimmte Karte: 1, plus 1 je passendem Nachbarfeld, höchstens 3.'],
   stadt: ['stadt', 'Stadt', 'Mittelpunkt deines Gebiets. Darf nie neben einer anderen Stadt oder einem Freien Ort stehen.'],
   wunder: ['wunder', 'Weltwunder', 'Steht in einer Stadt und wirkt dauerhaft. Jede Stadt trägt höchstens eines.'],
   ort: ['dorf', 'Freier Ort', 'Ein Händler bekommt hier 2 Handelsmarker und die Bündniskarte. Lässt sich auch erobern.'],
@@ -78,6 +78,11 @@ const GLOSS = {
   barb: ['p-barb', 'Plünderer', 'Ziehen am Rundenende. Sie überrennen Marker, Händler und Städte.'],
   scheibe: ['wissen', 'Wissensscheibe', 'Auf jedem dritten Feld steigt eine deiner Karten auf eine höhere Stufe.'],
   buendnis: ['buendnis', 'Bündniskarte', 'Dauerhafter Vorteil aus einem Freien Ort.'],
+  ev_zug: ['p-barb', 'Plünderer ziehen', 'Ereignis am Rundenende: Alle Plünderer ziehen ein Feld in eine gewürfelte Richtung und überrennen Unbefestigtes.'],
+  ev_markt: ['marker', 'Markttag', 'Ereignis am Rundenende: Jeder Clan bekommt 1 Handelsmarker, dazu weitere durch erschlossene Städte, Handelsabkommen und Bezirke.'],
+  ev_rueck: ['p-camp', 'Plünderer kehren zurück', 'Ereignis am Rundenende: Vertriebene Plünderer tauchen in ihren Lagern wieder auf.'],
+  ev_regierung: ['krone', 'Regierungswechsel', 'Ereignis am Rundenende: Jeder Clan darf eine Regierungsform ausrufen. Ihre Karte wirkt dann einen Platz stärker.'],
+  ev_wunder: ['wunder', 'Baumeisterjahr', 'Ereignis am Rundenende: Jedes ausliegende Weltwunder wird 1 günstiger.'],
   rohstoff: ['r-bernstein', 'Rohstoff', 'Zählt +2 Produktion für ein passendes Weltwunder.'],
 };
 const KW = [['marker', 'Handelsmarkern?'], ['wunder', 'Weltwundern?'], ['scheibe', 'Wissensscheibe'], ['buendnis', 'Bündniskarten?'], ['ort', 'Freie[rn]? Orte?n?'], ['barb', 'Plünderern?'], ['kampf', 'Kampfwert'], ['prod', 'Produktion'],
@@ -189,7 +194,7 @@ function hoverHex(k) {
   c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); c.removeAttribute('display');
   const t = $('tip'), a = hexAction(k);
   svg.classList.toggle('go', !!(a && a.ok)); $('brett').classList.toggle('go', !!(a && a.ok));
-  t.className = ''; t.innerHTML = hexHead(k) + `<div class="hx-b">${hexFacts(k, false)}${reachBy(k)}${a ? `<div class="act${a.ok ? a.atk ? ' atk' : '' : ' no'}">${a.icon ? v(a.icon) : ''}<span>${a.text}</span></div>` : ''}</div>`;
+  t.className = ''; t.innerHTML = hexHead(k) + `<div class="hx-b">${hexFacts(k, false)}${reachBy(k)}${distBy(k)}${a ? `<div class="act${a.ok ? a.atk ? ' atk' : '' : ' no'}">${a.icon ? v(a.icon) : ''}<span>${a.text}</span></div>` : ''}</div>`;
   t.hidden = false; placeTip(...tipXY);
 }
 /** Zeigt auf der Karte, welche Felder eine Fokuskarte gerade erreichen würde. */
@@ -217,7 +222,7 @@ function glossTip(id, x, y) {
 document.addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') return;
   const gl = e.target.closest && e.target.closest('[data-gl]'), fc = e.target.closest && e.target.closest('#row .fc');
-  if (gl) glossTip(gl.dataset.gl, e.clientX, e.clientY); else if (!$('tip').hidden && $('tip').className === 'gl') hideTip();
+  if (gl) glossTip(gl.dataset.gl, e.clientX, e.clientY); else if (fc && upNow()) upTip(fc.dataset.t, fc); else if (!$('tip').hidden && /^(gl|up)$/.test($('tip').className)) hideTip();
   ghost(fc && !preview && mine() && g.phase === 'choose' && $('sheet').hidden ? fc.dataset.t : null);
   const tc = $('sheet').hidden ? null : document.querySelector('.tc');
   if (tc && !calm()) {      // die große Karte neigt sich zum Zeiger
@@ -265,7 +270,7 @@ function hexFacts(k, long) {
     row('schutz', 'Schutz', h.city.cap ? 'fällt nie' : dice(2 * E.TERRAIN[h.t].d + rein(o) + E.mods(g, o).defense + guard(o)), h.city.cap ? `Schutz ${2 * E.TERRAIN[h.t].d + rein(o) + E.mods(g, o).defense + guard(o)} plus Würfel. Ein Sieg kostet die Hauptstadt 2 Handelsmarker, erobert wird sie nie.` : '');
   }
   if (h.owner != null) {
-    if (h.dist) row('bezirk', `Markttag, auf ${tn(h.dist)}`, `+${E.districtYield(g, k, h.dist)}`, `Zählt angrenzend: ${E.DISTRICTS[h.dist].adj}.`);
+    if (h.dist) { row('i-' + h.dist, `Je Markttag auf ${tn(h.dist)}`, v('marker').repeat(E.districtYield(g, k, h.dist)), `Diese Handelsmarker zählen je +1, wenn du ${tn(h.dist)} ausspielst.`); out += `<div class="fr"><i></i><span>Rechnung</span><b>${distSum(k, h.dist)}</b></div>`; }
     if (h.rf) row('fest', 'Befestigt', '', 'Hält Plünderer einmal auf und schützt die Nachbarfelder.');
     row('schutz', 'Schutz', dice(E.diff(g, 0, k, false) + (h.rf ? 1 : 0) + rein(h.owner) + E.mods(g, h.owner).defense + guard(h.owner)));
   }
@@ -284,6 +289,13 @@ function reachBy(k) {
   const p = E.cur(g), m = E.mods(g, p.id);
   const list = p.row.filter(t => t === 'kultur' || t === 'bau' || t === 'handel').map(t => [t, E.slotOf(g, p, t) + (t === 'kultur' ? m.cultureReach : 0) >= E.diff(g, p.id, k, t !== 'handel') && !(t === 'bau' && h.nat != null)]);
   return `<div class="reachby"><em>Stark genug sind</em>${list.map(([t, ok]) => `<i class="${ok ? '' : 'no'}" title="${tn(t)}">${icon('i-' + t)}</i>`).join('')}</div>`;
+}
+/** Beim Anlegen eines Bezirks: was jede Art auf diesem Feld bringen würde. */
+function distBy(k) {
+  const r = g.res;
+  if (!mine() || g.phase !== 'resolve' || !r || r.type !== 'land' || r.mode !== 'district' || !E.hexOptions(g).includes(k)) return '';
+  const free = distFree(k);
+  return `<div class="distby">${Object.keys(E.DISTRICTS).filter(d => free.includes(d)).map(d => `<div>${v('i-' + d)}<span>${E.DISTRICTS[d].name}</span><b>${v('marker').repeat(E.districtYield(g, k, d))}</b></div>`).join('')}</div>`;
 }
 /** Was ein Klick auf dieses Feld jetzt bewirkt, oder warum er nichts bewirkt. */
 function hexAction(k) {
@@ -411,12 +423,13 @@ function tapHex(k) {
 }
 
 // ---------- Kopf und Fokusleiste ----------
+const punkte = p => p.done.filter(Boolean).length;
 function renderTop() {
   if (filmFremd()) return;
   const a = preview || g.rundenende ? -1 : E.actor(g);
   $('chips').innerHTML = g.players.map(p => `<button class="chip${p.id === a ? ' on' : ''}" data-do="player:${p.id}" style="--c:${col(p.id)}">${crestOf(p.id)}<span><span class="nm">${esc(p.name)}</span><span class="pips" role="img" aria-label="${p.done.filter(Boolean).length} von ${p.done.length} Siegkarten erfüllt">${p.done.map(d => `<i class="${d ? 'ok' : ''}"></i>`).join('')}</span></span>${net.code && isMine(p.id) ? '<small class="du">du</small>' : kiOf(p.id) ? '<small class="du">KI</small>' : ''}<span class="st"><span title="Städte">${v('stadt', 'Städte')}${E.cityKeys(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')}${E.friendlyKeys(g, p.id).length}</span></span></button>`).join('');
-  const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]);
-  $('when').innerHTML = `<b>Runde ${g.round}</b><span class="evs" title="Ereignisse am Ende der nächsten Runden">${evs.map((e, i) => `<i class="${i ? '' : 'nx'}" title="${E.EVENT_NAME[e]}">${icon(EV_ICON[e])}${i ? '' : E.EVENT_NAME[e]}</i>`).join('')}</span>${net.code && net.live ? `<span>Tisch ${net.code}</span>` : ''}`;
+  const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = [seq[g.ev % seq.length]];
+  $('when').innerHTML = `<button data-do="sheet:stand" title="Spielstand öffnen"><span class="rd"><small>Runde</small><b>${g.round}</b></span><span class="sd"><small>Spielstand${net.code && net.live ? `, Tisch ${net.code}` : ''}</small><span class="sr">${g.players.map(p => `<span title="${pname(p.id)}: ${punkte(p)} von ${g.need} Siegkarten">${crestOf(p.id, 'sm')}<b>${punkte(p)}</b></span>`).join('')}<i>von ${g.need}</i></span></span></button><span class="evs" data-gl="ev_${evs[0]}"><small>Am Ende dieser Runde</small><i class="nx">${icon(EV_ICON[evs[0]])}${E.EVENT_NAME[evs[0]]}</i></span>`;
 }
 function canUndo() {
   return !!undo && !preview && !g.locked && undoKey === g.round + ':' + g.turn && ['resolve', 'confirm', 'token', 'upgrade'].includes(g.phase) && E.actor(g) === E.cur(g).id && mine();
@@ -441,11 +454,50 @@ const levelBits = {
   wehr: c => g.x ? [['armee', c.armies], ...(c.march ? [['schritt', '+' + c.march]] : []), ['kampf', '+' + c.bonus]] : [['reich', c.attacks], ['kampf', '+' + c.bonus]],
   land: c => [['bezirk', c.n], ['fest', '+' + c.reinforce], ...(c.instant ? [['marker', '']] : [])],
 };
+/** Was sich ändert, wenn eine Karte auf Stufe `to` steigt: [{ i|t, l, a: vorher, b: nachher }]; a null = neu, b null = entfällt. */
+function gains(type, p, to) {
+  const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [type]: to }) });
+  if (q.arm && type === 'wehr') q.arm = Array.from({ length: Math.max(p.arm.length, E.CARDS.wehr[to - 1].armies) }, () => null);
+  const id = e => (e.t ? 'gelaende' : e.i), from = effects(type, p), then = effects(type, q), out = [];
+  then.forEach(e => {
+    const o = from.find(x => id(x) === id(e));
+    if (!o) out.push({ i: e.i, t: e.t, l: e.l, a: null, b: e.n });
+    else if (o.n !== e.n || o.l !== e.l) out.push({ i: e.i, t: e.t, l: e.l, a: o.n !== e.n ? o.n : undefined, b: e.n });
+  });
+  from.forEach(o => { if (!then.some(e => id(e) === id(o))) out.push({ i: o.i, t: o.t, l: o.l, a: o.n, b: null }); });
+  if (type === 'land' && E.CARDS.land[to - 1].instant && !E.cardDef(g, p, type).instant) out.push({ i: 'marker', l: 'Neue Bezirke zahlen sofort aus', a: null });
+  return out;
+}
+/** Welche Stufe das Vorrücken um n Felder bringt: { lvl, at, now }. */
+function nextTech(p, n) {
+  let t = p.tech;
+  for (let i = 1; i <= 24; i++) { t = t >= 24 ? E.TECH_LOOP : t + 1; if (E.TECH[t]) return { lvl: E.TECH[t], at: t, now: i <= n }; }
+  return null;
+}
+/** Vorschau auf den Aufstieg beim Zeigen auf eine Fokuskarte, solange geforscht oder aufgestiegen wird. */
+function upTip(type, el) {
+  const p = g.players[viewPid()], up = g.phase === 'upgrade', nt = up ? { lvl: g.queue[0].level, now: true } : nextTech(p, g.res.adv), t = $('tip');
+  if (!nt) return;
+  const lvl = p.lvl[type], ok = lvl < nt.lvl, key = `${type}${nt.lvl}${nt.now}${lvl}`;
+  hoverK = null;
+  if (t.className !== 'up' || t.dataset.k !== key) {
+    const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [type]: nt.lvl }) }), list = ok ? gains(type, p, nt.lvl) : [];
+    t.className = 'up'; t.dataset.k = key;
+    t.innerHTML = `<div class="hx-h dk" style="--t:var(--raised)">${icon('i-' + type)}<div style="min-width:0;flex:1"><b>${tn(type)}</b><small>${ok ? E.cardDef(g, q, type).name : E.cardDef(g, p, type).name}</small></div><span class="upl">${E.ROMAN[lvl]}${ok ? ` › ${E.ROMAN[nt.lvl]}` : ''}</span></div>
+<div class="hx-b">${ok ? list.map(e => `<div class="fr${e.b === null ? ' weg' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span><b>${e.b === null || e.b == null ? '' : e.a != null ? `${e.a} › <em>${e.b}</em>` : `<em>${e.b}</em>`}</b></div>`).join('') || '<div>Keine Änderung.</div>' : `<div>Steht schon auf Stufe ${E.ROMAN[lvl]}. Dieser Aufstieg bringt ihr nichts.</div>`}
+${up ? (ok ? `<div class="act">${v('stufe')}<span>Klicken: auf Stufe ${E.ROMAN[nt.lvl]} heben</span></div>` : '') : `<div class="act no"><span>${nt.now ? `Beim Vorrücken erreichst du Feld ${nt.at} und darfst eine Karte auf Stufe ${E.ROMAN[nt.lvl]} heben.` : `Den Aufstieg gibt es erst auf Feld ${nt.at}, dafür reicht dieser Zug nicht.`}</span></div>`}</div>`;
+  }
+  t.hidden = false;
+  const b = el.getBoundingClientRect(), w = t.offsetWidth;      // über der Karte, damit die Nachbarkarten frei bleiben
+  t.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2)))}px,${Math.round(Math.max(8, b.top - t.offsetHeight - 14))}px)`;
+}
+const upNow = () => !preview && !film && mine() && $('sheet').hidden && (g.phase === 'upgrade' || (g.phase === 'resolve' && g.res && g.res.type === 'wissen'));
 const coins = (n, cap) => Array.from({ length: cap }, (_, j) => (j < n ? v('marker') : '<i></i>')).join('');
 /** Vorderseite einer Fokuskarte, wie sie in der Leiste liegt. */
 function cardFace(p, type, o = {}) {
   const raw = E.rawSlot(g, p, type), lvl = p.lvl[type], c = E.cardDef(g, p, type), cap = E.tokenCap(g, p.id), gov = p.gov === type;
-  const ef = effects(type, p).filter(e => !e.x && e.n != null).map(e => `<span>${v(e.i)}${e.n}</span>`).join('');
+  const neu = o.to ? gains(type, p, o.to) : [];
+  const ef = effects(type, p).filter(e => !e.x && e.n != null).map(e => { const d = neu.find(x => x.i === e.i && x.b != null && x.a != null); return `<span${d ? ' class="nu"' : ''}>${v(e.i)}${d ? `${d.a}›${d.b}` : e.n}</span>`; }).join('');
   return `<${o.tag || 'div'} class="fc s${raw} ${o.cls || ''}" data-t="${type}"${o.attr || ''}><span class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${gov ? '<i class="gv">+1</i>' : ''}</span><span class="lvl${o.up ? ' up' : ''}">${o.up || E.ROMAN[lvl]}</span></span><span class="bd"><span class="ty">${icon('i-' + type)}<span>${E.TYPE_NAME[type]}</span></span><span class="nm">${c.name}</span><span class="ef">${ef}</span><span class="tk">${coins(p.tok[type], cap)}</span></span></${o.tag || 'div'}>`;
 }
 let dealt = null;
@@ -458,14 +510,14 @@ function renderDock() {
   if (dealt && dealt.pid === pid) box.querySelectorAll('.fc').forEach(el => { old[el.dataset.t] = el.getBoundingClientRect().left; });
   box.innerHTML = p.row.map(type => {
     const slot = E.rawSlot(g, p, type), lvl = p.lvl[type], gov = p.gov === type;
-    let cls = '', act = `card:${type}`, up = '';
+    let cls = '', act = `card:${type}`, up = '', to = 0;
     if (!my) { if (live && r && g.phase === 'resolve') cls = r.type === type ? 'act' : 'dim'; }
     else if (g.phase === 'choose') cls = 'can';
     else if (g.phase === 'token') { if (p.tok[type] < cap) { cls = 'can'; act = `token:${type}`; } else cls = 'dim'; }
-    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = `${E.ROMAN[lvl]} › ${E.ROMAN[q.level]}`; } else cls = 'dim'; }
+    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = `${E.ROMAN[lvl]} › ${E.ROMAN[q.level]}`; to = q.level; } else cls = 'dim'; }
     else if (g.phase === 'gov') { if (govs.includes(type)) { cls = 'can'; act = `gov:${type}`; } else cls = 'dim'; }
     else if (r) cls = r.type === type ? 'act' : 'dim';
-    return cardFace(p, type, { tag: 'button', cls, up, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
+    return cardFace(p, type, { tag: 'button', cls, up, to, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
   }).join('');
   if (!calm() && !preview) box.querySelectorAll('.fc').forEach((el, i) => {      // Karten gleiten auf ihren neuen Platz; beim Spielerwechsel wird neu ausgeteilt
     if (!el.animate) return;
@@ -680,18 +732,29 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
 }
+const DADJ = { kultur: 'feld', wissen: 'berg', handel: 'wasser', bau: 'wald', wehr: 'huegel' };      // Gelände, das ein Bezirk mitzählt
+/** Ertrag eines Bezirks als Rechnung: 1 Grundertrag plus passende Nachbarfelder. */
+function distSum(k, d) {
+  const n = E.neighbors(g, k).filter(x => !g.hex[x].fog && E.DISTRICTS[d].f(g.hex[x])).length, m = Math.min(2, n);
+  return `<span class="dsum"><b>1</b>${m ? '+' + hexIcon(DADJ[d]).repeat(m) : ''}<em>= ${1 + m}</em></span>`;
+}
+/** Die fünf Bezirksarten mit Wirkung. has: Arten, die der Clan schon hat. */
+const distGuide = has => `<div class="dgd">${Object.keys(E.DISTRICTS).map(d => `<div class="${has.includes(d) ? 'has' : ''}"><span class="em">${icon('i-' + d)}</span><span><b>${E.DISTRICTS[d].name}</b><small>${v('marker')} auf ${tn(d)}</small></span><span class="dad" title="Je Nachbarfeld dieser Art +1">+1 je ${hexIcon(DADJ[d])}</span>${has.includes(d) ? icon('u-ok', 'u-ok') : ''}</div>`).join('')}</div>`;
+const distHas = pid => E.districtKeys(g, pid).map(k => g.hex[k].dist);
+const distFree = k => E.legal(g).filter(a => a.t === 'district' && a.k === k).map(a => a.d);
 function openDistrict(k) {
   spot = k;
-  const cards = Object.keys(E.DISTRICTS).map(d => {
-    const D = E.DISTRICTS[d], y = E.districtYield(g, k, d);
-    return `<button class="mw" style="border:0;text-align:left;color:inherit" data-do="district:${d}"><span class="em" style="color:var(--buoy)">${icon('i-' + d)}</span><span style="flex:1">${D.name}<small>${tn(d)}, zählt angrenzend: ${D.adj}</small></span><span style="display:flex;gap:2px" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag">${v('marker').repeat(y)}</span></button>`;
+  const free = distFree(k), all = Object.keys(E.DISTRICTS).map(d => [d, E.districtYield(g, k, d)]).sort((a, b) => free.includes(b[0]) - free.includes(a[0]) || b[1] - a[1]);
+  const cards = all.map(([d, y]) => {
+    const D = E.DISTRICTS[d], ok = free.includes(d);
+    return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Nachbarfeld ${D.adj}</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
   }).join('');
-  show(head('Welcher Bezirk?', 'Die Münzen zeigen, wie viele Handelsmarker er hier an jedem Markttag bringt.', 'v-bezirk') + `<div class="stack">${cards}</div>`);
+  show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + `<div class="stack">${cards}</div>`);
 }
 function openAttack(k) {
   spot = k;
@@ -722,12 +785,12 @@ function openPlayer(pid) {
   const nats = g.nats.filter(n => n.holder === pid).map(n => line('nat', E.NATURALS[n.def].name, `liefert jeden Zug ${E.RES[E.NATURALS[n.def].res].name}`)).join('');
   const dip = [...p.towns.map(i => { const d = E.TOWNS[g.towns[i].def]; return line('dorf', d.name, d.text); }), ...p.pacts.map(o => line('buendnis', `Abkommen mit ${pname(o)}`, '+1 Handelsmarker am Markttag, solange kein Angriff erfolgt'))].join('');
   const won = E.wondersOf(g, pid).map(wonderMini).join('');
-  const dist = E.districtKeys(g, pid).map(k => { const d = g.hex[k].dist; return line('i-' + d, E.DISTRICTS[d].name, `${E.districtYield(g, k, d)} Handelsmarker auf ${tn(d)} je Markttag`); }).join('');
+  const dist = g.x ? distGuide(distHas(pid)) : '';
   show(`${banner(p.clan, `lore:p.${p.clan}`)}<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
 <div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
 <h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
 <h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
-    + (dist ? `<h3>Bezirke</h3><div class="minis">${dist}</div>` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : '') + sageStory(p), null, 'wide');
+    + (dist ? `<h3>Bezirke</h3><p class="note">${E.districtKeys(g, pid).length ? `Bringen zusammen ${E.districtKeys(g, pid).reduce((n, k) => n + E.districtYield(g, k, g.hex[k].dist), 0)} Handelsmarker je Markttag.` : 'Noch keiner gebaut.'}</p>${dist}` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : '') + sageStory(p), null, 'wide');
 }
 const die = (n, roll) => {
   const pos = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n];
@@ -920,7 +983,17 @@ function openOver() {
   show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
+/** Spielstand: Rangliste, nächste Ereignisse und Wege zu den Einzelheiten. */
+function openStand() {
+  if (preview) return;
+  const seq = g.x ? E.EVENTS_X : E.EVENTS, a = g.phase === 'over' ? -1 : E.cur(g).id, val = (ic, n, l) => `<span title="${l}">${v(ic, l)}${n}</span>`;
+  const rows = g.players.slice().sort((x, y) => punkte(y) - punkte(x) || E.friendlyKeys(g, y.id).length - E.friendlyKeys(g, x.id).length).map(p => `<button class="strow${p.id === a ? ' on' : ''}" style="--c:${col(p.id)}" data-do="player:${p.id}">${crestOf(p.id)}<span class="snm"><b>${pname(p.id)}</b>${p.id === a ? '<small>ist am Zug</small>' : ''}</span><span class="scd" role="img" aria-label="${punkte(p)} von ${g.need} Siegkarten">${Array.from({ length: g.need }, (_, i) => `<i class="${i < punkte(p) ? 'ok' : ''}"></i>`).join('')}<b>${punkte(p)}/${g.need}</b></span><span class="svl">${val('stadt', E.cityKeys(g, p.id).length, 'Städte')}${val('feld', E.friendlyKeys(g, p.id).length, 'Felder')}${val('wunder', E.wondersOf(g, p.id).length, 'Weltwunder')}${val('wissen', p.tech, 'Feld auf der Wissensscheibe')}</span></button>`).join('');
+  const evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]).map((e, i) => `<li class="${i ? '' : 'nx'}">${icon(EV_ICON[e])}<span><small>${i ? `Ende von Runde ${g.round + i}` : 'Am Ende dieser Runde'}</small><b>${E.EVENT_NAME[e]}</b>${GLOSS['ev_' + e][2].replace('Ereignis am Rundenende: ', '')}</span></li>`).join('');
+  show(head(`Runde ${g.round}`, `Wer am Rundenende ${g.need} Siegkarten erfüllt hat, gewinnt.`, 'v-sieg') + `<div class="stack">${rows}</div><h3>Ereignisse am Rundenende</h3><ol class="evl">${evs}</ol>
+<div class="btns two" style="margin-top:14px"><button class="btn pri big" data-do="sheet:victory">Ziele ansehen</button><button class="btn big" data-do="sheet:stats">Statistik</button></div>`);
+}
 const SHEETS = {
+  stand: openStand,
   victory() {
     const cards = g.victory.map((vi, i) => {
       const V = E.VICTORY[vi], done = g.players.filter(p => p.done[i]);
