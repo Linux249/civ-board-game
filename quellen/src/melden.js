@@ -22,7 +22,7 @@ const melden = (() => {
     if (!abo) abo = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     return push().an(abo.toJSON(), test);
   }
-  function zeigen() { if (modal === 'melden') dialog(); else if ($('mebox') && push()) refreshList(); }
+  function zeigen() { if (modal === 'melden') dialog(); else if ($('mebox') && push()) refreshList(); else if (modal === 'opt') neuZeigen(); }
   async function an() {
     if (laeuft || !push()) return;
     laeuft = true;
@@ -64,6 +64,7 @@ const melden = (() => {
     else if (istAn()) teil = '<p class="note">Auf diesem Gerät eingeschaltet. Andere Geräte schaltest du dort ein.</p><div class="btns"><button class="btn big" data-do="meldenAn">Testnachricht schicken</button><button class="btn big" data-do="meldenAus">Ausschalten</button></div>';
     else teil = '<div class="btns"><button class="btn pri big" data-do="meldenAn">Auf diesem Gerät einschalten</button></div><p class="note">Der Browser fragt dich gleich um Erlaubnis. Danach kommt eine Testnachricht. Abschalten kannst du sie hier jederzeit.</p>';
     show(head('Nachricht, wenn du dran bist', '', 'u-glocke') + was + teil, 'melden');
+    unter = draussen; zeigeHaupt();
   }
 
   // ---------- Im Hintergrund ----------

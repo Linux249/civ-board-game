@@ -23,7 +23,7 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   Zwei Anschlüsse mit derselben Schnittstelle: die eingebaute Ablage von Claude oder ein eigener Server.
 - **Zug-Countdown** (Regeln in `tische.js` unter „Bedenkzeit“, Anzeige in `ui.js`): beim Eröffnen eines Online-Tischs einschaltbar. Der Server
   stellt die Uhr und nimmt nach dem Ablauf einen Spielstand an, in dem die KI den Zug zu Ende gespielt hat. Gerechnet wird er auf einem Gerät am
-  Tisch; ist keins da, geschieht es, sobald wieder jemand mit Platz die Seite öffnet.
+  Tisch; ist keins da, geschieht es, sobald wieder jemand mit Platz an den Tisch kommt.
 - **Push-Nachrichten** (`quellen/src/push.js` auf den Servern, `melden.js` in der Seite, `quellen/app/` mit Service Worker, Manifest und Icons):
   Wer am Zug ist, eine Rückfrage beantworten muss oder angegriffen wurde, bekommt nach zehn Sekunden eine Nachricht, wenn er sie auf dem Gerät eingeschaltet hat und den Tisch
   nicht gerade vor sich hat. Auf iPhone und iPad geht das nur, wenn Eiland auf dem Home-Bildschirm liegt und von dort geöffnet ist. Das Schlüsselpaar (VAPID)
@@ -34,6 +34,9 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer.
   An Online-Tischen rechnen die Geräte der Mitspieler ihre Züge, zuerst das der Tischleitung.
 - **Oberfläche** (`quellen/src/ui.js`, `page.html`, `style.css`): SVG-Karte, Fokusleiste, Dialoge, Hover-Infos.
+- **Hauptmenü** (`quellen/src/menue.js`, wird in `ui.js` eingesetzt): Außerhalb einer Partie trägt `body` die Klasse `draussen`. Die Menüspalte ist `#haupt`, die Seiten daneben
+  stehen in `SEITEN` und nutzen dasselbe Dialogfeld wie im Spiel. Wer die Seite öffnet, landet im Menü; Neuladen im selben Tab führt zurück in die Partie, eine Push-Nachricht direkt an den Tisch.
+  Im Menü steht eine Partie an diesem Gerät still. Hinter dem Menü liegt die eigene Insel, sonst eine, auf der KI-Clans zur Zierde spielen.
 - **Zeitraffer** (`quellen/src/zeitraffer.js`): schreibt nach jeder Aktion die Änderungen am Brett als `g.film` in den Spielstand
   und spielt die Partie am Ende auf der Karte ab, in 3D wie in 2D.
 - **Symbole und Bilder** (`quellen/src/art.html`): alle Zeichnungen als SVG-Symbole. Welche Begriffe im Text ein

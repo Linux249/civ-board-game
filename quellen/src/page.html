@@ -24,7 +24,7 @@
 
 <div id="app">
   <header id="top">
-    <h1>Ei<span>l</span>and</h1>
+    <h1><button data-do="haupt" aria-label="Eiland, zum Hauptmenü" title="Zum Hauptmenü">Ei<span>l</span>and</button></h1>
     <nav id="chips" aria-label="Spieler"></nav>
     <div id="tools">
       <button class="ib" data-do="sheet:victory" aria-label="Siegkarten" title="Siegkarten"><svg><use href="#v-sieg"/></svg><span>Siegkarten</span></button>
@@ -64,6 +64,8 @@
 .gfoot{display:flex;align-items:center;justify-content:space-between;gap:10px} .gfoot small{color:var(--mist);font-size:13px} .gact{display:flex;gap:6px;flex:none}
 .newrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 14px;font-weight:600} .newrow>.btn{flex:1 1 130px;padding:12px}
 </style>
+<aside id="haupt" hidden></aside>
+<button id="hzurueck" data-do="close"><b aria-hidden="true">‹</b><span>Hauptmenü</span></button>
 <div id="sheet" hidden><div id="panel" role="dialog" aria-modal="true"></div></div>
 <div id="tip" role="tooltip" hidden></div>
 

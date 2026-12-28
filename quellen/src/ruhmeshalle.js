@@ -64,7 +64,7 @@ function stand() {
 }
 function openHalle(ort) {
   if (ort) halle.ort = ort;
-  if (!halle.ort) halle.ort = net.code || (preview && tab === 'online') ? 'online' : 'geraet';
+  if (!halle.ort) halle.ort = net.code || (draussen && net.be) ? 'online' : 'geraet';
   ladeWenn(); zeigeHalle();
 }
 function ladeWenn() { halle.lauf++; if (halle.ort === 'online') { halle.netz = null; halle.fehler = false; ladeHalle(halle.lauf); } }
@@ -106,7 +106,7 @@ function zeigeHalle() {
   const y = $('halle') ? $('panel').scrollTop : 0;
   show(`<div class="evhead" id="halle">${icon('u-pokal')}<div style="flex:1"><h2>Ruhmeshalle</h2><p>Die Besten der Insel und deine Erfolge</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
 <div class="seg tabs" role="group" aria-label="Welche Liste"><button data-do="ruhm:online" aria-pressed="${!hier}">Online</button><button data-do="ruhm:geraet" aria-pressed="${hier}">An diesem Gerät</button></div>${filterHtml()}${body}`, null, 'wide');
-  $('panel').scrollTop = y;
+  $('panel').scrollTop = y; zeigeHaupt();
 }
 /** Eine Person aus der Liste: Bilanz und Erfolge. */
 function openWer(i) {
@@ -118,4 +118,5 @@ function openWer(i) {
 <div class="werte">${feld('krone', R.ruhm(x), 'Ruhm')}${feld('stufe', x.s, x.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', x.p, x.p === 1 ? 'Partie' : 'Partien')}${eng ? feld('sieg', x.k, x.k === 1 ? 'Siegkarte' : 'Siegkarten') : feld('welle', b.lang, 'Siege in Folge')}</div>
 <p class="note">${halle.mon ? monatName(halle.mon) : 'Insgesamt'}: ${Object.entries(E.LENGTHS).map(([n, t]) => `${t.toLowerCase()} ${R.ruhm(R.sicht(b, halle.mon, +n))}`).join(', ')} Ruhm.</p>${erfolgeHtml(b, hier)}
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="ruhm:zurueck">Zurück zur Bestenliste</button></div>`, null, 'wide');
+  unter = draussen; zeigeHaupt();
 }

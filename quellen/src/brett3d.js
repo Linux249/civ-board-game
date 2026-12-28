@@ -592,7 +592,7 @@ function create(el, haken) {
     sonne.position.set(-radius * .85, radius * 1.1, radius * .35); const s = sonne.shadow, c = s.camera; s.mapSize.set(2048, 2048); s.bias = -.0006; s.normalBias = .03; c.left = c.bottom = -radius; c.right = c.top = radius; c.near = .1; c.far = radius * 3.4; c.updateProjectionMatrix(); sonne.castShadow = true; }
 
   // ---------- Kamera ----------
-  const ist = { x: 0, z: 0, d: 24, w: 0, n: .9 }, soll = { ...ist }; let nutzer = false, breite = 1, hoehe = 1;
+  const ist = { x: 0, z: 0, d: 24, w: 0, n: .9 }, soll = { ...ist }; let nutzer = false, breite = 1, hoehe = 1, kreist = false;
   const grenzen = () => { soll.d = klemm(soll.d, 4.5, radius * 5); soll.n = klemm(soll.n, .42, 1.5); const l = Math.hypot(soll.x, soll.z), m = radius * .95; if (l > m) { soll.x *= m / l; soll.z *= m / l; } };
   function stell(s) { const c = Math.cos(s.n) * s.d; kam.position.set(s.x + Math.sin(s.w) * c, Math.sin(s.n) * s.d, s.z + Math.cos(s.w) * c); kam.lookAt(s.x, .2, s.z); kam.updateMatrixWorld(); szene.fog.near = s.d + radius * .8; szene.fog.far = s.d * 1.4 + radius * 3.2; }
   const ndc = new T.Vector2(), strahl = new T.Raycaster();
@@ -611,9 +611,12 @@ function create(el, haken) {
     const s = { x: 0, z: 0, d: radius * 3, w: 0, n: breite < hoehe * 1.05 ? 1.1 : .95 }, v = new T.Vector3();
     for (let i = 0; i < 8; i++) { stell(s); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pk) { v.copy(p).project(kam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
       const [ax, az] = boden((x0 + x1 + 2) / 4 * breite, (2 - y0 - y1) / 4 * hoehe, s), [bx, bz] = boden(breite / 2, hoehe / 2, s); s.x += ax - bx; s.z += az - bz; s.d *= klemm(Math.max(x1 - x0, y1 - y0) / 1.93, .5, 1.8); }
-    s.w = Math.round(soll.w / TAU) * TAU; Object.assign(soll, s); grenzen(); nutzer = false; if (sofort || ruhig() || !ambient.an) Object.assign(ist, soll); anstoss();
+    if (kreist) { s.n = .62; s.d *= .92; }
+    s.w = kreist ? soll.w : Math.round(soll.w / TAU) * TAU; Object.assign(soll, s); grenzen(); nutzer = false; if (sofort || ruhig() || !ambient.an) Object.assign(ist, soll); anstoss();
   }
   function zoom(f, px = breite / 2, py = hoehe / 2) { const a = boden(px, py, soll); soll.d /= f; grenzen(); const b = boden(px, py, soll); soll.x += a[0] - b[0]; soll.z += a[1] - b[1]; grenzen(); nutzer = true; anstoss(); }
+  /** Hinter dem Hauptmenü: flacherer Blick, und die Insel dreht sich langsam. */
+  function buehne(an) { if (kreist === an) return; kreist = an; nutzer = false; fit(true); }
   function dreh(w, n = 0) { soll.w += w; soll.n += n; grenzen(); nutzer = true; anstoss(); }
 
   // ---------- Zeiger ----------
@@ -645,6 +648,7 @@ function create(el, haken) {
   function bild(jetzt) {
     lauf = 0; if (!zeigt || document.hidden) return;
     const dt = Math.min(.1, (jetzt - letzte) / 1000 || .016); let rege = laeuft.length > 0;
+    if (kreist && ambient.an) { soll.w += dt * .045; ist.w += dt * .045; }
     for (const a of ['x', 'z', 'd', 'w', 'n']) { const u = soll[a] - ist[a]; if (Math.abs(u) > 1e-3) { ist[a] += u * (ambient.an ? 1 - Math.exp(-dt * 11) : 1); rege = true; } else ist[a] = soll[a]; }
     if (!rege && !dreck && jetzt - letzte < 30) { lauf = requestAnimationFrame(bild); return; }    // im Ruhezustand reichen rund 30 Bilder pro Sekunde
     // Zu langsam? Erst weniger Bildpunkte, dann nur noch zeichnen, wenn sich etwas ändert
@@ -666,7 +670,7 @@ function create(el, haken) {
   if (window.ResizeObserver) new ResizeObserver(groesse).observe(el.parentElement); else addEventListener('resize', groesse);
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (haken.verloren) haken.verloren(); }); el.addEventListener('webglcontextrestored', () => { schatten = true; anstoss(); });
   groesse();
-  return { update, vorschau(ks) { if (!g || (!ks.length && !vorher.length)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
+  return { update, vorschau(ks) { if (!g || (!ks.length && !vorher.length)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; laeuft.forEach(a => a.fn(1)); laeuft = []; Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };
 }
