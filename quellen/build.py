@@ -16,7 +16,7 @@ for mark, name, var in (("/*GESCHICHTEN*/", "geschichten.js", "EilandSagen"), ("
 ki = src / "ki.js"          # KI-Gegner, sobald es die Datei gibt
 page = page.replace("/*KI*/", ki.read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandKI;\n", "") if ki.exists() else "")
 page = page.replace("/*DREI*/", (src / "three.min.js").read_text(encoding="utf-8") + (src / "brett3d.js").read_text(encoding="utf-8"))      # Spielbrett in 3D
-page = page.replace("/*UI*/", (src / "ui.js").read_text(encoding="utf-8").replace("/*HALLE*/", (src / "ruhmeshalle.js").read_text(encoding="utf-8")))
+page = page.replace("/*UI*/", (src / "ui.js").read_text(encoding="utf-8").replace("/*HALLE*/", (src / "ruhmeshalle.js").read_text(encoding="utf-8")).replace("/*MELDEN*/", (src / "melden.js").read_text(encoding="utf-8")))
 root = pathlib.Path(__file__).resolve().parent.parent
 # Dieselbe Seite für statischen Webspace, Node-Server und Cloudflare-Worker
 for out in (root / "index.html", root / "node" / "index.html", root / "cloudflare" / "public" / "index.html"):
@@ -26,3 +26,12 @@ for out in (root / "index.html", root / "node" / "index.html", root / "cloudflar
 for out in (root / "node" / "tische.js", root / "cloudflare" / "src" / "tische.js"):
     out.write_text("/* Erzeugt von quellen/build.py. Bitte nur quellen/src/erfolge.js und tische.js ändern. */\n" + rules, encoding="utf-8")
     print(out)
+# Push-Nachrichten: der Teil für beide Server und die Dateien neben der Seite (Service Worker, Manifest, Icons)
+for out in (root / "node" / "push.js", root / "cloudflare" / "src" / "push.js"):
+    out.write_text("/* Erzeugt von quellen/build.py. Bitte nur quellen/src/push.js ändern. */\n" + (src / "push.js").read_text(encoding="utf-8"), encoding="utf-8")
+    print(out)
+for ziel in (root / "node" / "app", root / "cloudflare" / "public"):
+    ziel.mkdir(exist_ok=True)
+    for f in sorted((src.parent / "app").iterdir()):
+        if f.suffix != ".svg":
+            (ziel / f.name).write_bytes(f.read_bytes())

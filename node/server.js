@@ -3,7 +3,7 @@
    Er liefert die Seite aus (index.html im selben Ordner) und hält die Online-Tische synchron.
    Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Cloudflare-Worker.
 
-     GET    /api/health                 Lebenszeichen
+     GET    /api/health                 Lebenszeichen ({ push: öffentlicher Schlüssel für Push-Nachrichten })
      POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
@@ -13,6 +13,7 @@
      POST   /api/tables                 { x, n, frist, len }: Tisch eröffnen; len: Partielänge 1 bis 3; frist: Sekunden je Zug, 0 ohne Countdown
      POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'ki' | 'dissolve', … }
      PUT    /api/tables/CODE/state      { s, rev, by, round, over, ki, auto }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte (ki, auto: siehe Bedenkzeit in tische.js)
+     POST   /api/push[/aus|/gesehen]    Push-Nachrichten auf diesem Gerät an- und abschalten (siehe push.js)
      GET    /api/stream[?code=CODE]     Server-Sent Events: Spieleliste oder ein Tisch, bei jeder Änderung neu
 
    Zuschauen darf jeder. Alles andere braucht den Schlüssel aus der Anmeldung (Kopfzeile „Authorization: Bearer …“).
@@ -24,7 +25,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 if (!globalThis.crypto) globalThis.crypto = require('crypto').webcrypto;      // Node 18
-const Tische = require('./tische.js');
+const Tische = require('./tische.js'), Push = require('./push.js');
 
 const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -38,9 +39,9 @@ const users = new Map();           // id → { id, name, key, token, seen, pw }
 const byToken = new Map(), byKey = new Map();
 const ruhm = new Map();            // id → { b: Bilanz (siehe erfolge.js), token }
 const dirty = new Set();
-let usersDirty = false, ruhmDirty = false;
+let usersDirty = false, ruhmDirty = false, pushDirty = false;
 
-// ---------- Speicherung: eine JSON-Datei je Tisch, dazu nutzer.json und ruhm.json ----------
+// ---------- Speicherung: eine JSON-Datei je Tisch, dazu nutzer.json, ruhm.json und push.json ----------
 fs.mkdirSync(DATA, { recursive: true });
 for (const f of fs.readdirSync(DATA)) {
   const code = f.replace(/\.json$/, '');
@@ -52,7 +53,10 @@ const addUser = u => { users.set(u.id, u); byToken.set(u.token, u); byKey.set(u.
 try { for (const u of JSON.parse(fs.readFileSync(USERS, 'utf8'))) addUser(u); } catch (_) {}
 const RUHM = path.join(DATA, 'ruhm.json');
 try { for (const r of JSON.parse(fs.readFileSync(RUHM, 'utf8'))) ruhm.set(r.b.id, r); } catch (e) { if (e.code !== 'ENOENT') { console.error('ruhm.json ist nicht lesbar und wird zur Seite gelegt:', e.message); try { fs.renameSync(RUHM, RUHM + '.defekt'); } catch (_) {} } }
+const PUSH = path.join(DATA, 'push.json'), push = { geheim: {}, abos: {}, rufe: {} };      // Schlüssel, Geräte und vorgemerkte Nachrichten, siehe push.js
+try { Object.assign(push, JSON.parse(fs.readFileSync(PUSH, 'utf8'))); } catch (e) { if (e.code !== 'ENOENT') console.error('push.json ist nicht lesbar, Geräte melden sich neu an:', e.message); }
 function flush() {
+  if (pushDirty) try { fs.writeFileSync(PUSH + '.tmp', JSON.stringify(push), { mode: 0o600 }); fs.renameSync(PUSH + '.tmp', PUSH); pushDirty = false; } catch (e) { console.error('Speichern fehlgeschlagen: push.json', e.message); }
   if (ruhmDirty) try { fs.writeFileSync(RUHM + '.tmp', JSON.stringify([...ruhm.values()]), { mode: 0o600 }); fs.renameSync(RUHM + '.tmp', RUHM); ruhmDirty = false; } catch (e) { console.error('Speichern fehlgeschlagen: ruhm.json', e.message); }
   if (usersDirty) try { fs.writeFileSync(USERS + '.tmp', JSON.stringify([...users.values()]), { mode: 0o600 }); fs.renameSync(USERS + '.tmp', USERS); usersDirty = false; } catch (e) { console.error('Speichern fehlgeschlagen: nutzer.json', e.message); }
   for (const code of dirty) {
@@ -89,7 +93,19 @@ const db = {
   ruhmAlle: () => [...ruhm.values()].map(r => r.b),
   saveRuhm(b, token) { ruhm.set(b.id, { b, token }); ruhmDirty = true; },
   dropRuhm(id) { if (ruhm.delete(id)) ruhmDirty = true; },
+  geheim: k => push.geheim[k] || null, setzeGeheim(k, v) { push.geheim[k] = v; pushDirty = true; },
+  abos: uid => Object.values(push.abos).filter(a => a.uid === uid), saveAbo(a) { push.abos[a.endpoint] = a; pushDirty = true; }, dropAbo(e) { delete push.abos[e]; pushDirty = true; },
+  ruf: code => push.rufe[code] || null, rufe: () => Object.values(push.rufe), saveRuf(r) { push.rufe[r.code] = r; pushDirty = true; }, dropRuf(code) { delete push.rufe[code]; pushDirty = true; },
 };
+
+// ---------- Push-Nachrichten ----------
+let laeutet = false;
+setInterval(async () => {
+  if (laeutet) return;
+  laeutet = true;
+  try { await Push.laeuten(db, Date.now()); } catch (e) { console.error('Push:', e); }
+  laeutet = false;
+}, 2000).unref();
 
 // ---------- Server-Sent Events ----------
 const listBody = () => ({ tables: Tische.listOf(db.metas(), Date.now()) });
@@ -129,7 +145,10 @@ function readBody(req) {
 async function api(req, res, url) {
   const parts = url.pathname.replace(/^.*\/api\//, '').split('/').filter(Boolean), m = req.method;
   if (m === 'OPTIONS') { res.writeHead(204, cors()); return res.end(); }
-  if (parts[0] === 'health') return send(res, 200, { ok: true, name: 'eiland' });
+  if (parts[0] === 'health') {
+    let push; try { push = (await Push.schluessel(db)).pub; } catch (e) { console.error('Push:', e); }      // ohne Schlüssel läuft das Spiel normal, nur ohne Nachrichten
+    return send(res, 200, { ok: true, name: 'eiland', push });
+  }
   if (parts[0] === 'stream' && m === 'GET') {
     const code = url.searchParams.get('code');
     if (code && !CODE.test(code)) return send(res, 400, { error: 'eingabe' });
@@ -137,13 +156,16 @@ async function api(req, res, url) {
   }
   const body = m === 'POST' || m === 'PUT' ? await readBody(req) : null;
   const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
+  if (parts[0] === 'push') { const p = await Push.handle(db, { method: m, parts, body, token, now: Date.now() }); return send(res, p.status, p.body); }
   const r = await Tische.handle(db, { method: m, parts, body, token, now: Date.now() });
-  if (r.table) notify(r.table);
+  if (r.table) { try { Push.pruefe(db, r.table, Date.now()); } catch (e) { console.error('Push:', e); } notify(r.table); }
   if (r.list) notify('*');
   return send(res, r.status, r.body);
 }
 
 const PAGE = path.join(__dirname, 'index.html');
+// Was die Seite neben sich braucht, damit sie sich installieren lässt und Nachrichten anzeigt; erzeugt aus quellen/app
+const APP = { 'sw.js': 'text/javascript; charset=utf-8', 'manifest.webmanifest': 'application/manifest+json; charset=utf-8', 'icon-180.png': 'image/png', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'badge.png': 'image/png' };
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.includes('/api/')) return api(req, res, url).catch(e => { if (!res.headersSent) send(res, 400, { error: String(e.message || e) }); else res.end(); });
@@ -154,5 +176,7 @@ http.createServer((req, res) => {
       res.end(buf);
     });
   }
+  const datei = url.pathname.split('/').pop();
+  if (req.method === 'GET' && Object.hasOwn(APP, datei)) return fs.readFile(path.join(__dirname, 'app', datei), (err, buf) => { res.writeHead(err ? 404 : 200, { 'content-type': err ? 'text/plain' : APP[datei], 'cache-control': 'no-cache' }); res.end(err ? 'Nicht gefunden' : buf); });
   res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('Nicht gefunden');
 }).listen(PORT, () => console.log(`Eiland läuft auf Port ${PORT}, Tische in ${DATA}`));
