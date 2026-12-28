@@ -67,13 +67,13 @@ const GLOSS = {
   kampf: ['kampf', 'Kampfwert', 'Wird im Angriff zum Würfelwurf addiert. Bei Gleichstand hält die Verteidigung.'],
   prod: ['prod', 'Produktion', 'Muss die Kosten eines Weltwunders erreichen: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.'],
   armee: ['armee', 'Armee', 'Zieht über Land und kämpft. Gibt ihrem Feld +2 Schutz.'],
-  haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit.'],
+  haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit. In Neuland lüftet er auch den Nebel.'],
   bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker: 1, plus 1 je passendem Nachbarfeld, höchstens 3.'],
   stadt: ['stadt', 'Stadt', 'Mittelpunkt deines Gebiets. Darf nie neben einer anderen Stadt oder einem Freien Ort stehen.'],
   wunder: ['wunder', 'Weltwunder', 'Steht in einer Stadt und wirkt dauerhaft. Jede Stadt trägt höchstens eines.'],
   ort: ['dorf', 'Freier Ort', 'Ein Händler bekommt hier 2 Handelsmarker und die Bündniskarte. Lässt sich auch erobern.'],
   fest: ['fest', 'Befestigung', 'Befestigte Marker haben +1 Schutz, schützen Nachbarn und halten Plünderer einmal auf.'],
-  nebel: ['nebel', 'Nebel', 'Unentdecktes Gebiet. Eine Armee daneben lüftet ihn für 1 Schritt.'],
+  nebel: ['nebel', 'Nebel', 'Unentdecktes Gebiet. Armeen und Händler lüften ihn mit ihrem letzten Schritt und bringen 1 Handelsmarker.'],
   barb: ['p-barb', 'Plünderer', 'Ziehen am Rundenende. Sie überrennen Marker, Händler und Städte.'],
   scheibe: ['wissen', 'Wissensscheibe', 'Auf jedem dritten Feld steigt eine deiner Karten auf eine höhere Stufe.'],
   buendnis: ['buendnis', 'Bündniskarte', 'Dauerhafter Vorteil aus einem Freien Ort.'],
@@ -240,7 +240,7 @@ function hexHead(k, close = '') {
 function hexFacts(k, long) {
   const h = g.hex[k]; let out = '';
   const row = (ic, label, val, text) => { out += `<div class="fr">${v(ic)}<span>${label}</span><b>${val}</b>${long && text ? `<p>${text}</p>` : ''}</div>`; };
-  if (h.fog) { row('armee', 'Armee daneben lüftet ihn', '1 Schritt'); row('marker', 'Entdeckerlohn', '+1'); return out; }
+  if (h.fog) { row('schritt', 'Armee, Händler', 'letzter Schritt'); row('marker', 'Entdeckerlohn', '+1'); return out; }
   const nat = h.nat != null ? g.nats[h.nat] : null, town = h.town != null ? g.towns[h.town] : null, b = E.barbAt(g, k);
   const guard = pid => (E.armiesAt(g, k).some(a => a.pid === pid) ? E.ARMY_GUARD : 0);
   const rein = o => E.neighbors(g, k).filter(n => g.hex[n].owner === o && g.hex[n].rf).length;
@@ -295,6 +295,8 @@ function hexAction(k) {
     if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
     return Nn(E.diff(g, me.id, k, true) > r.reach ? `Zu schwierig, du kommst bis ${terrName(r.reach)}` : r.adj === 'city' ? 'Liegt nicht neben deiner Stadt' : 'Liegt nicht neben deinem Gebiet');
   }
+  const scout = (o, wer) => Y('nebel', `${o.cost > 1 ? `${plural(o.cost - 1, 'Feld', 'Felder')} ziehen, dann Nebel` : 'Nebel'} lüften, +1 Handelsmarker. Danach ist ${wer} fertig`);
+  if (r.type === 'handel' && ok && h.fog) return scout(E.traderInfo(g, me.id, r.sel, r).get(k), 'der Händler');
   if (r.type === 'handel' && ok) return h.town != null ? Y('marker', `Handeln: +2 auf ${tn(E.TOWNS[g.towns[h.town].def].type)} und Bündniskarte`) : h.city ? Y('marker', 'Handeln: +2 und Handelsabkommen') : Y('haendler', 'Händler hierher ziehen');
   if (r.type === 'bau' && r.mode === 'city') {
     if (ok) return Y('stadt', `Stadt gründen${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`);
@@ -309,7 +311,7 @@ function hexAction(k) {
     if (r.mode === 'reinforce') return Y('fest', 'Feld befestigen');
     if (r.mode === 'attack') return fight(r.base);
     const i = E.armyInfo(g, me.id, r.sel, r).get(k);
-    return i.kind === 'attack' ? fight(r.base) : i.kind === 'explore' ? Y('nebel', 'Nebel lüften, 1 Schritt') : Y('schritt', i.cost ? `Hierher ziehen, ${plural(i.cost, 'Schritt', 'Schritte')}` : 'Armee hier aufstellen');
+    return i.kind === 'attack' ? fight(r.base) : i.kind === 'explore' ? scout(i, 'die Armee') : Y('schritt', i.cost ? `Hierher ziehen, ${plural(i.cost, 'Schritt', 'Schritte')}` : 'Armee hier aufstellen');
   }
   return null;
 }
@@ -499,7 +501,7 @@ function renderDock() {
       say = `Wissen: ${r.adv} Felder auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small>`;
       B(v('wissen') + 'Vorrücken', 'go', 'pri'); B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0);
     } else if (r.type === 'handel') {
-      say = r.sel == null ? 'Handel: Wähle einen Händler.' : `Handel: Tippe das Ziel für Händler ${r.sel + 1}. <small>${r.range} Felder weit, Gelände bis ${terrName(r.maxD)}${r.water ? ', auch über Wasser' : ''}.${none ? ' Gerade ist nichts erreichbar.' : ''}</small>`;
+      say = r.sel == null ? 'Handel: Wähle einen Händler.' : `Handel: Tippe das Ziel für Händler ${r.sel + 1}. <small>${r.range} Felder weit, Gelände bis ${terrName(r.maxD)}${r.water ? ', auch über Wasser' : ''}.${g.x ? ' Hell: hinziehen und mit dem letzten Schritt den Nebel lüften.' : ''}${none ? ' Gerade ist nichts erreichbar.' : ''}</small>`;
       if (me.car.length > 1) me.car.forEach((c, i) => { if (!r.moved.includes(i)) B(`${v('haendler')}Händler ${i + 1}${c == null ? ' <small>(Lager)</small>' : ''}`, `pick:${i}`, i === r.sel ? 'pri' : ''); });
       B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0); B('Fertig', 'done');
     } else if (r.type === 'bau') {
@@ -519,7 +521,7 @@ function renderDock() {
       }
     } else if (r.type === 'wehr') {
       if (r.mode === 'army') {
-        say = r.sel == null ? 'Wehr: Wähle eine Armee.' : `Wehr: Armee ${r.sel + 1} hat noch ${plural(r.mp[r.sel], 'Schritt', 'Schritte')}. <small>Gelb ziehen, rot angreifen (Kampfwert ${r.base} plus Würfel), hell den Nebel lüften.${me.arm[r.sel] == null ? ' Sie startet in einer deiner Städte.' : ''}</small>`;
+        say = r.sel == null ? 'Wehr: Wähle eine Armee.' : `Wehr: Armee ${r.sel + 1} hat noch ${plural(r.mp[r.sel], 'Schritt', 'Schritte')}. <small>Gelb ziehen, rot angreifen (Kampfwert ${r.base} plus Würfel), hell hinziehen und mit dem letzten Schritt den Nebel lüften.${me.arm[r.sel] == null ? ' Sie startet in einer deiner Städte.' : ''}</small>`;
         if (me.arm.length > 1) me.arm.forEach((a, i) => B(`${v('armee')}Armee ${i + 1} <small>(${a == null ? 'Lager, ' : ''}${r.mp[i]})</small>`, `pick:${i}`, i === r.sel ? 'pri' : '', r.mp[i] <= 0));
         B('Fertig', 'done');
       }
@@ -646,9 +648,9 @@ function head(title, sub, badge) {
 const cardText = type => ({
   kultur: 'Lege Marker auf freie Felder und dehne so dein Gebiet aus. Das Gelände darf höchstens so schwierig sein wie der Platz der Karte. Marker auf Rohstofffeldern bringen dir den Rohstoff.',
   wissen: 'Rücke auf der Wissensscheibe vor. Auf bestimmten Feldern steigt eine deiner Fokuskarten auf eine höhere Stufe.',
-  handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.',
+  handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.' + (g.x ? ' Mit seinem letzten Schritt kann ein Händler auch den Nebel lüften. Das bringt 1 Handelsmarker, und er bleibt davor stehen.' : ''),
   bau: 'Gründe eine Stadt oder errichte ein Weltwunder. Für ein Wunder zählt: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.',
-  wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Neben einem Nebelfeld lüftet sie für 1 Schritt den Nebel.'
+  wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Mit ihrem letzten Schritt kann sie den Nebel lüften. Das bringt 1 Handelsmarker.'
     : 'Greife Plünderer, fremde Marker, Städte oder Freie Orte an, oder befestige eigene Marker. Befestigte Marker schützen sich und ihre Nachbarn.',
   land: 'Lege einen Bezirk auf einen eigenen Marker neben einer deiner Städte, oder befestige eigene Marker. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
 }[type]);
@@ -892,7 +894,7 @@ const SHEETS = {
 <li><b>Sieg:</b> Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.</li>
 <li><b>Sechs Karten:</b> Die Leiste hat die Plätze 1, 1, 2, 3, 4, 5. Neu ist <b>Landbau</b>: Bezirke anlegen oder Marker befestigen. Jeder Clan hat auf Stufe I eine Sonderkarte.</li>
 <li><b>Armeen:</b> Wehr bewegt Armeen statt aus der Ferne anzugreifen. Eine Armee zieht so viele Felder, wie der Platz zeigt, und startet in einer deiner Städte. Betritt sie ein gegnerisches Feld, wird gekämpft. Siegt sie, rückt sie ein; verliert sie, sammelt sie sich im Lager. Eine Armee gibt ihrem Feld +2 Schutz, und Plünderer meiden sie. Im Kampf darfst du für 1 Handelsmarker einmal neu würfeln.</li>
-<li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Eine Armee neben einem Nebelfeld lüftet ihn für 1 Schritt und bringt 1 Handelsmarker.</li>
+<li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Armeen und Händler können ihn lüften. Das kostet einen Schritt und ist immer der letzte: Wer 3 Felder weit kommt, zieht bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen und bringt 1 Handelsmarker. Vom Wasser aus geht es nicht.</li>
 <li><b>Festungen:</b> Sie liegen im Neuland und verteidigen sich mit 6. Wer eine einnimmt, besetzt sie als Stadt. Neben Festungen entstehen keine Städte, auf ihnen keine Marker.</li>
 <li><b>Bezirke:</b> Sie liegen auf eigenen Markern neben eigenen Städten, höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
 <li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>
