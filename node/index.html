@@ -387,6 +387,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .prog{display:flex;flex-wrap:wrap;gap:5px 14px}
 .card .btn:not(.pri):not(.red),.seat .btn:not(.pri){background:var(--panel)}
 .prow .kis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}
+.seat .kis{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}
+.seat.free{grid-template-columns:1fr auto auto}
 .prow .kis button{padding:8px 4px;font-size:14px}
 /* Clanbilder, Clanseite und Statistik */
 .cart{display:block;width:100%;height:100%}
@@ -586,10 +588,65 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .tonr input{width:100%;height:32px;margin:0;accent-color:var(--buoy);cursor:pointer} .tonr input:disabled{opacity:.4;cursor:default}
 .tonr output{text-align:right;color:var(--mist);font-variant-numeric:tabular-nums}
 /* Marker auf ausliegenden Weltwundern */
-.wc .alt{display:flex;align-items:center;gap:8px;color:var(--mist);font-size:13px;margin:8px 0}
+.wc .alt{display:flex;align-items:center;gap:8px;color:#3c5a60;font-weight:600;font-size:13px;margin:8px 0}
 .wc .alt span{display:flex;gap:4px}
-.wc .alt i{width:13px;height:13px;border-radius:50%;border:2px solid var(--mist)}
-.wc .alt i.on{background:#ffc83d;border-color:#ffc83d}
+.wc .alt i{width:13px;height:13px;border-radius:50%;border:2px solid #081c23}
+.wc .alt i.on{background:#ffc83d}
+
+/* Runde und Spielstand, Aufstieg, Bezirke */
+#when{padding:0;gap:0;align-items:stretch;overflow:hidden;background:rgba(8,28,35,.93);max-width:calc(100% - 66px)}
+#when small{display:block;font-size:11.5px;font-weight:600;color:var(--mist);line-height:1.1}
+#when button{display:flex;align-items:center;gap:13px;border:0;background:none;padding:7px 12px;text-align:left}
+#when button:hover{background:var(--raised)}
+#when .rd b{font-size:33px;font-weight:800;color:var(--buoy);display:block;line-height:.95}
+.sr{display:flex;align-items:center;gap:9px;margin-top:4px}
+.sr>span{display:flex;align-items:center;gap:3px}
+#when .sr b{font:800 17px/1 var(--body)}
+.sr i{font-style:normal;color:var(--mist);font-size:12.5px}
+#when .evs{border-left:2px solid var(--line);padding:6px 12px;display:grid;gap:3px;align-content:center;cursor:help}
+#when .evs .nx{background:none;padding:0;justify-content:start;font-size:15px;font-weight:700}
+.imfilm #when .evs{display:none}
+@media (max-width:899px){#when{flex-direction:column}#when button{padding:5px 10px 3px}#when .rd b{font-size:28px}#when .evs{border:0;padding:0 10px 6px;display:flex;align-items:center;gap:7px}#when .evs .nx{font-size:13.5px;height:20px}}
+.coached #toast{top:78px}@media (max-width:899px){.coached #toast{top:92px}}
+.strow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 12px;align-items:center;border:0;border-radius:11px;background:var(--raised);padding:9px 12px;text-align:left}
+.strow.on{box-shadow:0 0 0 2.5px var(--c)}
+.strow .crest{grid-row:1/3}
+.snm b{font-size:17px}.snm small{display:block;color:var(--mist);font-size:12.5px}
+.scd{display:flex;align-items:center;gap:4px}
+.scd i{width:14px;height:19px;border-radius:3px;box-shadow:inset 0 0 0 2px var(--mist);opacity:.5}
+.scd i.ok{background:var(--buoy);box-shadow:none;opacity:1}
+.scd b{font-size:19px;font-weight:800;margin-left:5px;font-variant-numeric:tabular-nums}
+.svl{grid-column:2/-1;display:flex;gap:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.svl span{display:flex;align-items:center;gap:4px}
+.evl{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.evl li{display:flex;gap:8px;align-items:center;background:var(--raised);border-radius:10px;padding:8px 9px;font-size:14px;line-height:1.25}
+.evl b{display:block;font-size:15.5px}
+.evl li.nx{box-shadow:inset 0 0 0 2px var(--buoy)}
+.evl svg{width:25px;height:25px;flex:none}.evl small{display:block;color:var(--mist);font-size:12px}
+#tip.up{width:290px}
+#tip.up .hx-h>svg{width:30px;height:30px;color:var(--foam)}
+.upl{font:800 17px/1 var(--body);background:var(--buoy);color:var(--ink);border-radius:7px;padding:5px 8px;white-space:nowrap}
+#tip.up .fr em{font-style:normal;font-weight:800;font-size:18px;background:var(--buoy);border-radius:6px;padding:0 6px}
+#tip.up .fr .hexi{width:21px;height:23px}
+#tip.up .weg{opacity:.62}
+.fc .ef .nu{background:var(--buoy);border-radius:5px;padding:0 3px;margin:0 -2px}
+.dsum{display:inline-flex;align-items:center;gap:2px;font-weight:700;font-size:13px}
+.dsum .hexi{width:17px;height:19px}.dsum em{font-style:normal;margin-left:3px}
+.dcard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;border:0;border-radius:12px;background:var(--raised);padding:9px 13px 9px 9px;text-align:left}
+.dcard:hover:not(:disabled){box-shadow:0 0 0 2.5px var(--buoy)}
+.dcard:disabled{opacity:.45;cursor:default}
+.dcard .em,.dgd .em{display:grid;place-items:center;width:46px;height:46px;border-radius:9px;background:var(--panel);color:var(--buoy)}
+.dcard .em svg{width:30px;height:30px}
+.dtx b{font:700 21px/1.1 var(--display);display:block}.dtx small{display:block;color:var(--mist);font-size:13.5px;line-height:1.3}.dtx strong{color:var(--foam)}
+.dy{display:grid;justify-items:end;gap:5px}.dy>span:first-child .v{width:25px;height:25px;margin-left:-5px}
+.dgd{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:7px}
+.dgd>div{display:flex;align-items:center;gap:10px;background:var(--raised);border-radius:10px;padding:6px 10px 6px 6px}
+.dgd>div>span:nth-child(2){flex:1;line-height:1.2}.dgd small{display:block;color:var(--mist);font-size:13px}
+.dgd .em{width:38px;height:38px}.dgd .em svg{width:24px;height:24px}
+.dgd .has{box-shadow:inset 0 0 0 2px var(--buoy)}.dgd .u-ok{width:18px;height:18px;color:var(--buoy);flex:none}
+.dad{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600}.dad .hexi{width:21px;height:24px}
+.distby{display:grid;gap:3px;border-top:1.5px solid rgba(8,28,35,.18);padding-top:7px}
+.distby div{display:grid;grid-template-columns:20px 1fr auto;gap:7px;align-items:center}.distby .v{width:18px;height:18px}
 
 </style>
 </head>
@@ -640,11 +697,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 
     <!-- Fokuskarten -->
     <symbol id="i-kultur" viewBox="0 0 24 24"><path d="M7 3.500C4 8 5 15.500 12 16.500 19 15.500 20 8 17 3.500M10 6v9.500M14 6v9.500M7 7h10" fill="none" stroke="currentColor" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 16.500V21M8 21h8" stroke="currentColor" stroke-width="2.300" stroke-linecap="round"/></symbol>
-    <symbol id="i-wissen" viewBox="0 0 24 24"><path d="M12 2l2.600 7.400L22 12l-7.400 2.600L12 22l-2.600-7.400L2 12l7.400-2.600z" fill="currentColor"/></symbol>
+    <symbol id="i-wissen" viewBox="0 0 24 24"><path d="M11 6.200C8.700 4.400 5.800 3.800 2 4v14.300c3.800-.2 6.700.4 9 2.200zM13 6.200c2.300-1.800 5.200-2.400 9-2.200v14.300c-3.800-.2-6.700.4-9 2.200z" fill="currentColor"/></symbol>
     <symbol id="i-handel" viewBox="0 0 24 24"><path d="M12 4v11M11 4.500C6.500 6 5 9.500 5.500 13.500H11zM13.500 5.500c3.500 1.500 5 4.500 4.500 8h-4.500z" fill="currentColor" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round"/><path d="M2.500 16h19c-1 3.500-3 5-5.500 5H8c-2.500 0-4.500-1.500-5.500-5z" fill="currentColor"/></symbol>
     <symbol id="i-bau" viewBox="0 0 24 24"><path d="M4.500 20.500l8.500-8.500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M9.500 6.500l4-4h4.500l4 4.500-4.500 4.500h-3z" fill="currentColor"/></symbol>
     <symbol id="i-land" viewBox="0 0 24 24"><path d="M12 21.500v-9.500M12 12c0-4.200 2.600-6.800 7.200-7.200 0 4.600-2.600 7.200-7.200 7.200zM12 15.500c0-3.200-2.100-5.300-6.200-5.700 0 3.700 2.100 5.700 6.200 5.700z" fill="currentColor" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-wehr" viewBox="0 0 24 24"><path d="M12 2.500l7.500 2.600v6.200c0 4.700-3.200 8.100-7.500 10.200-4.300-2.100-7.500-5.500-7.500-10.200V5.100z" fill="currentColor"/></symbol>
+    <symbol id="i-wehr" viewBox="0 0 24 24"><path d="M12 2.500c-5 0-8 3.600-8 8.500V20l5.500 1.500V14L7 12.500V10h10v2.500L14.500 14v7.500L20 20v-9c0-4.900-3-8.500-8-8.500z" fill="currentColor"/><path d="M12 10v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 
     <!-- Werte und Begriffe: zweifarbig, lesbar auf hellem und dunklem Grund -->
     <symbol id="v-marker" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500" fill="#ffc83d" stroke="#081c23" stroke-width="2"/><circle cx="12" cy="12" r="6.300" fill="none" stroke="#b9790a" stroke-width="1.300"/><path d="M9.500 9.500h5v5h-5z" fill="#081c23"/></symbol>
@@ -667,8 +724,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <symbol id="v-krone" viewBox="0 0 24 24"><path d="M3 19.500L2 7l5.500 4L12 3.500 16.500 11 22 7l-1 12.500z" fill="#ffc83d" stroke="#081c23" stroke-width="1.900" stroke-linejoin="round"/><path d="M4 16h16" stroke="#081c23" stroke-width="1.600"/></symbol>
     <symbol id="v-dorf" viewBox="0 0 24 24"><path d="M2 20.500v-7L6.500 9l4.500 4.500v7zM13 20.500v-7L17.500 9l4.500 4.500v7z" fill="#cc7650" stroke="#081c23" stroke-width="1.600" stroke-linejoin="round"/><path d="M7 21.500V10l5-5.500L17 10v11.500z" fill="#eef4ef" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/><path d="M10.300 21.500V16h3.400v5.500z" fill="#081c23"/></symbol>
     <symbol id="v-stufe" viewBox="0 0 24 24"><path d="M12 2.500l8 8h-4.500V15h-7v-4.500H4z" fill="#ffc83d" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/><path d="M8.500 17.500h7v4h-7z" fill="#ffc83d" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/></symbol>
-    <symbol id="v-wissen" viewBox="0 0 24 24"><path d="M12 1.500l2.900 7.600L22.500 12l-7.600 2.900L12 22.500l-2.900-7.600L1.500 12l7.600-2.900z" fill="#c9b6ff" stroke="#081c23" stroke-width="1.700" stroke-linejoin="round"/></symbol>
-    <symbol id="v-sieg" viewBox="0 0 24 24"><path d="M6 2.500v20" stroke="#081c23" stroke-width="3.200" stroke-linecap="round"/><path d="M6.500 3.500H21l-3.500 5 3.500 5H6.500z" fill="#ffc83d" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/></symbol>
+    <symbol id="v-wissen" viewBox="0 0 24 24"><path d="M12 6.200C9.500 4.300 6.200 3.500 2 3.800v14.800c4.200-.3 7.500.4 10 2.400 2.500-2 5.800-2.700 10-2.400V3.800c-4.200-.3-7.500.5-10 2.400z" fill="#c9b6ff" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/><path d="M12 6.200V21" stroke="#081c23" stroke-width="1.800"/><path d="M5 8.200q2.300 0 4.300.9M5 12.200q2.300 0 4.300.9M19 8.200q-2.300 0-4.300.9M19 12.200q-2.300 0-4.300.9" fill="none" stroke="#081c23" stroke-width="1.400" stroke-linecap="round"/></symbol>
+    <symbol id="v-sieg" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2.800" fill="#ffc83d" stroke="#081c23" stroke-width="1.900"/><path d="M8 12.300l3 3.200 5.200-6.500" fill="none" stroke="#081c23" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="v-nat" viewBox="0 0 32 32"><path d="M16 2l3 8.500 8-3.500-3.500 8L30 20l-8.600 1.200.6 8.800-6-6.400-6 6.400.6-8.800L2 20l6.500-5-3.500-8 8 3.500z" fill="#ffc83d" stroke="#081c23" stroke-width="2.200" stroke-linejoin="round"/></symbol>
     <symbol id="v-erschl" viewBox="0 0 24 24"><g stroke="#081c23" stroke-width="1.300" stroke-linejoin="round" fill="#a9d06b"><path d="M12 1l3 1.700v3.500L12 8 9 6.200V2.700zM12 16l3 1.700v3.500L12 23l-3-1.800v-3.500zM5 4.700l3 1.700V10l-3 1.700L2 10V6.400zM19 4.700l3 1.700V10l-3 1.700-3-1.700V6.400zM5 12.300l3 1.700v3.600l-3 1.700-3-1.700V14zM19 12.300l3 1.700v3.600l-3 1.700-3-1.700V14z"/></g><path d="M12 8.300l3.200 1.900v3.600L12 15.700l-3.200-1.900v-3.600z" fill="#eef4ef" stroke="#081c23" stroke-width="1.300"/></symbol>
 
@@ -883,7 +940,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 </div>
 <style>
 /* Spieleliste und Anmeldung */
-.login{display:grid;gap:8px} .login .fld{margin:0} .login small{color:var(--mist);font-size:13px;line-height:1.3}
+.login{display:grid;gap:8px} .login .fld{margin:0} .login .btn{padding:12px} .login .btn.alt{background:none;box-shadow:inset 0 0 0 1.5px var(--line)} .login small{color:var(--mist);font-size:13px;line-height:1.3}
 .mebar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15.5px;min-height:36px}
 .gcount{font:700 13px/1.5 var(--body);background:var(--raised);color:var(--mist);border-radius:99px;padding:1px 8px;vertical-align:3px}
 .gcard{display:grid;gap:8px} .gcard.mine{box-shadow:inset 0 0 0 2px var(--buoy)}
@@ -2953,24 +3010,25 @@ const ergebnis = a => (Array.isArray(a) ? a : []).slice(0, 5).filter(r => r && N
 
 return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis };
 })();
-/* Eiland – Tischregeln: Anmeldung per Benutzername, Plätze, eine Partie pro Person.
+/* Eiland – Tischregeln: Anmeldung mit Benutzername und Passwort, Plätze, eine Partie pro Person.
    Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
    Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
-   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
+   Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
 const EilandTische = (() => {
 'use strict';
-const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
+const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
-const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY;
+const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
-const HTTP = { name: 409, partie: 409, voll: 409, stand: 409, anmelden: 401, verboten: 403, weg: 404, viele: 507 };
+const HTTP = { name: 409, konto: 404, passwort: 403, warten: 429, partie: 409, voll: 409, stand: 409, anmelden: 401, verboten: 403, weg: 404, viele: 507 };
 function fail(code, text, extra) { throw Object.assign(new Error(text), { code, extra }); }
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const copy = o => JSON.parse(JSON.stringify(o));
@@ -2984,6 +3042,47 @@ function cleanName(raw) {
   return name;
 }
 const nameKey = name => name.toLowerCase();
+
+// ---------- Passwörter ----------
+/* Gespeichert wird nie das Passwort, nur „pbkdf2$Runden$Salz$Hash“. Mehr als 100000 Runden lässt die Cloudflare-Laufzeit nicht zu. */
+const RUNDEN = 100000, HEX = '0123456789abcdef';
+const cleanPw = raw => (typeof raw === 'string' && raw.length <= 200 ? raw.normalize('NFKC') : '');
+async function hashPw(pw, salz, runden) {
+  const enc = new TextEncoder(), c = globalThis.crypto.subtle, key = await c.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await c.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salz), iterations: runden }, key, 256);
+  return `pbkdf2$${runden}$${salz}$${Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('')}`;
+}
+async function okPw(pw, soll) {
+  const t = soll.split('$'), ist = await hashPw(pw, t[2], +t[1]);
+  let d = ist.length ^ soll.length; for (let i = 0; i < soll.length; i++) d |= ist.charCodeAt(i) ^ soll.charCodeAt(i);      // vergleicht immer alles, damit die Dauer nichts verrät
+  return d === 0;
+}
+// Wer raten will, wird je Name gebremst: nach 8 Fehlversuchen eine Minute Pause.
+const fehl = new Map();
+function bremse(key, now) {
+  const f = fehl.get(key);
+  if (f && now - f.at > 6e4) fehl.delete(key);
+  else if (f && f.n >= 8) fail('warten', 'Zu viele Fehlversuche. Bitte warte eine Minute.');
+}
+function fehlversuch(key, now) {
+  if (fehl.size > 2000) for (const [k, f] of fehl) if (now - f.at > 6e4) fehl.delete(k);
+  const f = fehl.get(key); fehl.set(key, { n: (f ? f.n : 0) + 1, at: now });
+}
+/** Rechnet vorab, was dauert. route() läuft danach in einem Stück und prüft, dass sich das Konto inzwischen nicht geändert hat. */
+async function vorab(db, { method, parts, body, now }) {
+  if (parts[0] !== 'me' || method !== 'POST' || !isObj(body)) return null;
+  const key = nameKey(cleanName(body.name)), pw = cleanPw(body.pw);
+  if (body.neu === true) {
+    if (pw.length < 6) fail('eingabe', 'Das Passwort braucht mindestens 6 Zeichen.');
+    return { hash: await hashPw(pw, random(32, HEX), RUNDEN) };
+  }
+  const u = db.userByKey(key);
+  if (!u || !u.pw) return null;
+  bremse(key, now); fehlversuch(key, now);                 // zählt zuerst als Fehlversuch, damit gleichzeitige Anfragen nicht an der Bremse vorbeikommen
+  const ok = await okPw(pw, u.pw);
+  if (ok) fehl.delete(key);
+  return { soll: u.pw, ok };
+}
 
 // ---------- Plätze ----------
 const sits = (m, uid) => m.seats.some(s => s && s.uid === uid);
@@ -3026,7 +3125,7 @@ function act(meta, a, user, now) {
       break;
     }
     case 'clan': {
-      const s = m.seats.find(o => o && o.uid === user.id);
+      const s = host && Number.isInteger(i) && m.seats[i] && m.seats[i].ki ? m.seats[i] : m.seats.find(o => o && o.uid === user.id);      // die Tischleitung wählt auch für die KI
       if (!s || m.status !== 'lobby') fail('verboten', 'Den Clan wählst du an deinem Platz, bevor die Partie beginnt.');
       if (!CLANS.includes(a.clan)) fail('eingabe', 'Diesen Clan gibt es nicht.');
       if (m.seats.some(o => o && o !== s && o.clan === a.clan)) fail('voll', 'Dieser Clan ist schon vergeben.');
@@ -3044,7 +3143,18 @@ function act(meta, a, user, now) {
     case 'takeover': {
       if (!host || m.status !== 'play') fail('verboten', 'Nur wer den Tisch leitet, übernimmt fremde Plätze.');
       if (!Number.isInteger(i) || !m.seats[i]) fail('eingabe', 'Diesen Platz gibt es nicht.');
-      m.seats[i].uid = user.id;
+      m.seats[i].uid = user.id; delete m.seats[i].ki;
+      break;
+    }
+    case 'ki': {      // KI-Gegner setzen, Stufe ändern oder (stufe 0) entfernen; in laufender Partie nur auf Plätzen, die niemand mehr hat
+      if (!host) fail('verboten', 'KI-Gegner setzt nur, wer den Tisch leitet.');
+      if (m.status === 'over') fail('stand', 'Diese Partie ist schon zu Ende.');
+      if (!Number.isInteger(i) || i < 0 || i >= m.seats.length || ![0, 1, 2, 3].includes(a.stufe)) fail('eingabe', 'Diesen KI-Gegner gibt es nicht.');
+      const s = m.seats[i], lobby = m.status === 'lobby';
+      if (!(s ? s.ki || s.uid === FREI : lobby)) fail('voll', 'Der Platz ist gerade vergeben worden.');
+      if (!a.stufe) { if (s && s.ki) { if (lobby) m.seats[i] = null; else m.seats[i] = { uid: FREI, name: '', clan: s.clan }; } break; }
+      const used = m.seats.filter(Boolean).map(o => o.clan);
+      m.seats[i] = { uid: KI, name: '', clan: s ? s.clan : CLANS.find(c => !used.includes(c)), ki: a.stufe };
       break;
     }
     case 'dissolve': {
@@ -3092,9 +3202,8 @@ function bestenliste(db, uid) {
   const all = R.ordnen(db.ruhmAlle().map(b => R.bilanz(b))), i = all.findIndex(b => b.id === uid);
   return { n: all.length, top: all.slice(0, TOP), ich: i < 0 ? null : { platz: i + 1, b: all[i] } };
 }
-/** Neuer Name oder neue Anmeldung: Die Bilanz zieht mit, wenn der alte Schlüssel beweist, dass es dieselbe Person ist. */
+/** Neues Konto unter einem früheren Namen: Die Bilanz zieht mit, wenn der alte Schlüssel beweist, dass es dieselbe Person ist. */
 function umziehen(db, b, u) {
-  if (!b) return;
   db.dropRuhm(b.id);
   db.saveRuhm(R.bilanz(b, u.id, u.name), u.token);
 }
@@ -3103,42 +3212,54 @@ function umziehen(db, b, u) {
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
    db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
          ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token), dropRuhm(id) }
-   Alles läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
+   Nur das Passwort wird vorab gerechnet. route() läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
-function handle(db, req) {
-  try { return route(db, req); }
+async function handle(db, req) {
+  try { return route(db, Object.assign({}, req, { probe: await vorab(db, req) })); }
   catch (e) { if (!e || !e.code) throw e; return { status: HTTP[e.code] || 400, body: Object.assign({ error: e.code, text: e.message }, e.extra) }; }
 }
-function route(db, { method, parts, body, token, now }) {
+function route(db, { method, parts, body, token, now, probe }) {
   const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
   if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
-  const user = () => found || fail('anmelden', 'Bitte melde dich mit einem Namen an.');
+  const user = () => found || fail('anmelden', 'Bitte melde dich an.');
   const own = u => { const t = ownTable(db.metas(), u.id); return t && !expired(t, now) ? t.code : null; };
-  const pub = u => ({ id: u.id, name: u.name, table: own(u) });
+  const pub = u => ({ id: u.id, name: u.name, pw: !!u.pw, table: own(u) });
 
   if (parts[0] === 'me') {
     if (method === 'GET') return { status: 200, body: pub(user()) };
     if (method === 'POST') {
       const name = cleanName(body && body.name), key = nameKey(name), old = db.userByKey(key);
-      if (found && found.key === key) return { status: 200, body: Object.assign(pub(found), { token: found.token }) };
-      if (found && own(found)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du den Namen wechseln.', { code: own(found) });
+      const drin = (u, status) => ({ status, body: Object.assign(pub(u), { token: u.token }) });
+      if (typeof body.pw !== 'string') fail('eingabe', 'Eiland hat jetzt Passwörter. Bitte lade die Seite neu.');
+      if (body.neu !== true) {
+        if (!old) fail('konto', `Ein Konto „${name}“ gibt es nicht. Leg es mit „Neues Konto“ an.`);
+        if (!old.pw) fail('passwort', `„${old.name}“ hat noch kein Passwort. Leg es in dem Browser fest, in dem du den Namen benutzt.`);
+        if (!probe || probe.soll !== old.pw || !probe.ok) fail('passwort', 'Name oder Passwort stimmt nicht.');
+        old.seen = now; db.saveUser(old);
+        return drin(old, 200);
+      }
+      const alt = typeof body.alt === 'string' && body.alt.length === 32 ? body.alt : null;
+      if (old && !old.pw && ((found && found.id === old.id) || alt === old.token)) {      // Name aus der Zeit vor den Passwörtern: Kennung, Platz und Ruhm bleiben
+        old.pw = probe.hash; old.seen = now; db.saveUser(old);
+        return drin(old, 200);
+      }
       if (old) {
-        if (now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
+        if (old.pw || now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
         db.dropUser(old.id);
       }
       if (db.userCount() >= MAX_USERS) {
-        for (const u of db.users()) if (now - u.seen > NAME_IDLE && !own(u)) db.dropUser(u.id);
-        if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade sind zu viele Spieler angemeldet.');
+        for (const u of db.users()) if (now - u.seen > (u.pw ? KONTO_IDLE : NAME_IDLE) && !own(u)) db.dropUser(u.id);
+        if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade gibt es zu viele Konten.');
       }
-      const u = { id: 'n-' + random(16, '0123456789abcdef'), name, key, token: random(32, '0123456789abcdef'), seen: now };
-      const alt = body.alt, frueher = found ? db.ruhm(found.id) : typeof alt === 'string' && alt.length === 32 ? db.ruhmByToken(alt) : null;
-      if (found) db.dropUser(found.id);
+      const u = { id: 'n-' + random(16, HEX), name, key, token: random(32, HEX), seen: now, pw: probe.hash };
+      const frueher = alt ? db.ruhmByToken(alt) : null;
       db.saveUser(u);
-      if (frueher && (found || (nameKey(frueher.name) === key && !db.user(frueher.id)))) umziehen(db, frueher, u);
-      return { status: 201, body: Object.assign(pub(u), { token: u.token }) };
+      if (frueher && nameKey(frueher.name) === key && !db.user(frueher.id)) umziehen(db, frueher, u);
+      return drin(u, 201);
     }
     if (method === 'DELETE') {
       const u = user();
+      if (u.pw) return { status: 200, body: { ok: true } };      // das Konto bleibt, der Browser vergisst nur den Schlüssel
       if (own(u)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du dich abmelden.', { code: own(u) });
       db.dropUser(u.id);
       return { status: 200, body: { ok: true } };
@@ -3188,7 +3309,7 @@ function route(db, { method, parts, body, token, now }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FREI, KI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 /* Eiland – Sync-Schicht für das Spiel an mehreren Geräten.
    Ein Tisch besteht aus zwei Dokumenten:
@@ -3197,7 +3318,7 @@ return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertF
    Zwei austauschbare Anschlüsse liefern dieselbe Schnittstelle:
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
-   Schnittstelle: { kind, me: {id, name} | null, uid, canWrite, login(name), logout(), list(cb, err), watch(code, cb, err),
+   Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
                     create({x, n}), act(code, aktion), putState(code, st), ruhm() (Bestenliste, nur beim Server) }
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -3349,7 +3470,8 @@ function cleanMeta(m) {
     if (!s || typeof s.uid !== 'string' || !s.uid) return null;
     const clan = E.CLANS[s.clan] && !used.has(s.clan) ? s.clan : Object.keys(E.CLANS).find(c => !used.has(c));
     used.add(clan);
-    return { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan };
+    const seat = { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan }, ki = s.uid === T.KI ? int(s.ki, 1, 3, 2) : 0;
+    return ki ? Object.assign(seat, { ki }) : seat;
   });
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm) };
 }
@@ -3374,7 +3496,8 @@ async function claudeBackend() {
   const metas = async () => (await db.collection('tables').orderBy('at', 'desc').limit(100).get()).docs.filter(d => d.exists).map(d => cleanMeta(d.data())).filter(m => m && !T.expired(m, Date.now()));
   const drop = async code => { await stateRef(code).delete(); await metaRef(code).delete(); };
   return {
-    kind: 'claude', canWrite: can !== false,
+    kind: 'claude',      // hier meldet Claude die Leute an, ein Passwort gibt es nicht
+    canWrite: can !== false,
     get me() { return me; }, get uid() { return me && me.id; },
     async login(name) { me = { id: String(uid), name: T.cleanName(name) }; keep.set('eiland.name', me.name); },
     async logout() {
@@ -3449,9 +3572,10 @@ async function serverBackend() {
     ws = j.ws === true;                           // Cloudflare meldet Änderungen per WebSocket, der Node-Server per Server-Sent Events
   } catch (_) { return null; }
   let token = keep.get('eiland.token'), me = null;
-  // Schlüssel früherer Anmeldungen je Name: Wer sich ab- und wieder anmeldet, behält damit Ruhm und Erfolge.
+  // Schlüssel von Namen ohne Passwort: Wer unter so einem Namen ein Konto anlegt, behält damit Ruhm und Erfolge.
   const alte = () => { try { const o = JSON.parse(keep.get('eiland.schluessel') || '[]'); return Array.isArray(o) ? o.filter(Array.isArray) : []; } catch (_) { return []; } };
-  const merke = () => { const k = T.nameKey(me.name); keep.set('eiland.schluessel', JSON.stringify([[k, token], ...alte().filter(x => x[0] !== k)].slice(0, 8))); };
+  const ohne = k => alte().filter(x => x[0] !== k);
+  const merke = () => { const k = T.nameKey(me.name); keep.set('eiland.schluessel', JSON.stringify((me.pw ? ohne(k) : [[k, token], ...ohne(k)]).slice(0, 8))); };
   const req = async (method, path, body) => {
     const headers = {};
     if (body) headers['content-type'] = 'application/json';
@@ -3486,7 +3610,11 @@ async function serverBackend() {
   return {
     kind: 'server', canWrite: true,
     get me() { return me; }, get uid() { return me && me.id; },
-    async login(name) { const alt = alte().find(x => x[0] === T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim())), r = await req('POST', '/me', { name, alt: alt ? alt[1] : undefined }); token = r.token; me = { id: r.id, name: r.name }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke(); },
+    async login(name, pw, neu) {
+      const k = T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim()), alt = neu ? alte().find(x => x[0] === k) : null;
+      const r = await req('POST', '/me', { name, pw, neu: neu === true, alt: alt ? alt[1] : undefined });
+      token = r.token; me = { id: r.id, name: r.name, pw: r.pw }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke();
+    },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null })); },
@@ -8877,8 +9005,8 @@ const store = {
   set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} },
 };
 const seatOf = pid => (net.meta && net.meta.seats[pid]) || null;
-/** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. KI-Gegner gibt es nur in Partien an einem Gerät. */
-const kiOf = pid => (!net.code && g && g.players[pid] && EilandKI.LEVELS[g.players[pid].ki] ? g.players[pid].ki : 0);
+/** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. Online steht sie am Tisch, sonst im Spielstand. */
+const kiOf = pid => { const s = net.code ? seatOf(pid) : g && g.players[pid]; return s && EilandKI.LEVELS[s.ki] ? s.ki : 0; };
 /** Gehört dieser Platz zu diesem Gerät? An einem Gerät gehören alle Menschen dazu. */
 const isMine = pid => (net.code ? !!(net.be && seatOf(pid) && seatOf(pid).uid === net.be.uid) : !kiOf(pid));
 /** Darf dieses Gerät gerade handeln? */
@@ -8921,15 +9049,19 @@ const GLOSS = {
   prod: ['prod', 'Produktion', 'Muss die Kosten eines Weltwunders erreichen: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.'],
   armee: ['armee', 'Armee', 'Zieht über Land und kämpft. Gibt ihrem Feld +2 Schutz.'],
   haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit. In Neuland lüftet er auch den Nebel.'],
-  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker: 1, plus 1 je passendem Nachbarfeld, höchstens 3.'],
+  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker auf eine bestimmte Karte: 1, plus 1 je passendem Nachbarfeld, höchstens 3.'],
   stadt: ['stadt', 'Stadt', 'Mittelpunkt deines Gebiets. Darf nie neben einer anderen Stadt oder einem Freien Ort stehen.'],
-  wunder: ['wunder', 'Weltwunder', 'Steht in einer Stadt und wirkt dauerhaft. Jede Stadt trägt höchstens eines.'],
+  wunder: ['wunder', 'Weltwunder', 'Steht in einer Stadt und wirkt dauerhaft. Jede Stadt trägt höchstens eines. Ausliegende werden alle 3 Runden 1 günstiger und gehen beim 2. Mal aus dem Spiel.'],
   ort: ['dorf', 'Freier Ort', 'Ein Händler bekommt hier 2 Handelsmarker und die Bündniskarte. Lässt sich auch erobern.'],
   fest: ['fest', 'Befestigung', 'Befestigte Marker haben +1 Schutz, schützen Nachbarn und halten Plünderer einmal auf.'],
   nebel: ['nebel', 'Nebel', 'Unentdecktes Gebiet. Armeen und Händler lüften ihn mit ihrem letzten Schritt und bringen 1 Handelsmarker.'],
   barb: ['p-barb', 'Plünderer', 'Ziehen am Rundenende. Sie überrennen Marker, Händler und Städte.'],
   scheibe: ['wissen', 'Wissensscheibe', 'Auf jedem dritten Feld steigt eine deiner Karten auf eine höhere Stufe.'],
   buendnis: ['buendnis', 'Bündniskarte', 'Dauerhafter Vorteil aus einem Freien Ort.'],
+  ev_zug: ['p-barb', 'Plünderer ziehen', 'Ereignis am Rundenende: Alle Plünderer ziehen ein Feld in eine gewürfelte Richtung und überrennen Unbefestigtes.'],
+  ev_markt: ['marker', 'Markttag', 'Ereignis am Rundenende: Jeder Clan bekommt 1 Handelsmarker, dazu weitere durch erschlossene Städte, Handelsabkommen und Bezirke.'],
+  ev_rueck: ['p-camp', 'Plünderer kehren zurück', 'Ereignis am Rundenende: Vertriebene Plünderer tauchen in ihren Lagern wieder auf.'],
+  ev_regierung: ['krone', 'Regierungswechsel', 'Ereignis am Rundenende: Jeder Clan darf eine Regierungsform ausrufen. Ihre Karte wirkt dann einen Platz stärker.'],
   rohstoff: ['r-bernstein', 'Rohstoff', 'Zählt +2 Produktion für ein passendes Weltwunder.'],
 };
 const KW = [['marker', 'Handelsmarkern?'], ['wunder', 'Weltwundern?'], ['scheibe', 'Wissensscheibe'], ['buendnis', 'Bündniskarten?'], ['ort', 'Freie[rn]? Orte?n?'], ['barb', 'Plünderern?'], ['kampf', 'Kampfwert'], ['prod', 'Produktion'],
@@ -9041,7 +9173,7 @@ function hoverHex(k) {
   c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); c.removeAttribute('display');
   const t = $('tip'), a = hexAction(k);
   svg.classList.toggle('go', !!(a && a.ok)); $('brett').classList.toggle('go', !!(a && a.ok));
-  t.className = ''; t.innerHTML = hexHead(k) + `<div class="hx-b">${hexFacts(k, false)}${reachBy(k)}${a ? `<div class="act${a.ok ? a.atk ? ' atk' : '' : ' no'}">${a.icon ? v(a.icon) : ''}<span>${a.text}</span></div>` : ''}</div>`;
+  t.className = ''; t.innerHTML = hexHead(k) + `<div class="hx-b">${hexFacts(k, false)}${reachBy(k)}${distBy(k)}${a ? `<div class="act${a.ok ? a.atk ? ' atk' : '' : ' no'}">${a.icon ? v(a.icon) : ''}<span>${a.text}</span></div>` : ''}</div>`;
   t.hidden = false; placeTip(...tipXY);
 }
 /** Zeigt auf der Karte, welche Felder eine Fokuskarte gerade erreichen würde. */
@@ -9069,7 +9201,7 @@ function glossTip(id, x, y) {
 document.addEventListener('pointermove', e => {
   if (e.pointerType === 'touch') return;
   const gl = e.target.closest && e.target.closest('[data-gl]'), fc = e.target.closest && e.target.closest('#row .fc');
-  if (gl) glossTip(gl.dataset.gl, e.clientX, e.clientY); else if (!$('tip').hidden && $('tip').className === 'gl') hideTip();
+  if (gl) glossTip(gl.dataset.gl, e.clientX, e.clientY); else if (fc && upNow()) upTip(fc.dataset.t, fc); else if (!$('tip').hidden && /^(gl|up)$/.test($('tip').className)) hideTip();
   ghost(fc && !preview && mine() && g.phase === 'choose' && $('sheet').hidden ? fc.dataset.t : null);
   const tc = $('sheet').hidden ? null : document.querySelector('.tc');
   if (tc && !calm()) {      // die große Karte neigt sich zum Zeiger
@@ -9117,7 +9249,7 @@ function hexFacts(k, long) {
     row('schutz', 'Schutz', h.city.cap ? 'fällt nie' : dice(2 * E.TERRAIN[h.t].d + rein(o) + E.mods(g, o).defense + guard(o)), h.city.cap ? `Schutz ${2 * E.TERRAIN[h.t].d + rein(o) + E.mods(g, o).defense + guard(o)} plus Würfel. Ein Sieg kostet die Hauptstadt 2 Handelsmarker, erobert wird sie nie.` : '');
   }
   if (h.owner != null) {
-    if (h.dist) row('bezirk', `Markttag, auf ${tn(h.dist)}`, `+${E.districtYield(g, k, h.dist)}`, `Zählt angrenzend: ${E.DISTRICTS[h.dist].adj}.`);
+    if (h.dist) { row('i-' + h.dist, `Je Markttag auf ${tn(h.dist)}`, v('marker').repeat(E.districtYield(g, k, h.dist)), `Diese Handelsmarker zählen je +1, wenn du ${tn(h.dist)} ausspielst.`); out += `<div class="fr"><i></i><span>Rechnung</span><b>${distSum(k, h.dist)}</b></div>`; }
     if (h.rf) row('fest', 'Befestigt', '', 'Hält Plünderer einmal auf und schützt die Nachbarfelder.');
     row('schutz', 'Schutz', dice(E.diff(g, 0, k, false) + (h.rf ? 1 : 0) + rein(h.owner) + E.mods(g, h.owner).defense + guard(h.owner)));
   }
@@ -9136,6 +9268,13 @@ function reachBy(k) {
   const p = E.cur(g), m = E.mods(g, p.id);
   const list = p.row.filter(t => t === 'kultur' || t === 'bau' || t === 'handel').map(t => [t, E.slotOf(g, p, t) + (t === 'kultur' ? m.cultureReach + E.cardDef(g, p, t).ease : 0) >= E.diff(g, p.id, k, t !== 'handel') && !(t === 'bau' && h.nat != null)]);
   return `<div class="reachby"><em>Stark genug sind</em>${list.map(([t, ok]) => `<i class="${ok ? '' : 'no'}" title="${tn(t)}">${icon('i-' + t)}</i>`).join('')}</div>`;
+}
+/** Beim Anlegen eines Bezirks: was jede Art auf diesem Feld bringen würde. */
+function distBy(k) {
+  const r = g.res;
+  if (!mine() || g.phase !== 'resolve' || !r || r.type !== 'land' || r.mode !== 'district' || !E.hexOptions(g).includes(k)) return '';
+  const free = distFree(k);
+  return `<div class="distby">${Object.keys(E.DISTRICTS).filter(d => free.includes(d)).map(d => `<div>${v('i-' + d)}<span>${E.DISTRICTS[d].name}</span><b>${v('marker').repeat(E.districtYield(g, k, d))}</b></div>`).join('')}</div>`;
 }
 /** Was ein Klick auf dieses Feld jetzt bewirkt, oder warum er nichts bewirkt. */
 function hexAction(k) {
@@ -9269,12 +9408,13 @@ function tapHex(k) {
 }
 
 // ---------- Kopf und Fokusleiste ----------
+const punkte = p => p.done.filter(Boolean).length;
 function renderTop() {
   if (filmFremd()) return;
   const a = preview || g.rundenende ? -1 : E.actor(g);
   $('chips').innerHTML = g.players.map(p => `<button class="chip${p.id === a ? ' on' : ''}" data-do="player:${p.id}" style="--c:${col(p.id)}">${crestOf(p.id)}<span><span class="nm">${esc(p.name)}</span><span class="pips" role="img" aria-label="${p.done.filter(Boolean).length} von ${p.done.length} Siegkarten erfüllt">${p.done.map(d => `<i class="${d ? 'ok' : ''}"></i>`).join('')}</span></span>${net.code && isMine(p.id) ? '<small class="du">du</small>' : kiOf(p.id) ? '<small class="du">KI</small>' : ''}<span class="st"><span title="Städte">${v('stadt', 'Städte')}${E.cityKeys(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')}${E.friendlyKeys(g, p.id).length}</span></span></button>`).join('');
-  const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]);
-  $('when').innerHTML = `<b>Runde ${g.round}</b><span class="evs" title="Ereignisse am Ende der nächsten Runden">${evs.map((e, i) => `<i class="${i ? '' : 'nx'}" title="${E.EVENT_NAME[e]}">${icon(EV_ICON[e])}${i ? '' : E.EVENT_NAME[e]}</i>`).join('')}</span>${net.code && net.live ? `<span>Tisch ${net.code}</span>` : ''}`;
+  const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = [seq[g.ev % seq.length]];
+  $('when').innerHTML = `<button data-do="sheet:stand" title="Spielstand öffnen"><span class="rd"><small>Runde</small><b>${g.round}</b></span><span class="sd"><small>Spielstand${net.code && net.live ? `, Tisch ${net.code}` : ''}</small><span class="sr">${g.players.map(p => `<span title="${pname(p.id)}: ${punkte(p)} von ${g.need} Siegkarten">${crestOf(p.id, 'sm')}<b>${punkte(p)}</b></span>`).join('')}<i>von ${g.need}</i></span></span></button><span class="evs" data-gl="ev_${evs[0]}"><small>Am Ende dieser Runde</small><i class="nx">${icon(EV_ICON[evs[0]])}${E.EVENT_NAME[evs[0]]}</i></span>`;
 }
 function canUndo() {
   return !!undo && !preview && !g.locked && undoKey === g.round + ':' + g.turn && ['resolve', 'confirm', 'token', 'upgrade'].includes(g.phase) && E.actor(g) === E.cur(g).id && mine();
@@ -9299,11 +9439,50 @@ const levelBits = {
   wehr: c => g.x ? [['armee', c.armies], ...(c.march ? [['schritt', '+' + c.march]] : []), ['kampf', '+' + c.bonus]] : [['reich', c.attacks], ['kampf', '+' + c.bonus]],
   land: c => [['bezirk', c.n], ['fest', '+' + c.reinforce], ...(c.instant ? [['marker', '']] : [])],
 };
+/** Was sich ändert, wenn eine Karte auf Stufe `to` steigt: [{ i|t, l, a: vorher, b: nachher }]; a null = neu, b null = entfällt. */
+function gains(type, p, to) {
+  const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [type]: to }) });
+  if (q.arm && type === 'wehr') q.arm = Array.from({ length: Math.max(p.arm.length, E.CARDS.wehr[to - 1].armies) }, () => null);
+  const id = e => (e.t ? 'gelaende' : e.i), from = effects(type, p), then = effects(type, q), out = [];
+  then.forEach(e => {
+    const o = from.find(x => id(x) === id(e));
+    if (!o) out.push({ i: e.i, t: e.t, l: e.l, a: null, b: e.n });
+    else if (o.n !== e.n || o.l !== e.l) out.push({ i: e.i, t: e.t, l: e.l, a: o.n !== e.n ? o.n : undefined, b: e.n });
+  });
+  from.forEach(o => { if (!then.some(e => id(e) === id(o))) out.push({ i: o.i, t: o.t, l: o.l, a: o.n, b: null }); });
+  if (type === 'land' && E.CARDS.land[to - 1].instant && !E.cardDef(g, p, type).instant) out.push({ i: 'marker', l: 'Neue Bezirke zahlen sofort aus', a: null });
+  return out;
+}
+/** Welche Stufe das Vorrücken um n Felder bringt: { lvl, at, now }. */
+function nextTech(p, n) {
+  let t = p.tech;
+  for (let i = 1; i <= 24; i++) { t = t >= 24 ? E.TECH_LOOP : t + 1; if (E.TECH[t]) return { lvl: E.TECH[t], at: t, now: i <= n }; }
+  return null;
+}
+/** Vorschau auf den Aufstieg beim Zeigen auf eine Fokuskarte, solange geforscht oder aufgestiegen wird. */
+function upTip(type, el) {
+  const p = g.players[viewPid()], up = g.phase === 'upgrade', nt = up ? { lvl: g.queue[0].level, now: true } : nextTech(p, g.res.adv), t = $('tip');
+  if (!nt) return;
+  const lvl = p.lvl[type], ok = lvl < nt.lvl, key = `${type}${nt.lvl}${nt.now}${lvl}`;
+  hoverK = null;
+  if (t.className !== 'up' || t.dataset.k !== key) {
+    const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [type]: nt.lvl }) }), list = ok ? gains(type, p, nt.lvl) : [];
+    t.className = 'up'; t.dataset.k = key;
+    t.innerHTML = `<div class="hx-h dk" style="--t:var(--raised)">${icon('i-' + type)}<div style="min-width:0;flex:1"><b>${tn(type)}</b><small>${ok ? E.cardDef(g, q, type).name : E.cardDef(g, p, type).name}</small></div><span class="upl">${E.ROMAN[lvl]}${ok ? ` › ${E.ROMAN[nt.lvl]}` : ''}</span></div>
+<div class="hx-b">${ok ? list.map(e => `<div class="fr${e.b === null ? ' weg' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span><b>${e.b === null || e.b == null ? '' : e.a != null ? `${e.a} › <em>${e.b}</em>` : `<em>${e.b}</em>`}</b></div>`).join('') || '<div>Keine Änderung.</div>' : `<div>Steht schon auf Stufe ${E.ROMAN[lvl]}. Dieser Aufstieg bringt ihr nichts.</div>`}
+${up ? (ok ? `<div class="act">${v('stufe')}<span>Klicken: auf Stufe ${E.ROMAN[nt.lvl]} heben</span></div>` : '') : `<div class="act no"><span>${nt.now ? `Beim Vorrücken erreichst du Feld ${nt.at} und darfst eine Karte auf Stufe ${E.ROMAN[nt.lvl]} heben.` : `Den Aufstieg gibt es erst auf Feld ${nt.at}, dafür reicht dieser Zug nicht.`}</span></div>`}</div>`;
+  }
+  t.hidden = false;
+  const b = el.getBoundingClientRect(), w = t.offsetWidth;      // über der Karte, damit die Nachbarkarten frei bleiben
+  t.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2)))}px,${Math.round(Math.max(8, b.top - t.offsetHeight - 14))}px)`;
+}
+const upNow = () => !preview && !film && mine() && $('sheet').hidden && (g.phase === 'upgrade' || (g.phase === 'resolve' && g.res && g.res.type === 'wissen'));
 const coins = (n, cap) => Array.from({ length: cap }, (_, j) => (j < n ? v('marker') : '<i></i>')).join('');
 /** Vorderseite einer Fokuskarte, wie sie in der Leiste liegt. */
 function cardFace(p, type, o = {}) {
   const raw = E.rawSlot(g, p, type), lvl = p.lvl[type], c = E.cardDef(g, p, type), cap = E.tokenCap(g, p.id), gov = p.gov === type;
-  const ef = effects(type, p).filter(e => !e.x && e.n != null).map(e => `<span>${v(e.i)}${e.n}</span>`).join('');
+  const neu = o.to ? gains(type, p, o.to) : [];
+  const ef = effects(type, p).filter(e => !e.x && e.n != null).map(e => { const d = neu.find(x => x.i === e.i && x.b != null && x.a != null); return `<span${d ? ' class="nu"' : ''}>${v(e.i)}${d ? `${d.a}›${d.b}` : e.n}</span>`; }).join('');
   return `<${o.tag || 'div'} class="fc s${raw} ${o.cls || ''}" data-t="${type}"${o.attr || ''}><span class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${gov ? '<i class="gv">+1</i>' : ''}</span><span class="lvl${o.up ? ' up' : ''}">${o.up || E.ROMAN[lvl]}</span></span><span class="bd"><span class="ty">${icon('i-' + type)}<span>${E.TYPE_NAME[type]}</span></span><span class="nm">${c.name}</span><span class="ef">${ef}</span><span class="tk">${coins(p.tok[type], cap)}</span></span></${o.tag || 'div'}>`;
 }
 let dealt = null;
@@ -9316,14 +9495,14 @@ function renderDock() {
   if (dealt && dealt.pid === pid) box.querySelectorAll('.fc').forEach(el => { old[el.dataset.t] = el.getBoundingClientRect().left; });
   box.innerHTML = p.row.map(type => {
     const slot = E.rawSlot(g, p, type), lvl = p.lvl[type], gov = p.gov === type;
-    let cls = '', act = `card:${type}`, up = '';
+    let cls = '', act = `card:${type}`, up = '', to = 0;
     if (!my) { if (live && r && g.phase === 'resolve') cls = r.type === type ? 'act' : 'dim'; }
     else if (g.phase === 'choose') cls = 'can';
     else if (g.phase === 'token') { if (p.tok[type] < cap) { cls = 'can'; act = `token:${type}`; } else cls = 'dim'; }
-    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = `${E.ROMAN[lvl]} › ${E.ROMAN[q.level]}`; } else cls = 'dim'; }
+    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = `${E.ROMAN[lvl]} › ${E.ROMAN[q.level]}`; to = q.level; } else cls = 'dim'; }
     else if (g.phase === 'gov') { if (govs.includes(type)) { cls = 'can'; act = `gov:${type}`; } else cls = 'dim'; }
     else if (r) cls = r.type === type ? 'act' : 'dim';
-    return cardFace(p, type, { tag: 'button', cls, up, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
+    return cardFace(p, type, { tag: 'button', cls, up, to, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
   }).join('');
   if (!calm() && !preview) box.querySelectorAll('.fc').forEach((el, i) => {      // Karten gleiten auf ihren neuen Platz; beim Spielerwechsel wird neu ausgeteilt
     if (!el.animate) return;
@@ -9487,17 +9666,32 @@ function nextDialog() {
 }
 
 // ---------- KI-Gegner ----------
-let kiTimer = 0;
+/* Online rechnet das Gerät der Tischleitung. Rührt sich dort nichts, springt nach kurzer Wartezeit das nächste Gerät am Tisch ein.
+   Das geht gefahrlos auch doppelt: Die KI entscheidet allein nach dem Spielstand, und der Zufall liegt darin. Zwei Geräte kommen
+   also auf denselben Stand, und der Server nimmt nur den, der zuerst weiter ist. */
+let kiTimer = 0, kiWait = 0, kiHier = false;      // kiHier: dieses Gerät ist für die Tischleitung eingesprungen
+/** Mit welcher Stufe die KI für diesen Platz zieht, 0: gar nicht. */
+const kiStufe = pid => kiOf(pid);
+/** Der wievielte in der Reihe dieses Gerät ist, um KI-Züge zu rechnen; -1 für Zuschauer. */
+function kiRang() {
+  if (!net.code) return 0;
+  if (!net.live || !seatedHere() || !net.be.canWrite) return -1;
+  const reihe = [...new Set([net.meta.host, ...net.meta.seats.filter(s => s && !s.ki && s.uid !== N.FREI).map(s => s.uid)])];
+  return kiHier ? 0 : reihe.indexOf(net.be.uid);
+}
 /** Plant den nächsten Schritt eines KI-Gegners, in einem Tempo, bei dem man zusehen kann. */
 function kiSoon() {
   clearTimeout(kiTimer);
-  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220);
+  if (preview || g.phase === 'over' || !kiStufe(E.actor(g))) return;
+  const rang = kiRang(); if (rang < 0) return;
+  kiWait = 0;
+  kiTimer = setTimeout(kiStep, (g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220) + rang * 3000);
 }
 function kiStep() {
-  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
-  const a = EilandKI.choose(g, kiOf(E.actor(g)));
+  if (preview || g.phase === 'over' || !kiStufe(E.actor(g)) || kiRang() < 0) return;
+  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
+  if (kiRang() > 0) kiHier = true;
+  const a = EilandKI.choose(g, kiStufe(E.actor(g)));
   if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
 }
@@ -9538,18 +9732,29 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
 }
+const DADJ = { kultur: 'feld', wissen: 'berg', handel: 'wasser', bau: 'wald', wehr: 'huegel' };      // Gelände, das ein Bezirk mitzählt
+/** Ertrag eines Bezirks als Rechnung: 1 Grundertrag plus passende Nachbarfelder. */
+function distSum(k, d) {
+  const n = E.neighbors(g, k).filter(x => !g.hex[x].fog && E.DISTRICTS[d].f(g.hex[x])).length, m = Math.min(2, n);
+  return `<span class="dsum"><b>1</b>${m ? '+' + hexIcon(DADJ[d]).repeat(m) : ''}<em>= ${1 + m}</em></span>`;
+}
+/** Die fünf Bezirksarten mit Wirkung. has: Arten, die der Clan schon hat. */
+const distGuide = has => `<div class="dgd">${Object.keys(E.DISTRICTS).map(d => `<div class="${has.includes(d) ? 'has' : ''}"><span class="em">${icon('i-' + d)}</span><span><b>${E.DISTRICTS[d].name}</b><small>${v('marker')} auf ${tn(d)}</small></span><span class="dad" title="Je Nachbarfeld dieser Art +1">+1 je ${hexIcon(DADJ[d])}</span>${has.includes(d) ? icon('u-ok', 'u-ok') : ''}</div>`).join('')}</div>`;
+const distHas = pid => E.districtKeys(g, pid).map(k => g.hex[k].dist);
+const distFree = k => E.legal(g).filter(a => a.t === 'district' && a.k === k).map(a => a.d);
 function openDistrict(k) {
   spot = k;
-  const cards = E.districtsLeft(g, E.cur(g).id).map(d => {
-    const D = E.DISTRICTS[d], y = E.districtYield(g, k, d);
-    return `<button class="mw" style="border:0;text-align:left;color:inherit" data-do="district:${d}"><span class="em" style="color:var(--buoy)">${icon('i-' + d)}</span><span style="flex:1">${D.name}<small>${tn(d)}, zählt angrenzend: ${D.adj}</small></span><span style="display:flex;gap:2px" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag">${v('marker').repeat(y)}</span></button>`;
+  const free = distFree(k), all = Object.keys(E.DISTRICTS).map(d => [d, E.districtYield(g, k, d)]).sort((a, b) => free.includes(b[0]) - free.includes(a[0]) || b[1] - a[1]);
+  const cards = all.map(([d, y]) => {
+    const D = E.DISTRICTS[d], ok = free.includes(d);
+    return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Nachbarfeld ${D.adj}</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
   }).join('');
-  show(head('Welcher Bezirk?', 'Die Münzen zeigen, wie viele Handelsmarker er hier an jedem Markttag bringt.', 'v-bezirk') + `<div class="stack">${cards}</div>`);
+  show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + `<div class="stack">${cards}</div>`);
 }
 function openAttack(k) {
   spot = k;
@@ -9580,12 +9785,12 @@ function openPlayer(pid) {
   const nats = g.nats.filter(n => n.holder === pid).map(n => line('nat', E.NATURALS[n.def].name, `liefert jeden Zug ${E.RES[E.NATURALS[n.def].res].name}`)).join('');
   const dip = [...p.towns.map(i => { const d = E.TOWNS[g.towns[i].def]; return line('dorf', d.name, d.text); }), ...p.pacts.map(o => line('buendnis', `Abkommen mit ${pname(o)}`, '+1 Handelsmarker am Markttag, solange kein Angriff erfolgt'))].join('');
   const won = E.wondersOf(g, pid).map(wonderMini).join('');
-  const dist = E.districtKeys(g, pid).map(k => { const d = g.hex[k].dist; return line('i-' + d, E.DISTRICTS[d].name, `${E.districtYield(g, k, d)} Handelsmarker auf ${tn(d)} je Markttag`); }).join('');
+  const dist = g.x ? distGuide(distHas(pid)) : '';
   show(`${banner(p.clan, `lore:p.${p.clan}`)}<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
 <div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
 <h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
 <h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
-    + (dist ? `<h3>Bezirke</h3><div class="minis">${dist}</div>` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : '') + sageStory(p), null, 'wide');
+    + (dist ? `<h3>Bezirke</h3><p class="note">${E.districtKeys(g, pid).length ? `Bringen zusammen ${E.districtKeys(g, pid).reduce((n, k) => n + E.districtYield(g, k, g.hex[k].dist), 0)} Handelsmarker je Markttag.` : 'Noch keiner gebaut.'}</p>${dist}` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : '') + sageStory(p), null, 'wide');
 }
 const die = (n, roll) => {
   const pos = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n];
@@ -9778,7 +9983,17 @@ function openOver() {
   show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', rich2: 'bezirk' };
+/** Spielstand: Rangliste, nächste Ereignisse und Wege zu den Einzelheiten. */
+function openStand() {
+  if (preview) return;
+  const seq = g.x ? E.EVENTS_X : E.EVENTS, a = g.phase === 'over' ? -1 : E.cur(g).id, val = (ic, n, l) => `<span title="${l}">${v(ic, l)}${n}</span>`;
+  const rows = g.players.slice().sort((x, y) => punkte(y) - punkte(x) || E.friendlyKeys(g, y.id).length - E.friendlyKeys(g, x.id).length).map(p => `<button class="strow${p.id === a ? ' on' : ''}" style="--c:${col(p.id)}" data-do="player:${p.id}">${crestOf(p.id)}<span class="snm"><b>${pname(p.id)}</b>${p.id === a ? '<small>ist am Zug</small>' : ''}</span><span class="scd" role="img" aria-label="${punkte(p)} von ${g.need} Siegkarten">${Array.from({ length: g.need }, (_, i) => `<i class="${i < punkte(p) ? 'ok' : ''}"></i>`).join('')}<b>${punkte(p)}/${g.need}</b></span><span class="svl">${val('stadt', E.cityKeys(g, p.id).length, 'Städte')}${val('feld', E.friendlyKeys(g, p.id).length, 'Felder')}${val('wunder', E.wondersOf(g, p.id).length, 'Weltwunder')}${val('wissen', p.tech, 'Feld auf der Wissensscheibe')}</span></button>`).join('');
+  const evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]).map((e, i) => `<li class="${i ? '' : 'nx'}">${icon(EV_ICON[e])}<span><small>${i ? `Ende von Runde ${g.round + i}` : 'Am Ende dieser Runde'}</small><b>${E.EVENT_NAME[e]}</b>${GLOSS['ev_' + e][2].replace('Ereignis am Rundenende: ', '')}</span></li>`).join('');
+  show(head(`Runde ${g.round}`, `Wer am Rundenende ${g.need} Siegkarten erfüllt hat, gewinnt.`, 'v-sieg') + `<div class="stack">${rows}</div><h3>Ereignisse am Rundenende</h3><ol class="evl">${evs}</ol>
+<div class="btns two" style="margin-top:14px"><button class="btn pri big" data-do="sheet:victory">Ziele ansehen</button><button class="btn big" data-do="sheet:stats">Statistik</button></div>`);
+}
 const SHEETS = {
+  stand: openStand,
   victory() {
     const cards = g.victory.map((vi, i) => {
       const V = E.VICTORY[vi], done = g.players.filter(p => p.done[i]);
@@ -9814,14 +10029,15 @@ const SHEETS = {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
     show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
-      + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
+      + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
+      + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
   rules() {
     show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
 <h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
 <h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
-<h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
+<h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
@@ -9891,7 +10107,7 @@ const seatedHere = () => !!(net.meta && net.be && net.be.uid && net.meta.seats.s
 /** Der eine Tisch, an dem ich gerade sitze. */
 const ownTable = () => (net.be && net.tables ? EilandTische.ownTable(net.tables, net.be.uid) : null);
 const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Minuten` : m < 1440 ? `vor ${plural(Math.round(m / 60), 'Stunde', 'Stunden')}` : `vor ${plural(Math.round(m / 1440), 'Tag', 'Tagen')}`; };
-const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
+const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}${s.ki ? ' <small>KI</small>' : ''}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
 function gameCard(t, own) {
   const free = t.seats.filter(s => !s || s.uid === N.FREI).length, lobby = t.status === 'lobby', here = own && own.code === t.code;
   const enterable = free && !own && net.be.canWrite;
@@ -9909,20 +10125,23 @@ function tablesHtml() {
 function meHtml() {
   if (!net.be.canWrite) return '<p class="note">Du hast hier nur Lesezugriff und kannst Partien zuschauen. Zum Mitspielen brauchst du Schreibrecht auf die Seite.</p>';
   const me = net.be.me;
-  if (!me) return `<div class="card login"><label class="fld">Dein Benutzername<input id="myname" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="nickname" autocapitalize="words" spellcheck="false"></label><button class="btn pri big" data-do="login">${net.wish ? `Weiter zu Tisch ${net.wish}` : 'Los geht’s'}</button><small>Ein Passwort brauchst du nicht. Der Name gehört diesem Browser, bis du dich abmeldest.</small></div>`;
-  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
+  const pw = net.be.kind === 'server';
+  if (!me) return `<form class="card login">${net.wish ? `<b>Weiter zu Tisch ${net.wish}</b>` : ''}<label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="${pw ? 'username' : 'nickname'}" autocapitalize="words" spellcheck="false"></label>${pw ? `<label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><div class="btns two"><button type="button" class="btn pri" data-do="login">Anmelden</button><button type="button" class="btn alt" data-do="register">Neues Konto</button></div><small>Noch nicht dabei? Name und Passwort ausdenken (mindestens 6 Zeichen) und „Neues Konto“ drücken. Ein vergessenes Passwort lässt sich noch nicht zurücksetzen.</small>` : '<button type="button" class="btn pri big" data-do="login">Los geht’s</button>'}</form>`;
+  if (pw && !me.pw) return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span></div><form class="card login"><b>Leg ein Passwort fest</b><input name="username" value="${esc(me.name)}" autocomplete="username" hidden><label class="fld">Neues Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="new-password"></label><button type="button" class="btn pri big" data-do="secure">Passwort festlegen</button><small>Mindestens 6 Zeichen. Damit gehört der Name samt Ruhm dir, und du kannst dich auch auf anderen Geräten anmelden.</small></form>`;
+  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
   : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
 function lobbyHtml() {
   const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
   const rows = m.seats.map((s, i) => {
-    if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">Platz nehmen</button>` : ''}</div>`;
+    if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">Platz nehmen</button>` : ''}${host ? `<button class="btn" data-do="kiPlatz:${i}.2">KI dazusetzen</button>` : ''}</div>`;
     const c = E.CLANS[s.clan], me = s.uid === uid;
-    const pick = me ? `<label>Clan<select id="sc${i}">${clans.map(k => `<option value="${k}"${k === s.clan ? ' selected' : ''}${m.seats.some((o, j) => o && j !== i && o.clan === k) ? ' disabled' : ''}>${E.CLANS[k].name}</option>`).join('')}</select></label>` : `<span class="tag">${c.name}</span>`;
+    const pick = me || (host && s.ki) ? `<label>Clan<select id="sc${i}">${clans.map(k => `<option value="${k}"${k === s.clan ? ' selected' : ''}${m.seats.some((o, j) => o && j !== i && o.clan === k) ? ' disabled' : ''}>${E.CLANS[k].name}</option>`).join('')}</select></label>` : `<span class="tag">${c.name}</span>`;
+    if (s.ki) return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b> <small>KI ${EilandKI.LEVELS[s.ki].toLowerCase()}</small></div>${pick}${host ? `<button class="btn" data-do="kiPlatz:${i}.0">Entfernen</button><div class="seg kis" role="group" aria-label="Stärke der KI">${Object.entries(EilandKI.LEVELS).map(([n, t]) => `<button data-do="kiPlatz:${i}.${n}" aria-pressed="${s.ki === +n}">${t}</button>`).join('')}</div>` : ''}<small>${c.text}</small></div>`;
     return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b>${me ? ' <small>(du)</small>' : ''}${s.uid === m.host ? ' <small>leitet den Tisch</small>' : ''}</div>${pick}<small>${c.text}</small></div>`;
   }).join('');
-  const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein zweiter Clan' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
+  const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein Mitspieler oder eine KI' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
   return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:12px">${start}<button class="btn big" data-do="leave">Zur Spieleliste</button>${seated ? '<button class="btn big" data-do="quit">Platz aufgeben</button>' : ''}${host && taken.length > 1 ? '<button class="btn big" data-do="dissolve">Tisch auflösen</button>' : ''}</div>`;
 }
@@ -9944,7 +10163,7 @@ function refreshList() {
   if (!$('tlist')) return refreshSetup();
   syncSetup();
   $('tlist').innerHTML = tablesHtml(); $('newbox').innerHTML = newTableHtml();
-  if (net.be.me) $('mebox').innerHTML = meHtml();
+  if (net.be.me && !($('mypw') && ($('mypw').value || $('mypw') === document.activeElement))) $('mebox').innerHTML = meHtml();
 }
 /** Die Liste läuft nur mit, solange man nicht in einer Partie steckt. */
 function watchList(on) {
@@ -10023,13 +10242,13 @@ function onTable(d) {
   net.srev = st ? st.rev : 0;
   if (meta.status === 'lobby') return refreshSetup();
   if (!st) return;                                   // die Partie startet gerade
-  if (net.live && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); return; }   // eigenes Echo oder nur ein Platzwechsel
+  if (net.live && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); kiSoon(); return; }   // eigenes Echo oder nur ein Platzwechsel
   let ng;
   try { ng = N.unpack(st.s); } catch (e) { if (!net.live) leaveTable('Der Spielstand an diesem Tisch ist nicht lesbar.'); return; }
   if (ng.players.length !== meta.seats.filter(Boolean).length) return;
   ng.players.forEach((p, i) => { p.name = meta.seats[i].name; });      // wer eingestiegen ist, spielt unter eigenem Namen weiter
   const first = !net.live;
-  g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
+  kiHier = false; g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
     watchList(false);
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
@@ -10042,7 +10261,8 @@ function seatNews(a, b) {
   b.seats.forEach((s, i) => {
     const o = a.seats[i];
     if (!s || !o || s.uid === o.uid) return;
-    if (s.uid === N.FREI) toast(`${o.name} hat die Partie verlassen.${b.host === net.be.uid ? ' Im Menü kannst du den Platz übernehmen, sobald er am Zug ist.' : ' Der Platz ist frei.'}`);
+    if (s.uid === N.FREI) toast(`${o.name} hat die Partie verlassen.${b.host === net.be.uid ? ' Im Menü kannst du eine KI für den Platz einsetzen.' : ' Der Platz ist frei.'}`);
+    else if (s.ki) toast(`Die KI spielt jetzt ${E.CLANS[s.clan].name}.`);
     else if (o.uid === net.be.uid) toast('Dein Platz wurde übernommen. Du schaust jetzt zu.');
     else if (s.uid !== net.be.uid && o.uid === N.FREI) toast(`${s.name} ist eingestiegen.`);
   });
@@ -10065,15 +10285,27 @@ async function flush() {
   if (net.dirty && net.code === code) net.timer = setTimeout(flush, net.fails ? Math.min(8000, 700 * net.fails) : 40);
 }
 const tableOps = {
-  login() {
+  login(neu) {
     return guard(async () => {
-      const el = $('myname'), name = el ? el.value.trim() : '';
+      const el = $('myname'), pw = $('mypw'), name = el ? el.value.trim() : '';
       if (!name) { toast('Trag zuerst deinen Namen ein.'); if (el) el.focus(); return; }
-      await net.be.login(name);
+      if (pw && !pw.value) { toast(neu === true ? 'Denk dir ein Passwort aus.' : 'Trag dein Passwort ein.'); pw.focus(); return; }
+      await net.be.login(name, pw ? pw.value : undefined, neu === true);
       const wish = net.wish; net.wish = null;
-      if (el) el.blur();
+      if (document.activeElement) document.activeElement.blur();
       if (wish && !ownTable()) try { await net.be.act(wish, { t: 'join' }); return enter(wish); } catch (e) { openSetup(); throw e; }
       openSetup();
+    });
+  },
+  register() { return tableOps.login(true); },
+  /** Gibt einem Namen aus der Zeit vor den Passwörtern eins. */
+  secure() {
+    return guard(async () => {
+      const pw = $('mypw');
+      if (!pw || !pw.value) { toast('Denk dir ein Passwort aus.'); if (pw) pw.focus(); return; }
+      await net.be.login(net.be.me.name, pw.value, true);
+      if (document.activeElement) document.activeElement.blur();
+      openSetup(); toast('Passwort festgelegt.');
     });
   },
   logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
@@ -10081,14 +10313,16 @@ const tableOps = {
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
     if (!N.CODE.test(code) || !net.be) return;
-    if (!net.be.me) { net.wish = code; if (!$('myname')) openSetup(); document.querySelector('[data-do="login"]').textContent = `Weiter zu Tisch ${code}`; $('myname').focus(); toast('Trag deinen Namen ein, dann geht es an den Tisch.'); return; }
+    if (!net.be.me) { net.wish = code; const n = $('myname') ? $('myname').value : null; openSetup(); if (n != null) $('myname').value = n; ($('myname').value && $('mypw') ? $('mypw') : $('myname')).focus(); toast('Melde dich an, dann geht es an den Tisch.'); return; }
     return guard(async () => { await net.be.act(code, { t: 'join' }); enter(code); });
   },
   seat(i) {
     if (!net.be.me) { const c = net.code; dropTable(); return tableOps.join(c); }
     return guard(() => net.be.act(net.code, { t: 'join', seat: +i }));
   },
-  clan(clan) { return guard(() => net.be.act(net.code, { t: 'clan', clan })); },
+  clan(clan, seat) { return guard(() => net.be.act(net.code, { t: 'clan', clan, seat })); },
+  /** KI-Gegner setzen, Stufe ändern (1 bis 3) oder entfernen (0): „Platz.Stufe“. */
+  kiPlatz(a) { const [seat, stufe] = a.split('.').map(Number); if (net.live) hide(); return guard(() => net.be.act(net.code, { t: 'ki', seat, stufe })); },
   startOnline() {
     return guard(async () => {
       const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
@@ -10246,7 +10480,7 @@ const DO = {
   attack() { hide(); run({ t: 'hex', k: spot }); },
   undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; EilandTon.merke(g); commit(); render(); toast('Zug zurückgenommen.'); },
   tab(t) { if (modal === 'setup') syncSetup(); tab = t === 'online' ? 'online' : 'local'; tabPicked = true; net.stale = false; if (net.be && tab === 'online' && !net.live) watchList(true); openSetup(); },
-  ...Object.fromEntries(['login', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
+  ...Object.fromEntries(['login', 'register', 'secure', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover', 'kiPlatz'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
   player(pid) { if (!preview) openPlayer(+pid); },
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
@@ -10283,10 +10517,10 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'xon') { syncSetup(); if (!setup.x && setup.n > 4) setup.n = 4; openSetup(); return; }
   const sc = /^sc(\d)$/.exec(e.target.id || '');
-  if (sc) { e.target.blur(); tableOps.clan(e.target.value); return; }
+  if (sc) { e.target.blur(); tableOps.clan(e.target.value, +sc[1]); return; }
 });
 document.addEventListener('focusout', () => { if (net.stale) { net.stale = false; setTimeout(refreshSetup, 0); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'myname') { tableOps.login(); return; } if (e.key === 'Escape' && !$('sheet').hidden && !MODALS.includes(modal)) DO.close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 'mypw'].includes(e.target.id)) { e.preventDefault(); if (e.target.id === 'myname' && $('mypw')) $('mypw').focus(); else if ($('myname')) tableOps.login(); else tableOps.secure(); return; } if (e.key === 'Escape' && !$('sheet').hidden && !MODALS.includes(modal)) DO.close(); });
 
 // ---------- Start ----------
 function start(data) {

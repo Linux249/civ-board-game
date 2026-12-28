@@ -1,21 +1,22 @@
-/* Eiland – Tischregeln: Anmeldung per Benutzername, Plätze, eine Partie pro Person.
+/* Eiland – Tischregeln: Anmeldung mit Benutzername und Passwort, Plätze, eine Partie pro Person.
    Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
    Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
-   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
+   Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
 const EilandTische = (() => {
 'use strict';
-const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
+const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
-const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY;
+const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
-const HTTP = { name: 409, partie: 409, voll: 409, stand: 409, anmelden: 401, verboten: 403, weg: 404, viele: 507 };
+const HTTP = { name: 409, konto: 404, passwort: 403, warten: 429, partie: 409, voll: 409, stand: 409, anmelden: 401, verboten: 403, weg: 404, viele: 507 };
 function fail(code, text, extra) { throw Object.assign(new Error(text), { code, extra }); }
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const copy = o => JSON.parse(JSON.stringify(o));
@@ -29,6 +30,47 @@ function cleanName(raw) {
   return name;
 }
 const nameKey = name => name.toLowerCase();
+
+// ---------- Passwörter ----------
+/* Gespeichert wird nie das Passwort, nur „pbkdf2$Runden$Salz$Hash“. Mehr als 100000 Runden lässt die Cloudflare-Laufzeit nicht zu. */
+const RUNDEN = 100000, HEX = '0123456789abcdef';
+const cleanPw = raw => (typeof raw === 'string' && raw.length <= 200 ? raw.normalize('NFKC') : '');
+async function hashPw(pw, salz, runden) {
+  const enc = new TextEncoder(), c = globalThis.crypto.subtle, key = await c.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await c.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salz), iterations: runden }, key, 256);
+  return `pbkdf2$${runden}$${salz}$${Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('')}`;
+}
+async function okPw(pw, soll) {
+  const t = soll.split('$'), ist = await hashPw(pw, t[2], +t[1]);
+  let d = ist.length ^ soll.length; for (let i = 0; i < soll.length; i++) d |= ist.charCodeAt(i) ^ soll.charCodeAt(i);      // vergleicht immer alles, damit die Dauer nichts verrät
+  return d === 0;
+}
+// Wer raten will, wird je Name gebremst: nach 8 Fehlversuchen eine Minute Pause.
+const fehl = new Map();
+function bremse(key, now) {
+  const f = fehl.get(key);
+  if (f && now - f.at > 6e4) fehl.delete(key);
+  else if (f && f.n >= 8) fail('warten', 'Zu viele Fehlversuche. Bitte warte eine Minute.');
+}
+function fehlversuch(key, now) {
+  if (fehl.size > 2000) for (const [k, f] of fehl) if (now - f.at > 6e4) fehl.delete(k);
+  const f = fehl.get(key); fehl.set(key, { n: (f ? f.n : 0) + 1, at: now });
+}
+/** Rechnet vorab, was dauert. route() läuft danach in einem Stück und prüft, dass sich das Konto inzwischen nicht geändert hat. */
+async function vorab(db, { method, parts, body, now }) {
+  if (parts[0] !== 'me' || method !== 'POST' || !isObj(body)) return null;
+  const key = nameKey(cleanName(body.name)), pw = cleanPw(body.pw);
+  if (body.neu === true) {
+    if (pw.length < 6) fail('eingabe', 'Das Passwort braucht mindestens 6 Zeichen.');
+    return { hash: await hashPw(pw, random(32, HEX), RUNDEN) };
+  }
+  const u = db.userByKey(key);
+  if (!u || !u.pw) return null;
+  bremse(key, now); fehlversuch(key, now);                 // zählt zuerst als Fehlversuch, damit gleichzeitige Anfragen nicht an der Bremse vorbeikommen
+  const ok = await okPw(pw, u.pw);
+  if (ok) fehl.delete(key);
+  return { soll: u.pw, ok };
+}
 
 // ---------- Plätze ----------
 const sits = (m, uid) => m.seats.some(s => s && s.uid === uid);
@@ -71,7 +113,7 @@ function act(meta, a, user, now) {
       break;
     }
     case 'clan': {
-      const s = m.seats.find(o => o && o.uid === user.id);
+      const s = host && Number.isInteger(i) && m.seats[i] && m.seats[i].ki ? m.seats[i] : m.seats.find(o => o && o.uid === user.id);      // die Tischleitung wählt auch für die KI
       if (!s || m.status !== 'lobby') fail('verboten', 'Den Clan wählst du an deinem Platz, bevor die Partie beginnt.');
       if (!CLANS.includes(a.clan)) fail('eingabe', 'Diesen Clan gibt es nicht.');
       if (m.seats.some(o => o && o !== s && o.clan === a.clan)) fail('voll', 'Dieser Clan ist schon vergeben.');
@@ -89,7 +131,18 @@ function act(meta, a, user, now) {
     case 'takeover': {
       if (!host || m.status !== 'play') fail('verboten', 'Nur wer den Tisch leitet, übernimmt fremde Plätze.');
       if (!Number.isInteger(i) || !m.seats[i]) fail('eingabe', 'Diesen Platz gibt es nicht.');
-      m.seats[i].uid = user.id;
+      m.seats[i].uid = user.id; delete m.seats[i].ki;
+      break;
+    }
+    case 'ki': {      // KI-Gegner setzen, Stufe ändern oder (stufe 0) entfernen; in laufender Partie nur auf Plätzen, die niemand mehr hat
+      if (!host) fail('verboten', 'KI-Gegner setzt nur, wer den Tisch leitet.');
+      if (m.status === 'over') fail('stand', 'Diese Partie ist schon zu Ende.');
+      if (!Number.isInteger(i) || i < 0 || i >= m.seats.length || ![0, 1, 2, 3].includes(a.stufe)) fail('eingabe', 'Diesen KI-Gegner gibt es nicht.');
+      const s = m.seats[i], lobby = m.status === 'lobby';
+      if (!(s ? s.ki || s.uid === FREI : lobby)) fail('voll', 'Der Platz ist gerade vergeben worden.');
+      if (!a.stufe) { if (s && s.ki) { if (lobby) m.seats[i] = null; else m.seats[i] = { uid: FREI, name: '', clan: s.clan }; } break; }
+      const used = m.seats.filter(Boolean).map(o => o.clan);
+      m.seats[i] = { uid: KI, name: '', clan: s ? s.clan : CLANS.find(c => !used.includes(c)), ki: a.stufe };
       break;
     }
     case 'dissolve': {
@@ -137,9 +190,8 @@ function bestenliste(db, uid) {
   const all = R.ordnen(db.ruhmAlle().map(b => R.bilanz(b))), i = all.findIndex(b => b.id === uid);
   return { n: all.length, top: all.slice(0, TOP), ich: i < 0 ? null : { platz: i + 1, b: all[i] } };
 }
-/** Neuer Name oder neue Anmeldung: Die Bilanz zieht mit, wenn der alte Schlüssel beweist, dass es dieselbe Person ist. */
+/** Neues Konto unter einem früheren Namen: Die Bilanz zieht mit, wenn der alte Schlüssel beweist, dass es dieselbe Person ist. */
 function umziehen(db, b, u) {
-  if (!b) return;
   db.dropRuhm(b.id);
   db.saveRuhm(R.bilanz(b, u.id, u.name), u.token);
 }
@@ -148,42 +200,54 @@ function umziehen(db, b, u) {
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
    db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
          ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token), dropRuhm(id) }
-   Alles läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
+   Nur das Passwort wird vorab gerechnet. route() läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
-function handle(db, req) {
-  try { return route(db, req); }
+async function handle(db, req) {
+  try { return route(db, Object.assign({}, req, { probe: await vorab(db, req) })); }
   catch (e) { if (!e || !e.code) throw e; return { status: HTTP[e.code] || 400, body: Object.assign({ error: e.code, text: e.message }, e.extra) }; }
 }
-function route(db, { method, parts, body, token, now }) {
+function route(db, { method, parts, body, token, now, probe }) {
   const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
   if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
-  const user = () => found || fail('anmelden', 'Bitte melde dich mit einem Namen an.');
+  const user = () => found || fail('anmelden', 'Bitte melde dich an.');
   const own = u => { const t = ownTable(db.metas(), u.id); return t && !expired(t, now) ? t.code : null; };
-  const pub = u => ({ id: u.id, name: u.name, table: own(u) });
+  const pub = u => ({ id: u.id, name: u.name, pw: !!u.pw, table: own(u) });
 
   if (parts[0] === 'me') {
     if (method === 'GET') return { status: 200, body: pub(user()) };
     if (method === 'POST') {
       const name = cleanName(body && body.name), key = nameKey(name), old = db.userByKey(key);
-      if (found && found.key === key) return { status: 200, body: Object.assign(pub(found), { token: found.token }) };
-      if (found && own(found)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du den Namen wechseln.', { code: own(found) });
+      const drin = (u, status) => ({ status, body: Object.assign(pub(u), { token: u.token }) });
+      if (typeof body.pw !== 'string') fail('eingabe', 'Eiland hat jetzt Passwörter. Bitte lade die Seite neu.');
+      if (body.neu !== true) {
+        if (!old) fail('konto', `Ein Konto „${name}“ gibt es nicht. Leg es mit „Neues Konto“ an.`);
+        if (!old.pw) fail('passwort', `„${old.name}“ hat noch kein Passwort. Leg es in dem Browser fest, in dem du den Namen benutzt.`);
+        if (!probe || probe.soll !== old.pw || !probe.ok) fail('passwort', 'Name oder Passwort stimmt nicht.');
+        old.seen = now; db.saveUser(old);
+        return drin(old, 200);
+      }
+      const alt = typeof body.alt === 'string' && body.alt.length === 32 ? body.alt : null;
+      if (old && !old.pw && ((found && found.id === old.id) || alt === old.token)) {      // Name aus der Zeit vor den Passwörtern: Kennung, Platz und Ruhm bleiben
+        old.pw = probe.hash; old.seen = now; db.saveUser(old);
+        return drin(old, 200);
+      }
       if (old) {
-        if (now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
+        if (old.pw || now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
         db.dropUser(old.id);
       }
       if (db.userCount() >= MAX_USERS) {
-        for (const u of db.users()) if (now - u.seen > NAME_IDLE && !own(u)) db.dropUser(u.id);
-        if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade sind zu viele Spieler angemeldet.');
+        for (const u of db.users()) if (now - u.seen > (u.pw ? KONTO_IDLE : NAME_IDLE) && !own(u)) db.dropUser(u.id);
+        if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade gibt es zu viele Konten.');
       }
-      const u = { id: 'n-' + random(16, '0123456789abcdef'), name, key, token: random(32, '0123456789abcdef'), seen: now };
-      const alt = body.alt, frueher = found ? db.ruhm(found.id) : typeof alt === 'string' && alt.length === 32 ? db.ruhmByToken(alt) : null;
-      if (found) db.dropUser(found.id);
+      const u = { id: 'n-' + random(16, HEX), name, key, token: random(32, HEX), seen: now, pw: probe.hash };
+      const frueher = alt ? db.ruhmByToken(alt) : null;
       db.saveUser(u);
-      if (frueher && (found || (nameKey(frueher.name) === key && !db.user(frueher.id)))) umziehen(db, frueher, u);
-      return { status: 201, body: Object.assign(pub(u), { token: u.token }) };
+      if (frueher && nameKey(frueher.name) === key && !db.user(frueher.id)) umziehen(db, frueher, u);
+      return drin(u, 201);
     }
     if (method === 'DELETE') {
       const u = user();
+      if (u.pw) return { status: 200, body: { ok: true } };      // das Konto bleibt, der Browser vergisst nur den Schlüssel
       if (own(u)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du dich abmelden.', { code: own(u) });
       db.dropUser(u.id);
       return { status: 200, body: { ok: true } };
@@ -233,6 +297,6 @@ function route(db, { method, parts, body, token, now }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FREI, KI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

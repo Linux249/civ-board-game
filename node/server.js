@@ -4,19 +4,20 @@
    Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Cloudflare-Worker.
 
      GET    /api/health                 Lebenszeichen
-     POST   /api/me                     { name }: mit einem Benutzernamen anmelden, liefert { id, name, token }
+     POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
-     DELETE /api/me                     abmelden, der Name wird frei
+     DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
      GET    /api/ruhm                   Bestenliste: { n, top, ich }
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n }: Tisch eröffnen
-     POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'dissolve', … }
+     POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'ki' | 'dissolve', … }
      PUT    /api/tables/CODE/state      { s, rev, by, round, over }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte
      GET    /api/stream[?code=CODE]     Server-Sent Events: Spieleliste oder ein Tisch, bei jeder Änderung neu
 
    Zuschauen darf jeder. Alles andere braucht den Schlüssel aus der Anmeldung (Kopfzeile „Authorization: Bearer …“).
-   Die Anmeldung ist nur ein Name ohne Passwort: Er gehört dem Browser, der ihn zuerst nimmt.
+   Passwörter liegen nur gehasht in der Ablage (siehe tische.js). Namen aus der Zeit davor gelten in ihrem Browser weiter,
+   bis dort ein Passwort festgelegt ist.
 
    Umgebungsvariablen: PORT (8080), DATA_DIR (./data), ALLOW_ORIGIN (leer; Adresse einer woanders
    gehosteten Seite, die diesen Server nutzen darf). */
@@ -33,7 +34,7 @@ const CODE = Tische.CODE;
 
 const tables = new Map();          // code → { meta, state }
 const streams = new Map();         // code oder '*' → Set(res)
-const users = new Map();           // id → { id, name, key, token, seen }
+const users = new Map();           // id → { id, name, key, token, seen, pw }
 const byToken = new Map(), byKey = new Map();
 const ruhm = new Map();            // id → { b: Bilanz (siehe erfolge.js), token }
 const dirty = new Set();
@@ -136,7 +137,7 @@ async function api(req, res, url) {
   }
   const body = m === 'POST' || m === 'PUT' ? await readBody(req) : null;
   const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
-  const r = Tische.handle(db, { method: m, parts, body, token, now: Date.now() });
+  const r = await Tische.handle(db, { method: m, parts, body, token, now: Date.now() });
   if (r.table) notify(r.table);
   if (r.list) notify('*');
   return send(res, r.status, r.body);
