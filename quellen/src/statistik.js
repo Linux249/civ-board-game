@@ -7,7 +7,7 @@ const E = Eiland, MAX_ROUNDS = 150;
 const KEYS = ['felder', 'staedte', 'wissen', 'wunder', 'sieg'];
 const measure = (g, p) => [E.friendlyKeys(g, p.id).length, E.cityKeys(g, p.id).length, p.steps, E.wondersOf(g, p.id).length, p.done.filter(Boolean).length];
 const zero = g => ({ play: Object.fromEntries(g.types.map(t => [t, 0])), won: 0, lost: 0, held: 0, fell: 0, dice: 0, rolls: 0, steps: 0 });
-function begin(g) { g.stat = { from: g.round, rows: [], p: g.players.map(() => zero(g)) }; g.players.forEach((p, i) => { g.stat.p[i].steps = p.tech; }); snap(g); }
+function begin(g) { g.stat = { from: g.round, rows: [], p: g.players.map(() => zero(g)) }; g.players.forEach((p, i) => { g.stat.p[i].steps = p.tech; }); snap(g); if (!g.film) EilandFilm.begin(g); }
 /** Hält den Stand der laufenden Runde fest; innerhalb einer Runde wird die Zeile überschrieben. */
 function snap(g) {
   const s = g.stat, row = { r: g.round, v: g.players.map((p, i) => measure(g, Object.assign({}, p, { steps: s.p[i].steps }))) };
@@ -17,7 +17,7 @@ function snap(g) {
 /** Führt eine Aktion aus und schreibt mit. */
 function act(g, a) {
   if (!g.stat) begin(g);
-  const pid = E.cur(g).id, old = g.combatLog ? g.combatLog.id : 0, adv = a.t === 'go' && g.res ? g.res.adv : 0, res = E.act(g, a);
+  const pid = E.cur(g).id, old = g.combatLog ? g.combatLog.id : 0, adv = a.t === 'go' && g.res ? g.res.adv : 0, res = EilandFilm.mit(g, a, () => E.act(g, a));
   if (!res.ok) return res;
   const s = g.stat;
   if (a.t === 'play') s.p[pid].play[a.card]++;
