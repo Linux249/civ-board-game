@@ -29,13 +29,14 @@ function rgb(c) { let v = farben.get(c); if (!v) { const x = new T.Color(c); v =
 function misch(a, b, t) { const x = new T.Color(a).lerp(new T.Color(b), t); return '#' + x.getHexString(); }
 
 class Bau {
-  constructor() { this.t = { matt: { p: [], c: [], w: [] }, glanz: { p: [], c: [], w: [] } }; this.m = new T.Matrix4(); this.licht = 0; this.weh = 0; }
+  constructor() { this.t = { matt: { p: [], c: [], w: [] }, glanz: { p: [], c: [], w: [] }, edel: { p: [], c: [], w: [] } }; this.m = new T.Matrix4(); this.licht = 0; this.weh = 0; }
   /** Unterbau an einer Stelle: alles in fn steht relativ dazu. */
   bei(x, y, z, ry, s, fn) { const alt = this.m; this.m = alt.clone().multiply(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, ry || 0, 0)), new T.Vector3(s, s, s))); fn(this); this.m = alt; }
+  edel(fn) { const l = this.licht; this.licht = 2; fn(this); this.licht = l; }
   leucht(fn) { const l = this.licht; this.licht = 1; fn(this); this.licht = l; }
   setz(arr, farbe, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
     const m = this.m.clone().multiply(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz))).elements;
-    const o = this.t[this.licht ? 'glanz' : 'matt'], [r, g, b] = rgb(farbe), v = this.weh;
+    const o = this.t[this.licht === 2 ? 'edel' : this.licht ? 'glanz' : 'matt'], [r, g, b] = rgb(farbe), v = this.weh;
     for (let i = 0; i < arr.length; i += 3) {
       const a = arr[i], c = arr[i + 1], d = arr[i + 2];
       o.p.push(m[0] * a + m[4] * c + m[8] * d + m[12], m[1] * a + m[5] * c + m[9] * d + m[13], m[2] * a + m[6] * c + m[10] * d + m[14]);
@@ -53,7 +54,7 @@ class Bau {
   turm(r, h, f, x, y, z, dach) { this.rund(r * .92, r, h, 8, f, x, y, z); if (dach) this.kegel(r * 1.3, h * .5, 8, dach, x, y + h, z); else this.rund(r * 1.16, r * 1.16, h * .14, 8, f, x, y + h, z); return this; }
   fertig() {
     const aus = {};
-    for (const k of ['matt', 'glanz']) { const o = this.t[k]; if (o.p.length) aus[k] = { p: new Float32Array(o.p), c: new Float32Array(o.c), w: new Float32Array(o.w) }; }
+    for (const k of ['matt', 'glanz', 'edel']) { const o = this.t[k]; if (o.p.length) aus[k] = { p: new Float32Array(o.p), c: new Float32Array(o.c), w: new Float32Array(o.w) }; }
     return aus;
   }
 }
@@ -120,7 +121,7 @@ function gelaende(k, h, e) {
       streu(z, belegt ? 6 : 9, frei, .78, (x, y) => b.kegel(.028, .09, 4, z() > .5 ? '#7fae48' : '#8dbb52', x, 0, y));
       if (!belegt && !frei) { if (z() > .45) streu(z, 3, .15, .6, (x, y) => { b.ball(.075, '#f7f4ea', x, .085, y, .8, z() * 6); b.ball(.035, '#3a322c', x + .075, .1, y, 1, 0, 0); }); else baum(b, .4, 0, -.3, .95, 1, '#7db552'); }
     } else if (h.t === 'feld') {
-      for (let i = -4; i <= 4; i++) { const zz = i * .16; for (let j = -4; j <= 4; j++) { const x = j * .15 + (i & 1) * .03; if (Math.hypot(x, zz) > .7 || Math.hypot(x, zz) < frei) continue; b.weh = .02; b.rund(.028, .062, .13 + z() * .07, 5, z() > .5 ? '#f3d264' : '#dcae40', x + (z() - .5) * .04, 0, zz, z() * 6); b.weh = 0; } }
+      for (let i = -4; i <= 4; i++) { const zz = i * .16; for (let j = -4; j <= 4; j++) { const x = j * .15 + (i & 1) * .03; if (Math.hypot(x, zz) > .7 || Math.hypot(x, zz) < frei || (h.res && Math.hypot(x, zz - .34) < .28)) continue; b.weh = .02; b.rund(.028, .062, .13 + z() * .07, 5, z() > .5 ? '#f3d264' : '#dcae40', x + (z() - .5) * .04, 0, zz, z() * 6); b.weh = 0; } }
     } else if (h.t === 'wald') streu(z, belegt ? 7 : frei ? 9 : 11, frei || .3, .77, (x, y) => (Math.abs(x) < .34 && y > 0 && !frei) || baum(b, x, 0, y, .85 + z() * .5, z() * 6));
     else if (h.t === 'huegel') {
       if (!frei) b.ball(.42, '#c06d47', -.2, -.03, -.14, .56, z() * 6).ball(.36, '#d68a60', .3, -.04, .12, .5, z() * 6).ball(.24, '#b9653f', -.12, -.03, .42, .5, z() * 6);
@@ -316,6 +317,17 @@ const FIGUR = {
   },
 };
 
+// ---------- Rohstoffe: schweben über dem Feld und drehen sich ----------
+const ROHSTOFF = {
+  bernstein: { licht: '#ff9a1f', bau(b) { b.edel(() => { b.setz(form('tropfen', () => new T.IcosahedronGeometry(1, 2)), '#ffa51f', 0, -.05, 0, .2, .2, .2).kegel(.182, .3, 12, '#ffb733', 0, .02, 0); }); b.leucht(() => b.ball(.045, '#ffe9a6', .1, .02, .165, 1, 0, 1)); } },
+  perlen: { licht: '#b9ccff', pendel: true, bau(b) {
+    // Muschel: zwei gefächerte Schalen, dazwischen die Perle
+    for (const [kipp, f] of [[.05, '#d9698f'], [-1.2, '#e8799e']]) for (let i = -3; i <= 3; i++) { const a = i * .33, l = .31 - Math.abs(i) * .018; b.setz(form('rippe', () => new T.CylinderGeometry(1, .3, 1, 6).rotateX(Math.PI / 2).translate(0, 0, .5)), i % 2 ? f : '#ffc2d6', 0, -.13, -.13, .055, .024, l * 1.12, kipp, a, 0); }
+    b.edel(() => b.setz(form('tropfen', () => new T.IcosahedronGeometry(1, 2)), '#f4f6ff', 0, .03, .07, .165, .165, .165)); b.leucht(() => b.ball(.036, '#ffffff', -.06, .1, .2, 1, 0, 1)); } },
+  salz: { licht: '#8ff0ea', bau(b) { b.edel(() => { const w = (x, y, z, q, f, u) => b.setz(form('wuerfel', () => new T.BoxGeometry(1, 1, 1)), f, x, y, z, q, q, q, .2, u, .12); w(0, -.02, 0, .24, '#9deee8', .3); w(.17, -.08, .06, .15, '#6fdcd6', .9); w(-.15, -.09, .09, .14, '#c9fbf6', 1.3); w(.02, .16, .02, .13, '#ffffff', .7); w(-.06, -.09, -.16, .15, '#6fdcd6', .1); }); } },
+  eisen: { licht: '#ff8652', bau(b) { b.edel(() => { const barren = (x, y, z, u, f) => b.setz(form('barren', () => new T.CylinderGeometry(.72, 1, 1, 4).rotateY(Math.PI / 4)), f, x, y, z, .105, .1, .24, 0, u, 0); barren(-.1, -.12, 0, 0, '#5f6d80'); barren(.1, -.12, 0, 0, '#525f70'); barren(0, -.01, 0, 1.57, '#7a899d'); barren(0, .1, 0, 0, '#9fb0c4'); }); b.leucht(() => b.setz(form('k'), '#ffb07a', 0, .152, 0, .09, .008, .17)); } },
+};
+
 // ---------- Das Brett ----------
 function create(el, haken) {
   if (!T) return null;
@@ -330,6 +342,24 @@ function create(el, haken) {
   const mitWind = m => { m.onBeforeCompile = s => { s.uniforms.uZeit = uhr; s.vertexShader = 'attribute float weh;uniform float uZeit;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z+=sin(uZeit*3.2+position.x*7.+position.z*2.+modelMatrix[3][0])*weh;'); }; return m; };
   const matt = mitWind(new T.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0, side: T.DoubleSide, shadowSide: T.DoubleSide }));
   const glanz = mitWind(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
+
+  // Edles Material: glatt, von innen leuchtend, heller Saum am Rand
+  const edel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .16, metalness: .15, side: T.DoubleSide });
+  edel.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{float saum=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.2);totalEmissiveRadiance+=diffuseColor.rgb*.2+mix(diffuseColor.rgb,vec3(1.),.5)*saum*.45;}'); };
+  const scheinMat = new Map();
+  function schein(f) {
+    if (!scheinMat.has(f)) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), v = x.createRadialGradient(64, 64, 4, 64, 64, 64), n = parseInt(f.slice(1), 16), a = t => `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${t})`; v.addColorStop(0, a(.9)); v.addColorStop(.45, a(.42)); v.addColorStop(1, a(0)); x.fillStyle = v; x.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+      m.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\ngl_Position.z+=.45/gl_Position.w;'); };      // Schein liegt hinter dem Rohstoff
+      scheinMat.set(f, m); }
+    return scheinMat.get(f);
+  }
+  const schweber = new Set();
+  /** Rohstoff schwebend über einem Feld, mit Leuchtscheibe am Boden. */
+  function rohstoff(q, art, x, y, z, gr, boden) {
+    const R = ROHSTOFF[art]; if (!R) return; const b = new Bau(); R.bau(b); const o = gruppe(b.fertig()), sp = new T.Sprite(schein(R.licht)); sp.scale.set(1.05, 1.05, 1); sp.userData.geteilt = true; sp.renderOrder = 1; o.add(sp);
+    o.position.set(x, y, z); o.userData.schwebt = { y, gr, pendel: R.pendel, f: (q.position.x * 1.7 + q.position.z * 2.3) % TAU }; schweber.add(o); q.add(o);
+    if (boden) { const g2 = new Bau(); g2.leucht(() => { g2.rund(.2, .2, .012, 16, R.licht, x, 0, z).rund(.15, .15, .014, 16, '#fff8e6', x, 0, z); }); g2.rund(.235, .26, .008, 16, DUNKEL, x, 0, z); q.add(gruppe(g2.fertig())); }
+  }
 
   // Meer: eine große Fläche, Wellen und Glitzern im Shader
   const wasserMat = new T.MeshStandardMaterial({ color: '#17596d', roughness: .55, metalness: 0 });
@@ -349,7 +379,7 @@ function create(el, haken) {
   const stuecke = new Map();   // Gelände je Feld, zwischengespeichert nach Aussehen
   let auswahl = null, zeiger = null, zeigerK = null, laeuft = [], schatten = true, dreck = true, fertigK = '';
   const weg = o => { if (!o) return; o.traverse(x => { if (x.geometry && !x.userData.geteilt) x.geometry.dispose(); }); if (o.parent) o.parent.remove(o); };
-  const gruppe = teile => { const q = new T.Group(); if (teile.matt) { const m = new T.Mesh(netz([teile.matt]), matt); m.castShadow = m.receiveShadow = true; q.add(m); } if (teile.glanz) q.add(new T.Mesh(netz([teile.glanz]), glanz)); return q; };
+  const gruppe = teile => { const q = new T.Group(); if (teile.matt) { const m = new T.Mesh(netz([teile.matt]), matt); m.castShadow = m.receiveShadow = true; q.add(m); } if (teile.glanz) q.add(new T.Mesh(netz([teile.glanz]), glanz)); if (teile.edel) { const m = new T.Mesh(netz([teile.edel]), edel); m.castShadow = true; q.add(m); } return q; };
   const hoch = h => (h.fog ? .3 : HOEHE[h.t]);
 
   // Schilder: Symbole der Seite auf runden Marken, immer lesbar
@@ -383,7 +413,7 @@ function create(el, haken) {
     const teile = [], glut = [], ufer = []; let sig = '';
     const proK = {};
     for (const k in g.hex) { const h = g.hex[k]; if (h.fog) { sig += k + 'n;'; proK[k] = ['nebel']; continue; } if (h.t === 'wasser') { sig += k + 'w;'; continue; }
-      const e = eigenschaften(h), s = [k, h.t, e.farbe, e.nat, !!h.city, h.town != null, h.fort, h.dist ? 1 : 0, h.spawn != null].join('|'); proK[k] = [s, e]; sig += s + ';'; }
+      const e = eigenschaften(h), s = [k, h.t, e.farbe, e.nat, !!h.city, h.town != null, h.fort, h.dist ? 1 : 0, h.spawn != null, h.res ? 1 : 0].join('|'); proK[k] = [s, e]; sig += s + ';'; }
     if (sig === fertigK) return; const erst = !fertigK || neu; fertigK = sig;
     for (const k in g.hex) {
       const h = g.hex[k], [x, z] = ORT(h);
@@ -429,8 +459,8 @@ function create(el, haken) {
       const e = eigenschaften(h), s = JSON.stringify([h.owner, h.rf, h.city, h.town, h.fort, h.dist, h.res, h.spawn != null, e]); da.add(k);
       const c = stueck.get(k); if (c && c.s === s) continue;
       const q = gruppe(bauwerk(h, e)), [x, z] = ORT(h), H = HOEHE[h.t]; q.position.set(x, H, z);
-      if (h.res) marke(q, schild('r-' + h.res, '#0d2a34', '#fff', '#eef4ef'), .02, GIPFEL[h.t] * .55 + .34, .3, .46);
-      if (h.nat != null) marke(q, schild('r-' + opt.nat(h.nat).res, '#3a2c08', '#fff', GOLD), 0, 1.32, 0, .5);
+      if (h.res) rohstoff(q, h.res, .02, GIPFEL[h.t] * .55 + .42, .34, 1.2, true);
+      if (h.nat != null) rohstoff(q, opt.nat(h.nat).res, 0, .62, .6, 1.15, true);
       if (h.town != null) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, .14, .7, .44);
       if (h.dist) marke(q, schild('i-' + h.dist, e.farbe, opt.tinte(h.owner), '#081c23'), 0, .66, 0, .4);
       if (c) weg(c.q); stueck.set(k, { s, q }); welt.add(q);
@@ -559,6 +589,7 @@ function create(el, haken) {
   function zeichne() {
     const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .45 + puls * .5;
     const weit = klemm(ist.d / 15, .85, 1.7); for (const s of schilder) { if (!s.parent || !s.parent.parent) schilder.delete(s); else s.scale.set(s.userData.s * weit, s.userData.s * weit, 1); }
+    for (const o of schweber) { if (!o.parent || !o.parent.parent) { schweber.delete(o); continue; } const u = o.userData.schwebt, w = u.gr * klemm(ist.d / 15, .85, 1.6); o.scale.setScalar(w); o.position.y = u.y + (w - .9) * .2 + Math.sin(z * 1.6 + u.f) * .035; o.rotation.y = u.pendel ? Math.sin(z * .8 + u.f) * .7 + ist.w : z * .7 + u.f; }
     if (nebel) nebel.userData.setz(z); if (auswahl) { const f = auswahl.userData.f; if (f) auswahl.position.set(f.q.position.x, f.q.position.y + .02, f.q.position.z); auswahl.rotation.y = z * .9; }
     if (schatten) { r.shadowMap.needsUpdate = true; schatten = false; }
     stell(ist); r.render(szene, kam);
