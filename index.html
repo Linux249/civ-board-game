@@ -454,6 +454,47 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   .clore{grid-template-columns:1.1fr 1fr}
 }
 @media (max-width:520px){.gal span:not(.crest){font-size:12.5px;padding:3px 5px;gap:4px}.cmp tbody th .v{display:none}.cmp thead th span:not(.crest){display:none}.cmp tbody th{font-size:14px;padding:7px 8px}.cmp tbody td{min-width:46px}.cban q{font-size:18px}}
+/* Ruhmeshalle und Erfolge */
+.btn>svg:not(.v){width:20px;height:20px;flex:none}
+.podest{display:grid;grid-template-columns:1fr 1.12fr 1fr;grid-template-areas:"b a c";align-items:end;gap:8px;margin:16px 0 10px}
+.pod{border:0;background:none;padding:0;display:grid;justify-items:center;gap:3px;min-width:0;text-align:center}
+.pod.p1{grid-area:a}.pod.p2{grid-area:b}.pod.p3{grid-area:c}
+.pod>b{font:700 21px/1.1 var(--display);max-width:100%;overflow-wrap:anywhere}
+.pod>small{color:var(--mist);font-size:13px;line-height:1.2}
+.sockel{width:100%;margin-top:5px;border-radius:12px 12px 0 0;background:var(--raised);border-top:5px solid var(--c);padding:7px 4px 10px;font-weight:700;display:grid;justify-items:center;align-content:start}
+.sockel i{font:800 34px/1 var(--display);font-style:normal;color:var(--foam)}
+.p1 .sockel{min-height:112px;background:var(--buoy);color:var(--ink)}.p1 .sockel i{font-size:50px;color:var(--ink)}
+.p2 .sockel{min-height:86px}.p3 .sockel{min-height:70px}
+.pod:hover .sockel,.rang:hover{filter:brightness(1.12)}
+.pod.ich>b,.rang.ich>b{color:var(--buoy)}
+.raenge{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:5px}
+.rang{width:100%;border:0;border-radius:10px;background:var(--raised);padding:7px 12px;display:flex;align-items:center;gap:10px;text-align:left}
+.rang i{font:700 20px/1 var(--display);min-width:24px;text-align:right;color:var(--mist)}
+.rang b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rang small{color:var(--mist);font-size:13px}.rang span:not(.crest){font-weight:800;font-size:17px;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+.rang.ich{box-shadow:inset 0 0 0 2px var(--buoy)}
+.erfs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.erf{display:flex;align-items:center;gap:12px;background:var(--deep);border-radius:12px;padding:9px 12px 9px 10px;color:var(--mist);line-height:1.25}
+.erf.on{background:var(--raised);color:var(--foam)}
+.erf>div{flex:1;min-width:0}
+.erf b{display:block;font:700 19px/1.15 var(--display)}
+.erf small{display:block;font-size:13.5px;color:var(--mist)}
+.erf em{font-style:normal;font-weight:600;font-size:12.5px;color:var(--buoy)}
+.med{position:relative;flex:none;width:48px;height:54px;display:grid;place-items:center}
+.med .hx{position:absolute;inset:0;width:100%;height:100%;fill:var(--panel);stroke:var(--line);stroke-width:3;stroke-linejoin:round}
+.med .v{position:relative;width:26px;height:26px;opacity:.45;filter:grayscale(1)}
+.med.on .hx{fill:#7a4f12;stroke:var(--buoy)}
+.med.on .v{opacity:1;filter:none}
+.fort{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.fort i{flex:1;height:6px;border-radius:3px;background:linear-gradient(var(--buoy),var(--buoy)) 0/var(--w) 100% no-repeat,var(--panel)}
+.ertrag{background:var(--deep);border-left:5px solid var(--c);border-radius:12px;padding:8px 10px;display:grid;gap:8px}
+.ertrag .kopf{display:flex;align-items:center;gap:9px}.ertrag .kopf b{flex:1;min-width:0}.ertrag .kopf span:not(.crest){font-weight:800;color:var(--buoy)}
+.werte{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.werte>div{background:var(--raised);border-radius:12px;padding:9px 4px;display:grid;justify-items:center;text-align:center}
+.werte .v{width:26px;height:26px}.werte b{font:800 27px/1.1 var(--body);font-variant-numeric:tabular-nums}.werte small{color:var(--mist);font-size:12.5px;line-height:1.15}
+@media (prefers-reduced-motion:no-preference){.erf.neu .med{animation:praegen .5s cubic-bezier(.2,1.5,.4,1) both}@keyframes praegen{from{transform:scale(1.9) rotate(-14deg);opacity:0}}}
+@media (max-width:520px){.rang small{display:none}.pod .crest.xl{transform:scale(.8);margin:-5px}}
+#halle .x{color:var(--foam)}
 
 /* Einführungspartie */
 .lehre{display:grid;grid-template-columns:132px 1fr;align-items:center;gap:4px 14px;width:100%;border:0;border-radius:13px;overflow:hidden;padding:0 14px 0 0;margin:2px 0 14px;background:var(--buoy);color:var(--ink);text-align:left;font-size:15px;line-height:1.25}
@@ -614,6 +655,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <symbol id="u-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="4.400" stroke-linecap="round"/></symbol>
     <symbol id="u-vor" viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM5.500 5v14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-nach" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18.500 5v14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="u-pokal" viewBox="0 0 48 48"><path d="M13 6h22v13a11 11 0 0 1-22 0z" fill="currentColor"/><path d="M13 10H6v3a8 8 0 0 0 8 8M35 10h7v3a8 8 0 0 1-8 8" fill="none" stroke="currentColor" stroke-width="3.600"/><path d="M21.500 29h5v7h-5zM14 36h20v6H14z" fill="currentColor"/></symbol>
     <symbol id="u-stat" viewBox="0 0 48 48"><path d="M8 40V8M8 40h33" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M14 31l8-10 7 6 10-15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -2088,17 +2130,113 @@ return { GAME, LEVELS, TOUR, start, played, tip };
 
 </script>
 <script>
+/* Eiland – Erfolge und Ruhm über mehrere Partien. Ohne DOM, ohne Speicher und ohne Regel-Engine: Alles wird aus dem
+   Endstand einer Partie gelesen. Dieselbe Datei läuft in der Seite (Partien an diesem Gerät) und auf beiden Servern
+   (Online-Partien); build.py setzt sie dort vor tische.js.
+
+   Bilanz einer Person: { id, name, at, p: Partien, s: Siege, g: dabei besiegte Gegner, k: erfüllte Siegkarten,
+     serie, lang: längste Siegesserie, clans: { clan: [Partien, Siege] }, max: { erfolg: Bestwert }, erf: { erfolg: Zeitpunkt } }
+   Der Ruhm wird immer aus der Bilanz berechnet und nie gespeichert, die Formel lässt sich also später ändern. */
+const EilandRuhm = (() => {
+'use strict';
+const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
+const VERLAUF = { felder: 0, staedte: 1, wunder: 3, sieg: 4 };      // Plätze in g.stat.rows, siehe EilandStat.KEYS
+const ja = b => (b ? 1 : 0);
+/* wert(f, b) liefert den Stand nach einer Partie (f: Fakten der Partie, b: Bilanz einschließlich dieser Partie).
+   Erreicht er das Ziel, ist der Erfolg geschafft. „laufend“ zählt über mehrere Partien, sonst gilt der beste Wert einer Partie. */
+const ERFOLGE = [
+  { id: 'lehre', name: 'Angelandet', text: 'Schließe die Einführung ab und spiele danach eine Partie zu Ende.', ic: 'v-feld', ziel: 1, geraet: true, wert: f => ja(f.lehre) },
+  { id: 'sieg1', name: 'Erste Krone', text: 'Gewinne eine Partie.', ic: 'v-krone', ziel: 1, laufend: true, wert: (f, b) => b.s },
+  { id: 'sieg10', name: 'Zehn Kronen', text: 'Gewinne zehn Partien.', ic: 'v-krone', ziel: 10, laufend: true, wert: (f, b) => b.s },
+  { id: 'serie3', name: 'Rückenwind', text: 'Gewinne drei Partien in Folge.', ic: 'v-welle', ziel: 3, laufend: true, wert: (f, b) => b.lang },
+  { id: 'treu10', name: 'Inselkundig', text: 'Spiele zehn Partien zu Ende.', ic: 'v-fest', ziel: 10, laufend: true, wert: (f, b) => b.p },
+  { id: 'clans6', name: 'Sechs Banner', text: 'Gewinne mit jedem der sechs Clans.', ic: 'v-sieg', ziel: 6, laufend: true, wert: (f, b) => CLANS.filter(c => b.clans[c] && b.clans[c][1] > 0).length },
+  { id: 'runde4', name: 'Voller Tisch', text: 'Gewinne gegen mindestens drei Gegner.', ic: 'v-buendnis', ziel: 1, wert: f => ja(f.sieg && f.gegner >= 3) },
+  { id: 'schwer', name: 'Schachmatt', text: 'Besiege einen schweren KI-Gegner.', ic: 'v-stufe', ziel: 1, geraet: true, wert: f => ja(f.sieg && f.schwer) },
+  { id: 'blitz', name: 'Sturmschritt', text: 'Gewinne in höchstens 14 Runden.', ic: 'v-schritt', ziel: 1, wert: f => ja(f.sieg && f.runden <= 14) },
+  { id: 'knapp', name: 'Um Haaresbreite', text: 'Gewinne, während einem Gegner nur noch eine Siegkarte fehlt.', ic: 'v-sieg', ziel: 1, wert: f => ja(f.sieg && f.knapp) },
+  { id: 'aufholen', name: 'Aufholjagd', text: 'Gewinne, obwohl du zur Halbzeit bei den Siegkarten hinten lagst.', ic: 'v-stufe', ziel: 1, wert: f => ja(f.sieg && f.hinten) },
+  { id: 'alle5', name: 'Fünf von fünf', text: 'Erfülle in Neuland alle fünf Siegkarten.', ic: 'v-sieg', ziel: 5, wert: f => (f.x ? f.karten : 0) },
+  { id: 'frieden', name: 'Ohne Klinge', text: 'Gewinne, ohne ein einziges Mal anzugreifen.', ic: 'v-buendnis', ziel: 1, wert: f => ja(f.sieg && f.chronik && !f.angriffe) },
+  { id: 'reich30', name: 'Weites Land', text: 'Besitze am Ende 30 Felder.', ic: 'v-feld', ziel: 30, wert: f => f.felder },
+  { id: 'stadt6', name: 'Städtebund', text: 'Besitze am Ende 6 Städte.', ic: 'v-stadt', ziel: 6, wert: f => f.staedte },
+  { id: 'wunder4', name: 'Wunderwerk', text: 'Besitze am Ende 4 Weltwunder.', ic: 'v-wunder', ziel: 4, wert: f => f.wunder },
+  { id: 'wissen40', name: 'Sternenklar', text: 'Rücke in einer Partie 40 Schritte auf der Wissensscheibe vor.', ic: 'v-wissen', ziel: 40, wert: f => f.wissen },
+  { id: 'jagd5', name: 'Plünderschreck', text: 'Vertreibe in einer Partie 5 Plünderer.', ic: 'p-barb', ziel: 5, wert: f => f.jagd },
+  { id: 'klinge7', name: 'Klingensturm', text: 'Gewinne in einer Partie 7 Angriffe.', ic: 'v-kampf', ziel: 7, wert: f => f.gewonnen },
+  { id: 'wall5', name: 'Felsenfest', text: 'Wehre in einer Partie 5 Angriffe ab.', ic: 'v-schutz', ziel: 5, wert: f => f.abgewehrt },
+  { id: 'nebel3', name: 'Nebelspäher', text: 'Entdecke in einer Partie 3 Gebiete im Nebel.', ic: 'v-nebel', ziel: 3, wert: f => f.entdeckt },
+  { id: 'glueck', name: 'Glückskind', text: 'Würfle im Schnitt mindestens 4,5 bei 6 oder mehr Würfen.', ic: 'v-wuerfel', ziel: 1, wert: f => ja(f.wuerfe >= 6 && f.schnitt >= 4.5) },
+  { id: 'pech', name: 'Jetzt erst recht', text: 'Gewinne mit einem Würfelschnitt unter 3 bei 6 oder mehr Würfen.', ic: 'v-wuerfel', ziel: 1, wert: f => ja(f.sieg && f.wuerfe >= 6 && f.schnitt < 3) },
+];
+const NACH = Object.fromEntries(ERFOLGE.map(e => [e.id, e]));
+
+const zahl = (v, hi = 1e6) => (Number.isInteger(v) && v >= 0 ? Math.min(v, hi) : 0);
+const zeit = v => (Number.isFinite(v) && v > 0 ? v : 0);
+const obj = v => (v && typeof v === 'object' ? v : {});
+/** Bringt eine Bilanz aus Speicher oder Netz in eine verlässliche Form; eine fehlende ergibt eine leere. */
+function bilanz(o, id, name) {
+  o = obj(o);
+  const b = { id: String(id != null ? id : o.id || '').slice(0, 80), name: String(name != null ? name : o.name || '').slice(0, 18), at: zeit(o.at), clans: {}, max: {}, erf: {} };
+  for (const k of ['p', 's', 'g', 'k', 'serie', 'lang']) b[k] = zahl(o[k]);
+  for (const c of CLANS) { const v = obj(o.clans)[c]; if (Array.isArray(v)) b.clans[c] = [zahl(v[0]), zahl(v[1])]; }
+  for (const e of ERFOLGE) { const m = zahl(obj(o.max)[e.id]), t = zeit(obj(o.erf)[e.id]); if (m) b.max[e.id] = m; if (t) b.erf[e.id] = t; }
+  return b;
+}
+/** 3 Ruhm je besiegtem Gegner, dazu 1 je erfüllter Siegkarte. */
+const ruhm = b => 3 * b.g + b.k;
+const ordnen = list => list.sort((a, b) => ruhm(b) - ruhm(a) || b.s - a.s || a.p - b.p || a.at - b.at);
+
+/** Ist das ein lesbarer Endstand? */
+function zuEnde(g) {
+  return !!g && g.phase === 'over' && Array.isArray(g.players) && g.players.length >= 2 && g.players.length <= 5 && g.players.every(p => p && typeof p === 'object') && Number.isInteger(g.winner) && g.winner >= 0 && g.winner < g.players.length;
+}
+/** Liest aus dem Endstand, was Platz i geleistet hat. gegner: wie viele andere mitgespielt haben. */
+function fakten(g, i, gegner) {
+  const p = g.players[i], karten = q => (Array.isArray(q.done) ? q.done.slice(0, 5).filter(Boolean).length : 0), need = g.x === true ? 4 : 3;
+  const st = obj(g.stat), q = obj(Array.isArray(st.p) && st.p[i]), rows = (Array.isArray(st.rows) ? st.rows : []).filter(r => r && Array.isArray(r.v) && Array.isArray(r.v[i]));
+  const last = rows.length ? rows[rows.length - 1].v[i] : [], mid = rows.length > 3 ? rows[rows.length >> 1].v : null, wuerfe = zahl(q.rolls);
+  return {
+    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
+    knapp: g.players.some((o, j) => j !== i && karten(o) >= need - 1),
+    hinten: !!mid && mid.some((v, j) => j !== i && Array.isArray(v) && zahl(v[VERLAUF.sieg]) > zahl(mid[i][VERLAUF.sieg])),
+    chronik: rows.length > 0 && st.from === 1, angriffe: zahl(q.won) + zahl(q.lost), gewonnen: zahl(q.won, 9999), abgewehrt: zahl(q.held, 9999),
+    felder: zahl(last[VERLAUF.felder], 999), staedte: zahl(last[VERLAUF.staedte], 99), wunder: zahl(last[VERLAUF.wunder], 99), wissen: zahl(q.steps, 9999),
+    jagd: zahl(p.kills, 999), entdeckt: zahl(p.explored, 99), wuerfe, schnitt: wuerfe ? zahl(q.dice) / wuerfe : 0,
+  };
+}
+/** Trägt eine Partie in die Bilanz ein. Liefert den Ruhm dieser Partie und die neuen Erfolge. */
+function verbuche(b, f, now, geraet) {
+  const vorher = ruhm(b), c = b.clans[f.clan] || (b.clans[f.clan] = [0, 0]), neu = [];
+  b.at = now; b.p++; b.k += f.karten; c[0]++;
+  if (f.sieg) { b.s++; b.g += f.gegner; c[1]++; b.serie++; b.lang = Math.max(b.lang, b.serie); } else b.serie = 0;
+  for (const e of ERFOLGE) {
+    if (e.geraet && !geraet) continue;
+    const w = Math.min(e.ziel, e.wert(f, b));
+    if (w > (b.max[e.id] || 0)) b.max[e.id] = w;
+    if (w >= e.ziel && !b.erf[e.id]) { b.erf[e.id] = now; neu.push(e.id); }
+  }
+  return { plus: ruhm(b) - vorher, neu };
+}
+/** Prüft ein Ergebnis je Platz, wie es am Tisch hängt: [{ seat, plus, neu }]. */
+const ergebnis = a => (Array.isArray(a) ? a : []).slice(0, 5).filter(r => r && Number.isInteger(r.seat) && r.seat >= 0 && r.seat < 5).map(r => ({ seat: r.seat, plus: zahl(r.plus, 999), neu: (Array.isArray(r.neu) ? r.neu : []).filter(id => typeof id === 'string' && Object.hasOwn(NACH, id)).slice(0, ERFOLGE.length) }));
+
+return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis };
+})();
 /* Eiland – Tischregeln: Anmeldung per Benutzername, Plätze, eine Partie pro Person.
    Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
+   Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
-   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at }
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+                   ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
 const EilandTische = (() => {
 'use strict';
 const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
-const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100;
+const R = EilandRuhm;
+const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY;
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
@@ -2203,9 +2341,38 @@ function okState(s) {
 const packState = (s, now) => ({ s: s.s, rev: s.rev, by: s.by, at: now });
 const listOf = (metas, now) => metas.filter(m => m.status !== 'over' && !expired(m, now)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, LIST);
 
+// ---------- Bestenliste ----------
+/** Trägt eine beendete Partie bei allen ein, die am Ende am Tisch sitzen. Sie zählt nur, wenn das mindestens zwei Personen sind. */
+function werten(db, meta, text, now) {
+  let g = null; try { g = JSON.parse(text); } catch (_) {}
+  if (!R.zuEnde(g) || g.players.length !== meta.seats.length) return null;
+  const leute = [...new Set(meta.seats.filter(s => s && s.uid !== FREI && !s.ki).map(s => s.uid))];
+  if (leute.length < 2) return null;
+  return leute.map(uid => {
+    const w = meta.seats[g.winner], seat = w && w.uid === uid ? g.winner : meta.seats.findIndex(s => s && s.uid === uid);      // wer mehrere Plätze führt, zählt einmal
+    const old = db.ruhm(uid), u = db.user(uid), b = R.bilanz(old, uid, meta.seats[seat].name);
+    const r = R.verbuche(b, R.fakten(g, seat, leute.length - 1), now, false);
+    if (!old) { const all = db.ruhmAlle(); if (all.length >= MAX_RUHM) db.dropRuhm(all.reduce((x, y) => (y.at < x.at ? y : x)).id); }
+    db.saveRuhm(b, u ? u.token : null);
+    return { seat, plus: r.plus, neu: r.neu };
+  });
+}
+/** Die Besten und, wenn angemeldet, der eigene Platz. */
+function bestenliste(db, uid) {
+  const all = R.ordnen(db.ruhmAlle().map(b => R.bilanz(b))), i = all.findIndex(b => b.id === uid);
+  return { n: all.length, top: all.slice(0, TOP), ich: i < 0 ? null : { platz: i + 1, b: all[i] } };
+}
+/** Neuer Name oder neue Anmeldung: Die Bilanz zieht mit, wenn der alte Schlüssel beweist, dass es dieselbe Person ist. */
+function umziehen(db, b, u) {
+  if (!b) return;
+  db.dropRuhm(b.id);
+  db.saveRuhm(R.bilanz(b, u.id, u.name), u.token);
+}
+
 // ---------- Anfragen an den Server ----------
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
-   db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), saveUser(u), dropUser(id) }
+   db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
+         ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token), dropRuhm(id) }
    Alles läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
 function handle(db, req) {
@@ -2234,8 +2401,10 @@ function route(db, { method, parts, body, token, now }) {
         if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade sind zu viele Spieler angemeldet.');
       }
       const u = { id: 'n-' + random(16, '0123456789abcdef'), name, key, token: random(32, '0123456789abcdef'), seen: now };
+      const alt = body.alt, frueher = found ? db.ruhm(found.id) : typeof alt === 'string' && alt.length === 32 ? db.ruhmByToken(alt) : null;
       if (found) db.dropUser(found.id);
       db.saveUser(u);
+      if (frueher && (found || (nameKey(frueher.name) === key && !db.user(frueher.id)))) umziehen(db, frueher, u);
       return { status: 201, body: Object.assign(pub(u), { token: u.token }) };
     }
     if (method === 'DELETE') {
@@ -2246,6 +2415,7 @@ function route(db, { method, parts, body, token, now }) {
     }
     return { status: 405, body: { error: 'methode' } };
   }
+  if (parts[0] === 'ruhm') return method === 'GET' ? { status: 200, body: bestenliste(db, found && found.id) } : { status: 405, body: { error: 'methode' } };
   if (parts[0] !== 'tables') return { status: 404, body: { error: 'unbekannt' } };
 
   const code = parts[1];
@@ -2281,6 +2451,7 @@ function route(db, { method, parts, body, token, now }) {
     if (!sits(t.meta, u.id)) fail('verboten', 'Du sitzt nicht mehr an diesem Tisch.');
     if (t.meta.status !== 'play' || (t.state && body.rev <= t.state.rev)) fail('stand', 'Der Tisch ist schon weiter.');
     const p = progress(t.meta, body, now);
+    if (p.meta.status === 'over') try { const r = werten(db, p.meta, body.s, now); if (r) p.meta.ruhm = r; } catch (e) { console.error('Bestenliste nicht geschrieben:', code, e); }      // der Endstand wird trotzdem gespeichert
     db.saveTable(code, p.meta, packState(body, now));
     return { status: 200, body: { ok: true }, table: code, list: p.news };
   }
@@ -2297,7 +2468,7 @@ return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertF
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name} | null, uid, canWrite, login(name), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n}), act(code, aktion), putState(code, st) }
+                    create({x, n}), act(code, aktion), putState(code, st), ruhm() (Bestenliste, nur beim Server) }
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
 'use strict';
@@ -2444,7 +2615,7 @@ function cleanMeta(m) {
     used.add(clan);
     return { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan };
   });
-  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0 };
+  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
@@ -2542,6 +2713,9 @@ async function serverBackend() {
     ws = j.ws === true;                           // Cloudflare meldet Änderungen per WebSocket, der Node-Server per Server-Sent Events
   } catch (_) { return null; }
   let token = keep.get('eiland.token'), me = null;
+  // Schlüssel früherer Anmeldungen je Name: Wer sich ab- und wieder anmeldet, behält damit Ruhm und Erfolge.
+  const alte = () => { try { const o = JSON.parse(keep.get('eiland.schluessel') || '[]'); return Array.isArray(o) ? o.filter(Array.isArray) : []; } catch (_) { return []; } };
+  const merke = () => { const k = T.nameKey(me.name); keep.set('eiland.schluessel', JSON.stringify([[k, token], ...alte().filter(x => x[0] !== k)].slice(0, 8))); };
   const req = async (method, path, body) => {
     const headers = {};
     if (body) headers['content-type'] = 'application/json';
@@ -2552,7 +2726,7 @@ async function serverBackend() {
     if (r.status === 401) { token = null; me = null; keep.set('eiland.token', null); }
     throw { code: (d && d.error) || 'http', message: d && d.text, table: d && d.code };
   };
-  if (token) try { me = await req('GET', '/me'); } catch (_) {}       // abgelaufen: Die Seite fragt neu nach dem Namen
+  if (token) try { me = await req('GET', '/me'); merke(); } catch (_) {}       // abgelaufen: Die Seite fragt neu nach dem Namen
   const parse = (text, on) => { let d = null; try { d = JSON.parse(text); } catch (_) {} if (d) on(d); };
   const sse = (path, on) => {
     const es = new EventSource(api + path);      // verbindet sich nach Abbrüchen selbst neu
@@ -2576,10 +2750,11 @@ async function serverBackend() {
   return {
     kind: 'server', canWrite: true,
     get me() { return me; }, get uid() { return me && me.id; },
-    async login(name) { const r = await req('POST', '/me', { name }); token = r.token; me = { id: r.id, name: r.name }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); },
+    async login(name) { const alt = alte().find(x => x[0] === T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim())), r = await req('POST', '/me', { name, alt: alt ? alt[1] : undefined }); token = r.token; me = { id: r.id, name: r.name }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke(); },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null })); },
+    ruhm() { return req('GET', '/ruhm'); },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
     async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); } catch (e) { if (e.code !== 'stand') throw e; } },
@@ -8489,7 +8664,7 @@ function run(a) {
   commit(); render(); pending();
 }
 /** Hält den neuen Stand fest: im Browser oder am Tisch. */
-function commit() { if (net.code) { net.rev++; push(); } else save(); }
+function commit() { if (net.code) { net.rev++; push(); } else { verbucheHier(); save(); } }
 /** Zeigt den nächsten Pflichtdialog (Kampf, Ereignis, Spielende) oder gibt die Karte frei. */
 function pending() { if (!preview) { nextDialog(); kiSoon(); } }
 function nextDialog() {
@@ -8756,7 +8931,7 @@ function awards() {
 function openOver() {
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
 const SHEETS = {
@@ -8790,10 +8965,11 @@ const SHEETS = {
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
   stats: openStats,
+  ruhm() { halle.ort = null; openHalle(); },
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
@@ -8859,7 +9035,7 @@ function openSetup() {
 ${xToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
-<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 
 // ---------- Online: Tische ----------
@@ -8911,9 +9087,9 @@ function openOnline() {
   else if (net.code && !net.meta) body = '<p class="note">Tisch wird geladen …</p><div class="btns"><button class="btn big" data-do="leave">Abbrechen</button></div>';
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
-  else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name und deine Züge sind für alle sichtbar, die diese Seite öffnen können.</p>`;
+  else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name, deine Züge und dein Platz in der Bestenliste sind für alle sichtbar, die diese Seite öffnen können.</p>`;
   show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${lehreTop()}${gallery()}${tabsHtml()}${body}
-<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
+<div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
 function refreshList() {
@@ -8993,7 +9169,7 @@ function onTable(d) {
   const meta = N.cleanMeta(d.meta);
   if (!meta) return leaveTable(net.meta ? 'Der Tisch wurde aufgelöst.' : 'Diesen Tisch gibt es nicht mehr.');
   const before = net.meta;
-  net.meta = meta;
+  net.meta = meta; zeigeErtrag();
   if (net.live && before) seatNews(before, meta);
   const st = N.cleanState(d.state);
   net.srev = st ? st.rev : 0;
@@ -9088,6 +9264,107 @@ async function settle() {
   clearTimeout(net.timer);
   for (let i = 0; i < 20 && (net.writing || net.dirty); i++) { if (!net.writing) await flush(); else await new Promise(r => setTimeout(r, 100)); clearTimeout(net.timer); }
 }
+// ---------- Ruhmeshalle: Bestenliste und Erfolge ----------
+/* build.py setzt diese Datei in ui.js ein, sie benutzt also dessen Helfer. Gezählt wird in erfolge.js.
+   Partien an diesem Gerät stehen im Browser (HALLE), Online-Partien auf dem Server (net.be.ruhm()). */
+const R = EilandRuhm, HALLE = 'eiland.ruhm.v1', HALLE_MAX = 40;
+const halle = { ort: null, netz: null, fehler: false, lauf: 0 };
+const geraet = () => { try { const o = JSON.parse(store.get(HALLE) || '[]'); return R.ordnen((Array.isArray(o) ? o : []).map(b => R.bilanz(b)).filter(b => b.id)); } catch (_) { return []; } };
+/** Name in der Liste dieses Geräts. Wer allein ohne Namen gegen die KI spielt, steht unter seinem Online-Namen oder als „Du“. */
+const listenName = (p, allein) => (p.name !== E.CLANS[p.clan].name ? p.name : allein ? store.get('eiland.name') || 'Du' : p.name);
+/** Trägt eine beendete Partie an diesem Gerät ein, genau einmal. */
+function verbucheHier() {
+  if (preview || net.code || g.phase !== 'over' || g.ruhm || g.tut) return;
+  const leute = g.players.filter(p => !kiOf(p.id)), list = geraet(), da = new Set();
+  g.ruhm = [];
+  for (const p of leute) {
+    const name = listenName(p, leute.length === 1), id = name.toLowerCase();
+    if (da.has(id)) continue;
+    da.add(id);
+    let b = list.find(x => x.id === id);
+    if (!b) list.push(b = R.bilanz(null, id, name));
+    const f = R.fakten(g, p.id, g.players.length - 1);
+    f.schwer = g.players.some(o => kiOf(o.id) === 3);
+    f.lehre = store.get('eiland.tut') === 'fertig';
+    g.ruhm.push(Object.assign({ seat: p.id }, R.verbuche(b, f, Date.now(), true)));
+  }
+  store.set(HALLE, JSON.stringify(list.sort((a, b) => b.at - a.at).slice(0, HALLE_MAX)));
+}
+
+const HEX_M = '<svg class="hx" viewBox="0 0 48 54" aria-hidden="true"><path d="M24 2l21.500 12.500v25L24 52 2.500 39.500v-25z"/></svg>';
+const medal = (e, on) => `<span class="med${on ? ' on' : ''}">${HEX_M}${v(e.ic)}</span>`;
+/** Alle Erfolge einer Bilanz: geschaffte zuerst, sonst mit Fortschritt. */
+function erfolgeHtml(b, hier) {
+  const list = R.ERFOLGE.filter(e => hier || !e.geraet), n = list.filter(e => b.erf[e.id]).length;
+  return `<h3>Erfolge <span class="gcount">${n} von ${list.length}</span></h3><div class="erfs">${list.slice().sort((x, y) => !!b.erf[y.id] - !!b.erf[x.id]).map(e => {
+    const on = !!b.erf[e.id], w = Math.min(e.ziel, b.max[e.id] || 0);
+    return `<div class="erf${on ? ' on' : ''}">${medal(e, on)}<div><b>${e.name}</b><small>${e.text}</small>${on ? `<em>Geschafft ${ago(b.erf[e.id])}</em>` : e.ziel > 1 ? `<div class="fort" role="img" aria-label="${w} von ${e.ziel}"><i style="--w:${Math.round(w / e.ziel * 100)}%"></i><span>${w}/${e.ziel}</span></div>` : ''}</div></div>`;
+  }).join('')}</div>`;
+}
+/** Was die Partie gebracht hat; steht am Spielende. Online kommt es mit dem Endstand vom Server. */
+function ertragHtml() {
+  const list = (net.code ? net.meta && net.meta.ruhm : g.ruhm) || [];
+  if (!list.length) return '';
+  const rows = list.filter(r => g.players[r.seat]).map(r => `<div class="ertrag" style="--c:${col(r.seat)}"><div class="kopf">${crestOf(r.seat, 'sm')}<b>${pname(r.seat)}</b><span>+${r.plus} Ruhm</span></div>${r.neu.length ? `<div class="erfs">${r.neu.map(id => `<div class="erf on neu">${medal(R.NACH[id], true)}<div><b>${R.NACH[id].name}</b><small>${R.NACH[id].text}</small></div></div>`).join('')}</div>` : ''}</div>`).join('');
+  return `<h3>${list.some(r => r.neu.length) ? 'Ruhm und neue Erfolge' : 'Ruhm'}</h3><div class="stack">${rows}</div><button class="btn big" style="margin-top:9px" data-do="ruhm:${net.code ? 'online' : 'geraet'}">${icon('u-pokal')}Zur Ruhmeshalle</button>`;
+}
+/** Online trifft das Ergebnis erst ein, wenn der Dialog schon offen ist. */
+function zeigeErtrag() { const el = $('ertrag'); if (el && modal === 'over' && !el.innerHTML) el.innerHTML = ertragHtml(); }
+
+const liebling = b => Object.keys(b.clans).sort((x, y) => b.clans[y][0] - b.clans[x][0])[0] || 'morgenflut';
+const siege = b => `${plural(b.s, 'Sieg', 'Siege')} in ${plural(b.p, 'Partie', 'Partien')}`;
+function rangHtml(list, ich) {
+  const podest = list.slice(0, 3).map((b, i) => `<button class="pod p${i + 1}${b.id === ich ? ' ich' : ''}" style="--c:${E.CLANS[liebling(b)].color}" data-do="wer:${i}">${crest(liebling(b), 'xl')}<b>${esc(b.name)}</b><small>${siege(b)}</small><span class="sockel"><i>${i + 1}</i>${R.ruhm(b)} Ruhm</span></button>`).join('');
+  const rest = list.slice(3).map((b, i) => `<li><button class="rang${b.id === ich ? ' ich' : ''}" data-do="wer:${i + 3}"><i>${i + 4}</i>${crest(liebling(b), 'sm')}<b>${esc(b.name)}</b><small>${siege(b)}</small><span>${R.ruhm(b)}</span></button></li>`).join('');
+  return `<div class="podest">${podest}</div>${rest ? `<ol class="raenge">${rest}</ol>` : ''}`;
+}
+/** Zieht die aktuelle Liste. Netz und Gerät sehen danach gleich aus: { list, ich: Bilanz, platz, n }. */
+function stand() {
+  if (halle.ort === 'geraet') { const list = geraet(), name = (store.get('eiland.name') || 'Du').toLowerCase(); return { list, ich: list.find(b => b.id === name) || (list.length === 1 ? list[0] : null), n: list.length }; }
+  return halle.netz;
+}
+function openHalle(ort) {
+  if (ort) halle.ort = ort;
+  if (!halle.ort) halle.ort = net.code || (preview && tab === 'online') ? 'online' : 'geraet';
+  if (!ort || ort === 'online') { halle.netz = null; halle.fehler = false; if (halle.ort === 'online') ladeHalle(++halle.lauf); }
+  zeigeHalle();
+}
+async function ladeHalle(lauf) {
+  netStart();
+  for (let i = 0; i < 40 && net.st !== 'ready' && net.st !== 'none'; i++) await new Promise(r => setTimeout(r, 250));
+  let d = null;
+  try { if (net.be && net.be.ruhm) d = await net.be.ruhm(); } catch (_) {}
+  if (lauf !== halle.lauf) return;
+  if (d && Array.isArray(d.top)) { const m = d.ich && d.ich.b ? d.ich : null; halle.netz = { list: d.top.slice(0, 50).map(b => R.bilanz(b)), ich: m && R.bilanz(m.b), platz: m && m.platz | 0, n: d.n | 0 }; }
+  else halle.fehler = true;
+  if ($('halle') && halle.ort === 'online') zeigeHalle();
+}
+function zeigeHalle() {
+  const hier = halle.ort === 'geraet', s = stand();
+  let body;
+  if (!s) body = `<p class="note">${halle.fehler ? 'Die gemeinsame Bestenliste ist hier gerade nicht erreichbar.' : 'Bestenliste wird geladen …'}</p>`;
+  else {
+    const ich = s.ich;
+    body = (s.list.length ? rangHtml(s.list, ich && ich.id) : `<p class="note">${hier ? 'Hier ist noch keine Partie zu Ende gegangen. Der erste Platz ist frei.' : 'Noch steht niemand in der gemeinsamen Liste. Der erste Platz ist frei.'}</p>`)
+      + (ich && s.platz > s.list.length ? `<p class="note">Du stehst auf Platz ${s.platz} von ${s.n} mit ${R.ruhm(ich)} Ruhm.</p>` : '')
+      + `<p class="note">${hier ? 'Es zählen alle Partien, die an diesem Gerät zu Ende gespielt wurden, auch gegen die KI.' : 'Es zählen Online-Partien, an denen am Ende mindestens zwei Personen sitzen.'} Jede erfüllte Siegkarte bringt 1 Ruhm, ein Sieg dazu 3 je Gegner.</p>`
+      + `<div class="deine">${ich || !s.list.length || !hier ? erfolgeHtml(ich || R.bilanz(null), hier) : '<p class="note">Tippe auf einen Namen, um die Erfolge zu sehen.</p>'}</div>`;
+  }
+  const y = $('halle') ? $('panel').scrollTop : 0;
+  show(`<div class="evhead" id="halle">${icon('u-pokal')}<div style="flex:1"><h2>Ruhmeshalle</h2><p>Die Besten der Insel und deine Erfolge</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<div class="seg tabs" role="group" aria-label="Welche Liste"><button data-do="ruhm:online" aria-pressed="${!hier}">Online</button><button data-do="ruhm:geraet" aria-pressed="${hier}">An diesem Gerät</button></div>${body}`, null, 'wide');
+  $('panel').scrollTop = y;
+}
+/** Eine Person aus der Liste: Bilanz und Erfolge. */
+function openWer(i) {
+  const s = stand(), b = s && s.list[i], hier = halle.ort === 'geraet';
+  if (!b) return;
+  const feld = (ic, wert, name) => `<div>${v(ic)}<b>${wert}</b><small>${name}</small></div>`;
+  show(`<div class="sh">${crest(liebling(b), 'xl')}<div style="flex:1;min-width:0"><h2>${esc(b.name)}</h2><p class="sub">Platz ${i + 1}, spielt am liebsten ${E.CLANS[liebling(b)].name}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<div class="werte">${feld('sieg', R.ruhm(b), 'Ruhm')}${feld('krone', b.s, b.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', b.p, b.p === 1 ? 'Partie' : 'Partien')}${feld('welle', b.lang, 'Siege in Folge')}</div>${erfolgeHtml(b, hier)}
+<div class="btns" style="margin-top:14px"><button class="btn big" data-do="ruhm:zurueck">Zurück zur Bestenliste</button></div>`, null, 'wide');
+}
+
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
@@ -9126,6 +9403,7 @@ const DO = {
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
   lore(a) { const [from, k] = a.split('.'); openClan(k, from); },
   metric(m) { metric = m; const y = $('panel').scrollTop; SHEETS.stats(); $('panel').scrollTop = y; },
+  ruhm(ort) { openHalle(ort === 'zurueck' ? halle.ort : ort); }, wer(i) { openWer(+i); },
   back() { hide(); },
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;

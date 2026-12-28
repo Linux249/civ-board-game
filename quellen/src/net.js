@@ -6,7 +6,7 @@
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name} | null, uid, canWrite, login(name), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n}), act(code, aktion), putState(code, st) }
+                    create({x, n}), act(code, aktion), putState(code, st), ruhm() (Bestenliste, nur beim Server) }
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
 'use strict';
@@ -153,7 +153,7 @@ function cleanMeta(m) {
     used.add(clan);
     return { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan };
   });
-  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0 };
+  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
@@ -251,6 +251,9 @@ async function serverBackend() {
     ws = j.ws === true;                           // Cloudflare meldet Änderungen per WebSocket, der Node-Server per Server-Sent Events
   } catch (_) { return null; }
   let token = keep.get('eiland.token'), me = null;
+  // Schlüssel früherer Anmeldungen je Name: Wer sich ab- und wieder anmeldet, behält damit Ruhm und Erfolge.
+  const alte = () => { try { const o = JSON.parse(keep.get('eiland.schluessel') || '[]'); return Array.isArray(o) ? o.filter(Array.isArray) : []; } catch (_) { return []; } };
+  const merke = () => { const k = T.nameKey(me.name); keep.set('eiland.schluessel', JSON.stringify([[k, token], ...alte().filter(x => x[0] !== k)].slice(0, 8))); };
   const req = async (method, path, body) => {
     const headers = {};
     if (body) headers['content-type'] = 'application/json';
@@ -261,7 +264,7 @@ async function serverBackend() {
     if (r.status === 401) { token = null; me = null; keep.set('eiland.token', null); }
     throw { code: (d && d.error) || 'http', message: d && d.text, table: d && d.code };
   };
-  if (token) try { me = await req('GET', '/me'); } catch (_) {}       // abgelaufen: Die Seite fragt neu nach dem Namen
+  if (token) try { me = await req('GET', '/me'); merke(); } catch (_) {}       // abgelaufen: Die Seite fragt neu nach dem Namen
   const parse = (text, on) => { let d = null; try { d = JSON.parse(text); } catch (_) {} if (d) on(d); };
   const sse = (path, on) => {
     const es = new EventSource(api + path);      // verbindet sich nach Abbrüchen selbst neu
@@ -285,10 +288,11 @@ async function serverBackend() {
   return {
     kind: 'server', canWrite: true,
     get me() { return me; }, get uid() { return me && me.id; },
-    async login(name) { const r = await req('POST', '/me', { name }); token = r.token; me = { id: r.id, name: r.name }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); },
+    async login(name) { const alt = alte().find(x => x[0] === T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim())), r = await req('POST', '/me', { name, alt: alt ? alt[1] : undefined }); token = r.token; me = { id: r.id, name: r.name }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke(); },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null })); },
+    ruhm() { return req('GET', '/ruhm'); },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
     async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); } catch (e) { if (e.code !== 'stand') throw e; } },
