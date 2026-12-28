@@ -562,7 +562,7 @@ function run(a) {
   if (preview) return;
   if (!mine()) { toast('Du bist gerade nicht am Zug.'); return; }
   if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
-  const res = E.act(g, a);
+  const res = EilandStat.act(g, a);
   if (!res.ok) { toast(res.err); return; }
   commit(); render(); pending();
 }
@@ -597,16 +597,17 @@ function kiStep() {
   if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
   if (['setup', 'event', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
   const a = EilandKI.choose(g, kiOf(E.actor(g)));
-  if (!a || !E.act(g, a).ok) return;
+  if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
 }
 
 // ---------- Dialoge ----------
 function show(html, m = null, cls = '') {
+  if (cls !== 'clan') clanFrom = null;
   hideTip(); ghost(null); $('panel').className = cls;
   $('panel').innerHTML = html; $('sheet').hidden = false; modal = m; $('panel').scrollTop = 0;
 }
-function hide() { hideTip(); $('sheet').hidden = true; modal = null; }
+function hide() { hideTip(); clanFrom = null; $('sheet').hidden = true; modal = null; }
 function head(title, sub, badge) {
   return `<div class="sh">${badge ? `<span class="badge">${icon(badge)}</span>` : ''}<div style="flex:1;min-width:0"><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="x" data-do="close" aria-label="Schließen">×</button></div>`;
 }
@@ -678,7 +679,7 @@ function openPlayer(pid) {
   const dip = [...p.towns.map(i => { const d = E.TOWNS[g.towns[i].def]; return line('dorf', d.name, d.text); }), ...p.pacts.map(o => line('buendnis', `Abkommen mit ${pname(o)}`, '+1 Handelsmarker am Markttag, solange kein Angriff erfolgt'))].join('');
   const won = E.wondersOf(g, pid).map(wonderMini).join('');
   const dist = E.districtKeys(g, pid).map(k => { const d = g.hex[k].dist; return line('i-' + d, E.DISTRICTS[d].name, `${E.districtYield(g, k, d)} Handelsmarker auf ${tn(d)} je Markttag`); }).join('');
-  show(`<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+  show(`${banner(p.clan, `lore:p.${p.clan}`)}<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
 <div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
 <h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
 <h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
@@ -712,10 +713,97 @@ function openEvent() {
   const e = g.eventLog;
   show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div><ul class="log" style="margin-bottom:14px">${e.lines.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">Weiter</button>`, 'event');
 }
+// ---------- Clans: Bilder und Geschichten ----------
+let clanFrom = null, setupY = 0;      // Platz, für den im Startdialog gerade ein Clan angesehen wird
+const clanArt = k => `<svg class="cart" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#k-${k}"/></svg>`;
+/** Die sechs Clans als Bilder im Startdialog. */
+const gallery = () => `<div class="gal" role="group" aria-label="Die sechs Clans">${Object.keys(E.CLANS).map(k => `<button data-do="lore:0.${k}" style="--c:${E.CLANS[k].color}">${clanArt(k)}<span>${crest(k, 'sm')}${E.CLANS[k].name}</span></button>`).join('')}</div>`;
+function banner(k, act) {
+  const in_ = `${clanArt(k)}<q>${EilandClans[k].motto}</q>`;
+  return act ? `<button class="cban" data-do="${act}" title="Geschichte lesen" aria-label="Geschichte von ${E.CLANS[k].name}">${in_}</button>` : `<div class="cban">${in_}</div>`;
+}
+/** Clanseite. from: Platznummer aus dem Startdialog oder 'p' aus dem Spielerblatt. */
+function openClan(k, from) {
+  if (!E.CLANS[k]) return;
+  if (modal === 'setup') { syncSetup(); setupY = $('panel').scrollTop; }
+  const c = E.CLANS[k], s = EilandClans[k], i = from === 'p' ? null : +from, seat = i != null && tab === 'local';
+  const row = i != null && !setup.x ? c.row.filter(t => E.TYPES.includes(t)) : c.row;
+  show(`<div class="chero">${clanArt(k)}<button class="x" data-do="close" aria-label="Schließen">×</button><div>${crest(k, 'xl')}<div><h2>${c.name}</h2><q>${s.motto}</q></div></div></div>
+<div class="cp cnav" role="group" aria-label="Clan ansehen">${Object.keys(E.CLANS).map(o => `<button data-do="lore:${from}.${o}" aria-pressed="${o === k}" title="${E.CLANS[o].name}" aria-label="${E.CLANS[o].name}">${crest(o)}</button>`).join('')}</div>
+<div class="clore"><div><h3>Die Geschichte</h3>${s.text.map(t => `<p>${t}</p>`).join('')}</div>
+<div><h3>So spielt der Clan</h3><div class="stack"><div class="mw"><span class="em">${v('krone')}</span><span>${s.head}<small>führt den Clan</small></span></div><div class="mw"><span class="em">${v('stufe')}</span><span>${s.style}<small>passende Spielweise</small></span></div></div>
+<p class="cbonus">${kw(c.text)}</p>${i == null && !g.x ? '' : `<p class="cbonus"><b>${c.unique.card.name}</b> (Sonderkarte mit Neuland): ${kw(c.unique.text)}</p>`}
+<h3>Fokusleiste zu Beginn</h3><ol class="crow">${row.map(t => `<li>${v('i-' + t)}<span>${tn(t)}</span></li>`).join('')}</ol></div></div>
+<div class="btns" style="margin-top:14px">${seat ? `<button class="btn pri big" data-do="clan:${i}.${k}">Als Spieler ${i + 1} wählen</button>` : ''}<button class="btn big" data-do="${i != null ? 'close' : 'back'}">${i != null ? 'Zurück zum Start' : 'Zurück zur Insel'}</button></div>`, null, 'clan');
+  clanFrom = i != null ? 'setup' : null;
+}
+function backToSetup() { const y = clanFrom ? setupY : 0; openSetup(); $('panel').scrollTop = y; }
+
+// ---------- Statistik ----------
+const METRICS = { felder: ['Felder', 'feld'], staedte: ['Städte', 'stadt'], wissen: ['Wissen', 'wissen'], wunder: ['Weltwunder', 'wunder'], sieg: ['Siegkarten', 'sieg'] };
+let metric = 'felder', chart = null;
+const mean = s => (s.rolls ? s.dice / s.rolls : 0), num1 = n => n.toFixed(1).replace('.', ',');
+/** Verlauf als kleine Diagramme mit gleicher Skala: je Clan eines, die übrigen Clans grau dahinter. */
+function chartHtml() {
+  const rows = g.stat.rows, m = EilandStat.KEYS.indexOf(metric), W = 260, H = 104, L = 24, R = 8, T = 8, B = 16;
+  const top = Math.max(4, ...rows.map(r => Math.max(...r.v.map(x => x[m])))), step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => top / s <= 4) || 1000, max = Math.ceil(top / step) * step;
+  const r0 = rows[0].r, r1 = Math.max(rows[rows.length - 1].r, r0 + 1), X = r => +(L + (r - r0) / (r1 - r0) * (W - L - R)).toFixed(1), Y = y => +(H - B - y / max * (H - T - B)).toFixed(1);
+  const path = i => rows.map((r, j) => `${j ? 'L' : 'M'}${X(r.r)} ${Y(r.v[i][m])}`).join('');
+  chart = { rows, m, X, Y, W };
+  const grid = [0, max / 2, max].filter(Number.isInteger).map(y => `<path class="gr" d="M${L} ${Y(y)}H${W - R}"/><text x="${L - 5}" y="${Y(y) + 3.5}" text-anchor="end">${y}</text>`).join('');
+  return `<div class="charts${g.players.length % 2 ? '' : ' two'}">${g.players.map((p, i) => { const l = rows[rows.length - 1], x = X(l.r), y = Y(l.v[i][m]);
+    return `<figure class="ch" style="--c:${col(i)}"><figcaption>${crestOf(i, 'sm')}<span>${pname(i)}</span><b>${l.v[i][m]}</b></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${METRICS[metric][0]} von ${pname(i)}: zuletzt ${l.v[i][m]}">${grid}<text x="${L}" y="${H - 3}">Runde ${r0}</text>${l.r > r0 ? `<text x="${W - R}" y="${H - 3}" text-anchor="end">${l.r}</text>` : ''}${g.players.map((_, j) => (j === i ? '' : `<path class="ot" d="${path(j)}"/>`)).join('')}<path class="ln" d="${path(i)}"/><path class="xh" d="M${x} ${T}V${H - B}" visibility="hidden"/><circle cx="${x}" cy="${y}" r="4"/></svg></figure>`; }).join('')}</div>`;
+}
+/** Hebt in allen Diagrammen dieselbe Runde hervor; ohne j gilt wieder der letzte Stand. */
+function chartAt(j) {
+  const { rows, m, X, Y } = chart, r = rows[j == null ? rows.length - 1 : j];
+  document.querySelectorAll('#panel .ch').forEach((el, i) => {
+    const x = X(r.r), c = el.querySelector('circle'), h = el.querySelector('.xh');
+    c.setAttribute('cx', x); c.setAttribute('cy', Y(r.v[i][m])); h.setAttribute('transform', `translate(${x - parseFloat(h.getAttribute('d').slice(1))})`); h.setAttribute('visibility', j == null ? 'hidden' : 'visible');
+    el.querySelector('b').textContent = r.v[i][m];
+  });
+  $('chround').textContent = j == null ? 'Aktueller Stand' : `Runde ${r.r}`;
+}
+function openStats() {
+  if (preview) return;
+  if (!g.stat) EilandStat.begin(g);
+  const S = g.stat, ps = g.players;
+  const line = (ic, label, val, txt = val) => { const vals = ps.map((p, i) => val(S.p[i], p)), hi = Math.max(...vals); return `<tr><th scope="row">${v(ic)}${label}</th>${ps.map((p, i) => `<td class="${hi > 0 && vals[i] === hi ? 'hi' : ''}"><b>${txt(S.p[i], p)}</b><i style="--w:${hi ? Math.round(vals[i] / hi * 100) : 0}%;--c:${col(i)}"></i></td>`).join('')}</tr>`; };
+  const hd = `<thead><tr><td></td>${ps.map(p => `<th scope="col">${crestOf(p.id, 'sm')}<span>${pname(p.id)}</span></th>`).join('')}</tr></thead>`;
+  const m = EilandStat.KEYS.indexOf(metric);
+  show(head('Statistik', S.from > 1 ? `Aufgezeichnet ab Runde ${S.from}, jetzt Runde ${g.round}.` : `${g.phase === 'over' ? 'Die ganze Partie' : 'Die Partie bisher'}, ${plural(g.round, 'Runde', 'Runden')}.`, 'u-stat')
+    + `<div class="seg mseg" role="group" aria-label="Wert">${Object.entries(METRICS).map(([k, [n, ic]]) => `<button data-do="metric:${k}" aria-pressed="${k === metric}">${v(ic)}<span>${n}</span></button>`).join('')}</div>
+<p class="note" id="chround">Aktueller Stand</p>${chartHtml()}${S.rows.length < 2 ? '<p class="note">Die Kurven wachsen mit jeder Runde.</p>' : ''}
+<details class="tab"><summary>Als Tabelle zeigen</summary><div class="tw"><table class="cmp plain"><caption>${METRICS[metric][0]} je Runde</caption>${hd}<tbody>${S.rows.map(r => `<tr><th scope="row">Runde ${r.r}</th>${r.v.map(x => `<td>${x[m]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
+<h3>Kämpfe</h3><div class="tw"><table class="cmp">${hd}<tbody>${line('kampf', 'Angriffe gewonnen', s => s.won, s => `${s.won}<small>/${s.won + s.lost}</small>`)}${line('schutz', 'Angriffe abgewehrt', s => s.held, s => `${s.held}<small>/${s.held + s.fell}</small>`)}${line('p-barb', 'Plünderer vertrieben', (s, p) => p.kills)}${line('wuerfel', 'Würfelschnitt', mean, s => (s.rolls ? num1(mean(s)) : '–'))}</tbody></table></div>
+<h3>Gespielte Karten</h3><div class="tw"><table class="cmp">${hd}<tbody>${g.types.map(t => line('i-' + t, tn(t), s => s.play[t])).join('')}</tbody></table></div>`, null, 'wide');
+}
+for (const type of ['pointermove', 'pointerdown']) $('panel').addEventListener(type, e => {
+  const box = $('chround') && chart && e.target.closest('.ch svg[role=img]');
+  if (!box) { if ($('chround') && $('chround').dataset.on) { chartAt(null); $('chround').dataset.on = ''; } return; }
+  const b = box.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * chart.W;
+  let best = 0; chart.rows.forEach((r, j) => { if (Math.abs(chart.X(r.r) - x) < Math.abs(chart.X(chart.rows[best].r) - x)) best = j; });
+  chartAt(best); $('chround').dataset.on = '1';
+});
+$('panel').addEventListener('pointerleave', () => { if ($('chround') && $('chround').dataset.on) { chartAt(null); $('chround').dataset.on = ''; } });
+/** Auszeichnungen am Spielende. Nur wer allein vorn liegt, bekommt eine. */
+function awards() {
+  if (!g.stat) return '';
+  const S = g.stat.p, list = [
+    ['feld', 'Größtes Reich', (s, p) => E.friendlyKeys(g, p.id).length, n => plural(n, 'Feld', 'Felder')],
+    ['wissen', 'Heller Kopf', s => s.steps, n => plural(n, 'Schritt', 'Schritte') + ' auf der Wissensscheibe'],
+    ['wunder', 'Baumeister', (s, p) => E.wondersOf(g, p.id).length, n => plural(n, 'Weltwunder', 'Weltwunder')],
+    ['kampf', 'Scharfe Klinge', s => s.won, n => plural(n, 'gewonnener Angriff', 'gewonnene Angriffe')],
+    ['schutz', 'Bollwerk', s => s.held, n => plural(n, 'Angriff', 'Angriffe') + ' abgewehrt'],
+    ['wuerfel', 'Glückspilz', s => (s.rolls >= 3 ? mean(s) : 0), n => `${num1(n)} im Würfelschnitt`],
+  ].map(([ic, name, f, txt]) => { const a = g.players.map((p, i) => f(S[i], p)), hi = Math.max(...a); return hi > 0 && a.filter(x => x === hi).length === 1 ? `<div class="mw"><span class="em">${v(ic)}</span><span>${name}<small>${pname(a.indexOf(hi))}, ${txt(hi)}</small></span></div>` : ''; }).join('');
+  return list ? `<h3>Auszeichnungen</h3><div class="minis">${list}</div>` : '';
+}
+
 function openOver() {
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
 const SHEETS = {
@@ -748,10 +836,11 @@ const SHEETS = {
     const items = g.log.slice(-90).reverse().map(l => `<li style="--c:${l.p != null ? col(l.p) : 'var(--line)'}"><i></i><span>${l.p != null ? `<b>${pname(l.p)}</b> ` : ''}${esc(l.t)}</span><small>Runde ${l.r}</small></li>`).join('');
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
+  stats: openStats,
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
@@ -797,7 +886,7 @@ const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">$
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
 function clanRow(i, pl) {
   const c = E.CLANS[pl.clan], taken = setup.p.slice(0, setup.n).map(x => x.clan);
-  return `<div class="prow">${crest(pl.clan, 'xl')}<div style="min-width:0"><input id="pn${i}" value="${esc(pl.name)}" placeholder="${c.name}" maxlength="18" autocomplete="off" aria-label="Name von Spieler ${i + 1}"></div><div class="seg kis" role="group" aria-label="Wer spielt?">${[[0, 'Mensch'], ...Object.entries(EilandKI.LEVELS).map(([n, t]) => [+n, 'KI ' + t.toLowerCase()])].map(([n, t]) => `<button data-do="ki:${i}.${n}" aria-pressed="${pl.ki === n}">${t}</button>`).join('')}</div><div class="cp" role="group" aria-label="Clan">${Object.keys(E.CLANS).map(k => `<button data-do="clan:${i}.${k}" class="${taken.includes(k) && k !== pl.clan ? 'tk2' : ''}" aria-pressed="${k === pl.clan}" title="${E.CLANS[k].name}" aria-label="${E.CLANS[k].name}">${crest(k)}</button>`).join('')}</div><small style="grid-column:1/-1"><b>${c.name}.</b> ${kw(c.text)}${setup.x ? ` <b>${c.unique.card.name}:</b> ${c.unique.text}` : ''}</small></div>`;
+  return `<div class="prow"><button class="cthumb" data-do="lore:${i}.${pl.clan}" aria-label="Geschichte von ${c.name}" title="Geschichte lesen">${clanArt(pl.clan)}${crest(pl.clan, 'sm')}</button><div style="min-width:0"><input id="pn${i}" value="${esc(pl.name)}" placeholder="${c.name}" maxlength="18" autocomplete="off" aria-label="Name von Spieler ${i + 1}"></div><div class="seg kis" role="group" aria-label="Wer spielt?">${[[0, 'Mensch'], ...Object.entries(EilandKI.LEVELS).map(([n, t]) => [+n, 'KI ' + t.toLowerCase()])].map(([n, t]) => `<button data-do="ki:${i}.${n}" aria-pressed="${pl.ki === n}">${t}</button>`).join('')}</div><div class="cp" role="group" aria-label="Clan">${Object.keys(E.CLANS).map(k => `<button data-do="clan:${i}.${k}" class="${taken.includes(k) && k !== pl.clan ? 'tk2' : ''}" aria-pressed="${k === pl.clan}" title="${E.CLANS[k].name}" aria-label="${E.CLANS[k].name}">${crest(k)}</button>`).join('')}</div><small style="grid-column:1/-1"><b>${c.name}.</b> ${kw(c.text)}${setup.x ? ` <b>${c.unique.card.name}:</b> ${c.unique.text}` : ''}</small></div>`;
 }
 /** Clanwechsel im Startdialog: Ist der Clan vergeben, tauschen die beiden Spieler. */
 function chooseClan(i, k) {
@@ -805,13 +894,15 @@ function chooseClan(i, k) {
   syncSetup(); setup.p[i].clan = k;
   setup.p.forEach((pl, j) => { if (j !== i && pl.clan === k) pl.clan = old; });
   dedupe();
-  const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y;
+  const from = clanFrom, y = from ? setupY : $('panel').scrollTop;
+  openSetup(); $('panel').scrollTop = y;
+  if (from) toast(`Spieler ${i + 1} spielt ${E.CLANS[k].name}.`);
 }
 function openSetup() {
   if (tab === 'online') return openOnline();
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${tabsHtml()}
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${gallery()}${tabsHtml()}
 ${xToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
@@ -868,7 +959,7 @@ function openOnline() {
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
   else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name und deine Züge sind für alle sichtbar, die diese Seite öffnen können.</p>`;
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${tabsHtml()}${body}
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${gallery()}${tabsHtml()}${body}
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
@@ -1049,7 +1140,7 @@ function startGame() {
   if (net.code) dropTable();
   watchList(false);
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  g = E.newGame({ players, x: setup.x }); preview = false;
+  g = E.newGame({ players, x: setup.x }); EilandStat.begin(g); preview = false;
   g.players.forEach((p, i) => { p.ki = setup.p[i].ki; });
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
   lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
@@ -1074,7 +1165,9 @@ const DO = {
   ...Object.fromEntries(['login', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
   player(pid) { if (!preview) openPlayer(+pid); },
-  close() { if (preview) openSetup(); else hide(); },
+  close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
+  lore(a) { const [from, k] = a.split('.'); openClan(k, from); },
+  metric(m) { metric = m; const y = $('panel').scrollTop; SHEETS.stats(); $('panel').scrollTop = y; },
   back() { hide(); },
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;

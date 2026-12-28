@@ -5,9 +5,12 @@ src = pathlib.Path(__file__).parent / "src"
 page = (src / "page.html").read_text(encoding="utf-8")
 page = page.replace("/*STYLE*/", (src / "style.css").read_text(encoding="utf-8"))
 page = page.replace("<!--ART-->", (src / "art.html").read_text(encoding="utf-8"))
+page = page.replace("<!--CLANS-->", (src / "clans.html").read_text(encoding="utf-8"))      # Bilder der Clans
 page = page.replace("/*ENGINE*/", (src / "engine.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = Eiland;\n", ""))
 rules = (src / "tische.js").read_text(encoding="utf-8")
 page = page.replace("/*NET*/", rules.replace("if (typeof module !== 'undefined') module.exports = EilandTische;\n", "") + (src / "net.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandNet;\n", ""))
+for mark, name, var in (("/*CLANS*/", "clans.js", "EilandClans"), ("/*STATISTIK*/", "statistik.js", "EilandStat")):
+    page = page.replace(mark, (src / name).read_text(encoding="utf-8").replace(f"if (typeof module !== 'undefined') module.exports = {var};\n", ""))
 ki = src / "ki.js"          # KI-Gegner, sobald es die Datei gibt
 page = page.replace("/*KI*/", ki.read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandKI;\n", "") if ki.exists() else "")
 page = page.replace("/*DREI*/", (src / "three.min.js").read_text(encoding="utf-8") + (src / "brett3d.js").read_text(encoding="utf-8"))      # Spielbrett in 3D

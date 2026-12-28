@@ -39,6 +39,8 @@ Reiter „Online“ mit Tischen. Sonst bleibt es beim Spiel an einem Gerät.
 `python3 quellen/build.py` baut aus `quellen/src/` die Seite und schreibt sie nach `index.html`, `node/` und `cloudflare/public/`.
 Die Dateien dort sind erzeugt, ebenso `node/tische.js` und `cloudflare/src/tische.js`.
 
+Bilder der Clans stehen in `clans.html`, ihre Geschichten in `clans.js`. `statistik.js` schreibt den Verlauf jeder Partie als `g.stat` in den Spielstand.
+
 Nur wenn `brett3d.js` weitere Teile von three.js braucht: in `quellen/three-teil.js` ergänzen, `npm i three@0.188.0 esbuild` in einem
 Ordner daneben und mit `npx esbuild three-teil.js --bundle --minify --format=iife --global-name=THREE` neu nach `quellen/src/three.min.js` packen.
 

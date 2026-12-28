@@ -388,6 +388,72 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .card .btn:not(.pri):not(.red),.seat .btn:not(.pri){background:var(--panel)}
 .prow .kis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}
 .prow .kis button{padding:8px 4px;font-size:14px}
+/* Clanbilder, Clanseite und Statistik */
+.cart{display:block;width:100%;height:100%}
+.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 16px}
+.gal button{position:relative;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--c);aspect-ratio:12/8;box-shadow:0 0 0 2px var(--line);transition:transform .16s,box-shadow .16s}
+.gal button:hover,.gal button:focus-visible{transform:translateY(-3px);box-shadow:0 0 0 3px var(--c),0 8px 18px rgba(4,14,18,.5)}
+.gal .cart{position:absolute;inset:0 0 auto;height:calc(100% - 27px);transition:transform .35s}
+.gal button:hover .cart{transform:scale(1.07)}
+.gal span:not(.crest){position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:6px;padding:4px 7px;background:var(--deep);font-weight:700;font-size:14px;line-height:1.15;text-align:left}
+.gal .crest{flex:none}
+.cthumb{position:relative;border:0;padding:0;width:104px;height:64px;border-radius:10px;overflow:hidden;background:var(--deep);box-shadow:0 0 0 2px var(--line)}
+.cthumb:hover{box-shadow:0 0 0 2px var(--buoy)}
+.cthumb .crest{position:absolute;left:4px;bottom:4px}
+.cban{position:relative;display:block;width:calc(100% + 32px);margin:-16px -16px 14px;aspect-ratio:240/104;max-height:250px;border:0;padding:0;overflow:hidden;background:var(--deep);text-align:left}
+.cban q,.chero q{font:600 21px/1.1 var(--display);color:var(--foam);quotes:"„" "“"}
+.cban q{position:absolute;left:0;bottom:0;background:var(--deep);padding:7px 16px 6px;border-radius:0 12px 0 0}
+.cban+.evhead{margin-top:-14px}
+#panel.clan{max-width:900px}
+.chero{position:relative;margin:-16px -16px 12px;background:var(--deep)}
+.chero>.cart{height:auto;aspect-ratio:240/118}
+.chero>.x{position:absolute;right:12px;top:12px}
+.chero>div{display:flex;gap:14px;align-items:center;padding:12px 16px}
+.chero h2{font-size:38px;line-height:1}
+.chero q{color:var(--buoy);display:block;margin-top:3px}
+.cnav{display:flex;gap:6px;flex-wrap:wrap}
+.clore{display:grid;gap:0 26px}
+.clore p{font-size:16.5px;line-height:1.5}
+.cbonus{background:var(--raised);border-radius:10px;padding:9px 12px;margin:8px 0 0!important;font-size:15.5px!important;line-height:1.4!important}
+.crow{list-style:none;margin:0;padding:0;display:flex;gap:6px}
+.crow li{flex:1;min-width:0;display:grid;justify-items:center;gap:3px;background:var(--raised);border-radius:9px;padding:7px 2px;font-size:12.5px;font-weight:600}
+.crow .v{width:28px;height:28px}
+.mseg{display:grid;grid-auto-columns:1fr}
+.mseg button{padding:7px 4px;font-size:14px;display:grid;justify-items:center;gap:2px}
+.mseg .v{width:24px;height:24px}
+#chround{margin:10px 0 6px!important;font-weight:600}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:9px}
+@media (min-width:700px){.charts.two{grid-template-columns:1fr 1fr}}
+.ch{margin:0;background:var(--deep);border-radius:12px;padding:9px 10px 6px;touch-action:pan-y}
+.ch figcaption{display:flex;align-items:center;gap:8px;font-weight:700}
+.ch figcaption span:not(.crest){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch figcaption b{font:800 25px/1 var(--body);font-variant-numeric:tabular-nums}
+.ch svg:not(.crest svg){display:block;width:100%}
+.ch text{font:600 10.5px var(--body);fill:var(--mist)}
+.ch .gr{stroke:var(--line);stroke-width:1;fill:none}
+.ch .ot{stroke:#5c7780;stroke-width:1.3;fill:none;stroke-linejoin:round;opacity:.65}
+.ch .ln{stroke:var(--c);stroke-width:2.4;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.ch .xh{stroke:var(--foam);stroke-width:1;opacity:.6}
+.ch circle{fill:var(--c);stroke:var(--deep);stroke-width:2}
+.tab{margin-top:10px}
+.tab summary{cursor:pointer;font-weight:600;color:var(--mist);padding:6px 0}
+.tw{overflow-x:auto}
+.cmp{width:100%;border-collapse:separate;border-spacing:0 5px}
+.cmp caption{text-align:left;color:var(--mist);font-weight:600}
+.cmp thead th{font-size:13.5px;font-weight:600;padding:0 6px 3px;text-align:left;max-width:110px;overflow-wrap:anywhere;line-height:1.15}
+.cmp thead th .crest{margin-right:5px;vertical-align:middle}
+.cmp tbody th{text-align:left;font-weight:600;background:var(--raised);border-radius:9px 0 0 9px;padding:7px 10px;line-height:1.15}
+.cmp tbody th .v{width:22px;height:22px;margin-right:7px}
+.cmp tbody td{background:var(--raised);padding:6px;font-variant-numeric:tabular-nums;min-width:58px;white-space:nowrap}
+.cmp tbody td:last-child{border-radius:0 9px 9px 0}
+.cmp td b{font-size:17px;color:var(--mist)} .cmp td.hi b{color:var(--foam);font-weight:800} .cmp td small{font-weight:600}
+.cmp td i{display:block;height:4px;margin-top:3px;border-radius:0 2px 2px 0;width:var(--w);background:var(--c)}
+@media (min-width:900px){
+  .cban{width:calc(100% + 44px);margin:-22px -22px 18px}.cban q{padding-left:22px}.cban+.evhead{margin-top:-18px}
+  .chero{margin:-22px -22px 14px}.chero>.cart{aspect-ratio:240/96}.chero>div{padding:14px 22px}
+  .clore{grid-template-columns:1.1fr 1fr}
+}
+@media (max-width:520px){.gal span:not(.crest){font-size:12.5px;padding:3px 5px;gap:4px}.cmp tbody th .v{display:none}.cmp thead th span:not(.crest){display:none}.cmp tbody th{font-size:14px;padding:7px 8px}.cmp tbody td{min-width:46px}.cban q{font-size:18px}}
 
 </style>
 </head>
@@ -492,6 +558,81 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <symbol id="u-ok" viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-dreh" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.600-5.700M17.500 2.500v4.300h-4.300" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="u-stat" viewBox="0 0 48 48"><path d="M8 40V8M8 40h33" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M14 31l8-10 7 6 10-15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- Clanbilder im Linolschnitt-Stil, je eine Szene mit dem Oberhaupt des Clans (Präfix k-) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="k-morgenflut" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#ffc06a"/><path d="M74 84L0 22v22zM74 84L20 0h26zM74 84L70 0h26zM74 84L120 0h30zM74 84L186 0h40zM74 84l166-52v26z" fill="#fff" fill-opacity=".3"/>
+      <circle cx="74" cy="82" r="30" fill="#fff3cf"/><path d="M0 84h240v56H0z" fill="#1b4f86"/><path d="M44 91h60M52 99h44M60 107h28" stroke="#ffe3a3" stroke-width="3.500" stroke-linecap="round"/>
+      <path d="M10 84V62h9v22zM8 62h13l-6.500-9z" fill="#081c23"/><path d="M0 84q14-8 32 0z" fill="#081c23"/>
+      <g stroke="#081c23" stroke-width="2.200" stroke-linejoin="round"><path d="M112 60v26" stroke-width="3"/><path d="M110 62q-14 6-13 19h13z" fill="#eef4ef"/><path d="M114 60q14 8 14 21h-14z" fill="#3b7df0"/><path d="M92 85h42q-3 11-10 11h-23q-7 0-9-11z" fill="#cc7650"/></g>
+      <path d="M0 116q15-9 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0v24H0z" fill="#0c2f55"/><path d="M0 116q15-9 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0" fill="none" stroke="#a8d4ee" stroke-width="2.500"/>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M140 140q2-39 28-44h20q28 5 32 44z" fill="#2859b8"/><path d="M168 96l11 22 11-22z" fill="#eef4ef"/><path d="M155 104l-4 36M205 104l5 36" stroke="#ffc83d" stroke-width="4"/><path d="M163 62q-4 32 15 38 20-5 17-38z" fill="#d99b72"/><path d="M162 72q-10 15-6 32 9 0 12-8zM195 72q10 15 7 32-9 0-12-8z" fill="#7c3b22"/><path d="M134 62q18-10 28-9 2-24 19-25 17 1 17 25 14 0 27 11-24 9-46 8-28 0-45-10z" fill="#17305e"/><path d="M164 53q17 7 33 0" stroke="#ffc83d" stroke-width="4" fill="none"/></g>
+      <path d="M171 76h.1M187 76h.1" stroke="#081c23" stroke-width="4.500" stroke-linecap="round"/><path d="M179 77l-2 8h4M172 90q7 4 13-1" fill="none" stroke="#081c23" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M181 34l2.500 5.500 6 .6-4.500 4 1.300 6-5.300-3.100-5.300 3.100 1.300-6-4.500-4 6-.6z" fill="#ffc83d"/>
+      <path d="M26 30q5-6 9 0 5-6 9 0M128 22q4-5 8 0 4-5 8 0" fill="none" stroke="#081c23" stroke-width="2.300" stroke-linecap="round"/>
+    </symbol>
+
+    <symbol id="k-hainbund" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#8fcf8a"/><path d="M96 0l-34 140h30L122 0zM156 0l-20 140h22L176 0z" fill="#f4ffd9" fill-opacity=".4"/>
+      <path d="M30 0h13v140H26zM106 0h9l3 140h-15zM216 0h12l5 140h-22z" fill="#3b7b50"/><path d="M0 104q60-16 120-6t120-4v46H0z" fill="#23573a"/>
+      <g fill="#16382a" stroke="#081c23" stroke-width="2.500" stroke-linejoin="round"><path d="M50 118q9-30 4-118h30q-5 88 9 118z"/><path d="M-6 126q8-60 2-126h17q-4 66 9 126z"/></g>
+      <path d="M62 14q4 40 0 92M74 8q-3 50 4 98M6 20q2 50-1 90" fill="none" stroke="#5fa06b" stroke-width="2.300" stroke-linecap="round"/><ellipse cx="68" cy="52" rx="8" ry="11" fill="#081c23"/><path d="M64.500 51h.1M71.500 51h.1" stroke="#ffc83d" stroke-width="4" stroke-linecap="round"/>
+      <path d="M0 126q70-14 240-4v18H0z" fill="#0f2a20"/>
+      <path d="M26 128v-9M108 128v-7" stroke="#eef4ef" stroke-width="5"/><path d="M15 120q11-17 22 0zM99 122q9-14 18 0z" fill="#e5394d" stroke="#081c23" stroke-width="2"/><path d="M22 115h.1M30 116h.1M107 117h.1" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>
+      <g fill="none" stroke="#081c23" stroke-width="7.500" stroke-linecap="round" stroke-linejoin="round"><path d="M157 48q-20-8-20-32M144 34l-15-3M138 21l9-11M185 48q20-8 20-32M198 34l15-3M204 21l-9-11"/></g><g fill="none" stroke="#f3e3bd" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"><path d="M157 48q-20-8-20-32M144 34l-15-3M138 21l9-11M185 48q20-8 20-32M198 34l15-3M204 21l-9-11"/></g>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M126 140q2-34 26-42h38q24 8 28 42z" fill="#6a3bb8"/><path d="M171 36q-32 6-28 62 14 14 28 14t28-14q4-56-28-62z" fill="#9a63f2"/><path d="M171 54q-17 4-16 28 3 20 16 22 13-2 16-22 1-24-16-28z" fill="#a8714e"/><path d="M155 84q-1 30 16 40 17-10 16-40-7 7-16 7t-16-7z" fill="#eef4ef"/></g>
+      <path d="M164 74h.1M178 74h.1" stroke="#081c23" stroke-width="4.500" stroke-linecap="round"/><path d="M171 75l-2 8h4M166 92q5 3 10 0M165 100l2 12M177 100l-2 12M171 103v14" fill="none" stroke="#081c23" stroke-width="1.900" stroke-linecap="round"/><path d="M159 66l9 2M183 66l-9 2" stroke="#eef4ef" stroke-width="3" stroke-linecap="round"/>
+      <path d="M171 42c5 3 5 8 0 11-5-3-5-8 0-11z" fill="#a9d06b" stroke="#081c23" stroke-width="1.700"/><path d="M220 140V62" stroke="#081c23" stroke-width="8" stroke-linecap="round"/><path d="M220 140V62" stroke="#a8714e" stroke-width="4" stroke-linecap="round"/><path d="M220 62c0-13 7-20 16-20 0 13-7 20-16 20zM220 66c0-10-6-16-14-16 0 10 6 16 14 16z" fill="#a9d06b" stroke="#081c23" stroke-width="2"/>
+    </symbol>
+
+    <symbol id="k-erzsippe" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#3a2f3d"/><path d="M0 0h240v30q-18-14-34 2t-36-6-40 8-42-10-40 8-48-4z" fill="#1b161f"/>
+      <circle cx="62" cy="86" r="66" fill="#f7902a" fill-opacity=".2"/><circle cx="62" cy="90" r="44" fill="#f7902a" fill-opacity=".38"/>
+      <path d="M22 126V80a40 40 0 0180 0v46z" fill="#5b4a53" stroke="#081c23" stroke-width="2.700"/><path d="M36 126V84a26 26 0 0152 0v42z" fill="#ffc83d" stroke="#081c23" stroke-width="2.700"/><path d="M62 74c3 12 15 16 14 32-1 11-7 18-14 18s-14-7-14-18c0-9 6-11 7-19 4 3 5 5 5 8 3-6 4-12 2-21z" fill="#e5394d"/><path d="M62 96c2 6 7 10 7 17 0 6-3 10-7 10s-7-4-7-10 5-9 7-17z" fill="#fff6d6"/>
+      <path d="M28 66l8 6M44 50l6 9M80 50l-6 9M96 66l-8 6M24 92h9M91 92h9" stroke="#081c23" stroke-width="2.200"/>
+      <g stroke="#081c23" stroke-width="2.200" stroke-linejoin="round"><path d="M112 118l5-26 9 8 3 18z" fill="#7fc0cd"/><path d="M124 118l8-38 10 12 1 26z" fill="#bff3f1"/><path d="M216 60l8-26 12 10-2 24z" fill="#bff3f1"/><path d="M208 64l4-15 8 5v14z" fill="#7fc0cd"/></g>
+      <path d="M0 122q60-8 240-2v20H0z" fill="#17121a"/>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M126 140q0-32 26-40h46q26 8 28 40z" fill="#8a5a3c"/><path d="M151 101l-5 39M200 101l5 39" stroke="#f1ead9" stroke-width="5"/><path d="M154 60h42v26q-4 20-21 22-18-2-21-22z" fill="#d99b72"/><path d="M151 78q-7 46 24 58 31-12 24-58-8 9-14 6-10-6-20 0-6 3-14-6z" fill="#cf5a2a"/><path d="M148 62q-1-36 27-37 28 1 27 37z" fill="#98a3b2"/><path d="M143 60h64v9h-64z" fill="#f1ead9"/><circle cx="175" cy="44" r="10" fill="#fff6d6"/></g>
+      <path d="M175 27v-9M158 32l-6-7M192 32l6-7" stroke="#fff6d6" stroke-width="3.500" stroke-linecap="round"/><path d="M165 76h.1M185 76h.1" stroke="#081c23" stroke-width="4.500" stroke-linecap="round"/><path d="M169 84q6-6 12 0-1 5-6 5t-6-5z" fill="#c17c55" stroke="#081c23" stroke-width="2"/><path d="M163 98q3 14 8 24M187 98q-3 14-8 24M175 102v26" stroke="#7a2f13" stroke-width="2.300" fill="none" stroke-linecap="round"/><path d="M168 97q7 4 14 0" stroke="#081c23" stroke-width="2.300" fill="none" stroke-linecap="round"/>
+      <path d="M133 138l-22-52" stroke="#081c23" stroke-width="8" stroke-linecap="round"/><path d="M133 138l-22-52" stroke="#cc7650" stroke-width="4" stroke-linecap="round"/><path d="M92 94q6-14 32-19-9 14-27 23z" fill="#c8d0da" stroke="#081c23" stroke-width="2.400" stroke-linejoin="round"/>
+    </symbol>
+
+    <symbol id="k-kornmark" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#9fdcec"/><path d="M12 26q8-13 21-7 11-11 22 2 14-1 13 10H8q-4-3 4-5zM112 16q7-10 17-5 9-7 16 3 11 0 9 8h-44q-4-3 2-6z" fill="#fff"/>
+      <path d="M0 74q50-22 110-8t130-10v84H0z" fill="#a9d06b"/><path d="M0 92q70-24 130-8t110-8v64H0z" fill="#ecc956"/><path d="M0 103q70-24 130-8t110-8M0 115q70-24 130-8t110-8M0 127q70-22 130-8t110-6" fill="none" stroke="#c08f22" stroke-width="2.600" stroke-dasharray="11 5"/>
+      <g stroke="#081c23" stroke-width="2.400" stroke-linejoin="round"><path d="M40 90l5-40h20l5 40z" fill="#eef4ef"/><path d="M42 50l13-15 13 15z" fill="#cc7650"/><path d="M55 50l25-27 6 6-26 26zM59 53l26 25-6 6-25-26zM55 56L30 82l-6-6 26-25zM51 52L25 27l6-6 25 26z" fill="#fff6d6"/></g><circle cx="55" cy="52" r="4.500" fill="#081c23"/><path d="M50 90V77h10v13z" fill="#081c23"/>
+      <g stroke="#081c23" stroke-width="2.200" stroke-linejoin="round"><path d="M90 88V74l12-9 12 9v14z" fill="#cc7650"/><path d="M98 88v-9h8v9z" fill="#081c23"/></g>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M132 140q2-35 28-42h32q26 7 28 42z" fill="#eef4ef"/><path d="M153 100l5 40h36l5-40-9-2q-14 14-28 0z" fill="#f7902a"/><path d="M160 60q-4 38 16 44 20-6 16-44z" fill="#c98d63"/><path d="M159 66q-10 26 0 46 9 4 9-6-10-16-5-40zM193 66q10 26 0 46-9 4-9-6 10-16 5-40z" fill="#5b3421"/><path d="M118 58q26-14 38-12 4-22 20-22t20 22q14-2 38 12-28 13-58 13t-58-13z" fill="#f6dc83"/><path d="M155 47q21 9 42 0l1 8q-22 9-44 0z" fill="#e5394d"/></g>
+      <path d="M130 58q22 7 46 7t46-7M163 32q13-5 26 0" fill="none" stroke="#c08f22" stroke-width="2"/><path d="M168 78h.1M184 78h.1" stroke="#081c23" stroke-width="4.500" stroke-linecap="round"/><path d="M176 79l-2 7h4M168 91q8 7 16 0" fill="none" stroke="#081c23" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M162 87h4M186 87h4" stroke="#e07a5a" stroke-width="4" stroke-linecap="round"/>
+      <g fill="none" stroke="#081c23" stroke-width="7" stroke-linecap="round"><path d="M122 140q-2-30-10-46M128 140q0-28 0-52M134 140q4-26 13-41"/></g><g fill="none" stroke="#ffc83d" stroke-width="3.600" stroke-linecap="round"><path d="M122 140q-2-30-10-46M128 140q0-28 0-52M134 140q4-26 13-41"/></g><g fill="#ffc83d" stroke="#081c23" stroke-width="1.700"><path d="M112 96c-7-3-9-9-7-16 7 2 9 9 7 16zM112 96c5-6 4-12-1-17-4 6-4 12 1 17zM128 90c-6-5-6-12 0-18 6 6 6 13 0 18zM128 100c-7-1-10-6-10-13 7 0 10 6 10 13zM128 100c7-1 10-6 10-13-7 0-10 6-10 13zM147 100c-3-7 0-13 6-16 3 7 0 13-6 16z"/></g>
+    </symbol>
+
+    <symbol id="k-sturmwacht" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#59617c"/><path d="M0 60q60-20 120-8t120-14v60H0z" fill="#7d86a3"/>
+      <path d="M0 0h240v22q-14 16-32 6-16 18-40 6-20 16-44 2-20 16-46 2-22 14-44 0-18 10-34-4z" fill="#20253a"/><path d="M12 24q18 12 36 0M66 28q20 14 40 0M134 28q18 12 34 0M190 22q14 10 28-2" fill="none" stroke="#7d86a3" stroke-width="2.300" stroke-linecap="round"/>
+      <path d="M108 30L88 68h16l-10 36 34-46h-17l15-28z" fill="#ffc83d" stroke="#081c23" stroke-width="2.500" stroke-linejoin="round"/><path d="M22 34l-8 18h8l-4 16 16-22h-8l6-12z" fill="#fff6d6"/>
+      <path d="M0 140V98l12-8V62h7v6h8v-6h8v6h8v-6h8v30l18 12 24 6v30z" fill="#141a2b" stroke="#081c23" stroke-width="2.500" stroke-linejoin="round"/><path d="M26 92V82h8v10z" fill="#ffc83d"/><path d="M31 62V42" stroke="#081c23" stroke-width="3"/><path d="M32 43h20l-6 6 6 7H32z" fill="#e5394d" stroke="#081c23" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M0 126q80-14 240-2v16H0z" fill="#0b101c"/><path d="M70 40l-5 16M80 74l-5 16M142 44l-4 14M222 50l-5 16M228 84l-5 16M126 100l-4 14M62 92l-3 10" stroke="#c9d3ea" stroke-width="1.900" stroke-linecap="round"/>
+      <path d="M216 140V12" stroke="#081c23" stroke-width="7" stroke-linecap="round"/><path d="M216 140V22" stroke="#a8714e" stroke-width="3.500"/><path d="M216 2l8 22h-16z" fill="#dfe6ef" stroke="#081c23" stroke-width="2.400" stroke-linejoin="round"/>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M122 140q0-36 26-42h40q24 6 26 42z" fill="#3c435b"/><path d="M122 140q-2-38 28-44l18 18-8 26zM214 140q2-38-26-44l-20 18 8 26z" fill="#e5394d"/><path d="M148 60h40v28q-6 18-20 20-14-2-20-20z" fill="#d99b72"/><path d="M148 74q-2 16 5 28l10-6zM188 74q2 16-5 28l-10-6z" fill="#e8c67a"/><path d="M146 64q-3-38 22-41 25 3 22 41l-8 24-5-18h-18l-5 18z" fill="#98a3b2"/><path d="M168 23v46" stroke-width="7"/><path d="M168 24v44" stroke="#ffc83d" stroke-width="3.500"/><path d="M145 46Q124 42 124 16q9 14 25 16zM191 46q21-4 21-30-9 14-25 16z" fill="#f1ead9"/></g>
+      <path d="M160 78h.1M176 78h.1" stroke="#081c23" stroke-width="4.500" stroke-linecap="round"/><path d="M155 71l9 4M181 71l-9 4M161 96q7-3 14 0" stroke="#081c23" stroke-width="2.400" stroke-linecap="round" fill="none"/><path d="M168 80l-2 7h4" fill="none" stroke="#081c23" stroke-width="2"/><path d="M178 82l5 9" stroke="#b83a3f" stroke-width="2.300" stroke-linecap="round"/><circle cx="168" cy="114" r="6" fill="#ffc83d" stroke="#081c23" stroke-width="2.300"/>
+    </symbol>
+
+    <symbol id="k-sternleser" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice">
+      <path d="M0 0h240v140H0z" fill="#12284f"/><path d="M0 96Q70 20 240 26v26Q90 50 0 130z" fill="#2b5c93" fill-opacity=".75"/><path d="M0 108Q80 42 240 38" fill="none" stroke="#8fd6e6" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round"/>
+      <circle cx="42" cy="36" r="20" fill="#fff3cf"/><circle cx="51" cy="30" r="17" fill="#12284f"/>
+      <path d="M84 24l14 14 20-10 16 18M98 38l-6 22" stroke="#22c3d3" stroke-width="1.700" fill="none"/><g fill="#fff"><path d="M84 17l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM134 38l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"/><circle cx="98" cy="38" r="3"/><circle cx="118" cy="28" r="2.700"/><circle cx="92" cy="60" r="2.700"/><circle cx="16" cy="72" r="2"/><circle cx="224" cy="18" r="2.300"/><circle cx="68" cy="14" r="1.700"/><circle cx="110" cy="80" r="1.800"/><circle cx="230" cy="66" r="2"/><circle cx="70" cy="66" r="1.700"/><circle cx="152" cy="14" r="2"/></g>
+      <path d="M0 116q50-26 110-10t130-2v36H0z" fill="#0a1830"/>
+      <g stroke="#081c23" stroke-width="2.500" stroke-linejoin="round"><path d="M24 114V88h48v26z" fill="#dce7ef"/><path d="M20 88a28 24 0 0156 0z" fill="#22c3d3"/><path d="M50 72l34-24 6 9-34 24z" fill="#ffc83d"/></g><path d="M42 114V99h12v15z" fill="#081c23"/><path d="M29 96h7M60 96h7" stroke="#7c93a8" stroke-width="2.500"/>
+      <g stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"><path d="M124 140q2-36 28-44h40q26 8 28 44z" fill="#147f8f"/><path d="M172 28q-36 4-33 56 1 20 12 24 21 10 42 0 11-4 12-24 3-52-33-56z" fill="#22c3d3"/><path d="M172 46q-20 4-19 30 3 24 19 27 16-3 19-27 1-26-19-30z" fill="#7c4a30"/><path d="M152 68q-1-22 20-24 21 2 20 24-9-13-20-13t-20 13z" fill="#dfe6ef"/><path d="M172 34l2.800 6.500 6.700 2.500-6.700 2.500L172 52l-2.800-6.500-6.700-2.500 6.700-2.500z" fill="#ffc83d"/></g>
+      <g fill="none" stroke="#ffc83d" stroke-width="2.500"><circle cx="163" cy="75" r="7"/><circle cx="181" cy="75" r="7"/><path d="M170 75h4"/></g><path d="M163 75h.1M181 75h.1" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M172 80l-2 6h4M166 92q6 4 12 0" fill="none" stroke="#081c23" stroke-width="2.200" stroke-linecap="round"/>
+      <path d="M146 116l4 24M198 116l-4 24" stroke="#ffc83d" stroke-width="3"/><g stroke="#081c23" stroke-width="2.300"><circle cx="218" cy="104" r="16" fill="#f6dc83"/></g><circle cx="218" cy="104" r="10" fill="none" stroke="#8a6514" stroke-width="1.700"/><path d="M218 104l7-9M218 94v3M208 104h3M225 104h3M218 111v3" stroke="#081c23" stroke-width="2.200" stroke-linecap="round"/><path d="M218 88v-9" stroke="#ffc83d" stroke-width="3.500"/>
+    </symbol>
   </defs>
 </svg>
 
@@ -503,6 +644,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <div id="tools">
       <button class="ib" data-do="sheet:victory" aria-label="Siegkarten" title="Siegkarten"><svg><use href="#v-sieg"/></svg><span>Siegkarten</span></button>
       <button class="ib" data-do="sheet:market" aria-label="Weltwunder" title="Weltwunder"><svg><use href="#v-wunder"/></svg><span>Weltwunder</span></button>
+      <button class="ib" data-do="sheet:stats" aria-label="Statistik" title="Statistik"><svg><use href="#u-stat"/></svg></button>
       <button class="ib" data-do="sheet:log" aria-label="Protokoll" title="Protokoll"><svg><use href="#u-log"/></svg></button>
       <button class="ib" data-do="sheet:menu" aria-label="Menü" title="Menü"><svg><use href="#u-menu"/></svg></button>
     </div>
@@ -1565,6 +1707,68 @@ return {
 };
 })();
 
+/* Eiland – Geschichten der sechs Clans. Reine Texte; Spielwerte stehen in der Engine. */
+const EilandClans = {
+  morgenflut: { motto: 'Wer den Horizont fürchtet, bleibt arm.', head: 'Kapitänin Runa Morgenflut', style: 'Früh handeln, Bündnisse sammeln',
+    text: ['Als die Alten noch glaubten, das Meer ende hinter dem Riff, segelte Runas Großmutter einfach weiter. Drei Winter später kehrte sie zurück, mit fremden Münzen, einem Papagei und einer Karte, auf der Eiland nur ein kleiner Punkt war.', 'Seitdem gehört dem Haus Morgenflut jeder Hafen, in dem man seine Lieder kennt. Man sagt, ihre Lotsen lesen die Strömung mit bloßen Füßen. Und kein Kind bekommt einen Namen, bevor es nicht einmal seekrank war.'] },
+  hainbund: { motto: 'Der Wald vergisst keinen Schritt.', head: 'Der alte Eskil Moosbart', style: 'Wälder besiedeln, Gebiet ausdehnen',
+    text: ['Im Herzen des Dunkelhains steht eine Eiche, in deren Rinde die Namen aller Verstorbenen des Bundes wachsen. Niemand hat sie je geritzt. Eskil behauptet, er habe die ersten noch gekannt.', 'Der Hainbund rodet nicht, er zieht ein. Wo andere eine Wand aus Stämmen sehen, finden seine Leute Pfade, Vorratskammern und manchmal ein Paar gelber Augen, die ihnen zunicken. Wer den Wald achtet, dem macht er Platz. Die anderen findet man im Frühjahr.'] },
+  erzsippe: { motto: 'Was bleibt, ist aus Stein.', head: 'Meister Brokk Eisenbraue', style: 'Rohstoffe sichern, Weltwunder bauen',
+    text: ['Die Erzsippe zählt ihre Jahre nicht in Sommern, sondern in Stollen. Im siebten stießen sie auf eine Halle voller leuchtender Kristalle, und mitten darin auf eine Treppe, die niemand von ihnen gebaut hatte.', 'Brokk ließ sie zumauern und schweigt darüber. Seither bauen seine Leute nach oben: Türme, Tore und Hallen, die noch stehen sollen, wenn alle Lieder verklungen sind. Nur nachts, wenn die Hämmer ruhen, legen manche ein Ohr an die Mauer.'] },
+  kornmark: { motto: 'Ein voller Speicher gewinnt jeden Krieg.', head: 'Bäuerin Hedda Ährengold', style: 'Bezirke anlegen, Markttage nutzen',
+    text: ['Im Hungerjahr verriegelten alle Clans ihre Tore. Nur die Kornmark stellte Tische auf die Felder und kochte für jeden, der kam. Hedda war damals neun und rührte den größten Topf.', 'Heute schuldet ihr halb Eiland einen Gefallen, und sie führt genau Buch. Die Kornmark lacht laut, tanzt schlecht und verhandelt besser als jeder Kaufmann. Wer an ihrem Markttag nur Brot kaufen will, geht mit zwei Ochsen und einem Vertrag nach Hause.'] },
+  sturmwacht: { motto: 'Erst der Blitz, dann wir.', head: 'Heerführer Torvald Donnerhelm', style: 'Angreifen, Festungen einnehmen',
+    text: ['Auf den Klippen der Sturmwacht schlägt der Blitz öfter ein als irgendwo sonst. Jede Kriegerin und jeder Krieger wacht dort eine Gewitternacht lang allein. Wer am Morgen noch steht, bekommt einen Helm.', 'Torvald stand drei Nächte, weil ihn niemand ablöste. Die Plünderer erzählen sich, er habe den Donner danach auswendig gekonnt. Die Sturmwacht sucht keinen Streit, sagt sie. Sie ist nur gern schon da, wenn er beginnt.'] },
+  sternleser: { motto: 'Alles steht geschrieben. Man muss nur wach bleiben.', head: 'Sternmeisterin Ylva Nachtauge', style: 'Schnell forschen, Karten verbessern',
+    text: ['Vor hundert Jahren fiel ein Stern ins Hochmoor. Die Sternleser gruben ihn aus und fanden eine Scheibe aus dunklem Metall, bedeckt mit Punkten: der Himmel über Eiland, aber von einer Nacht, die noch nicht gekommen ist.', 'Ylva hat ausgerechnet, wann sie kommt. Sie verrät es nicht, doch sie lässt seither schneller bauen, rechnen und schreiben. In ihrer Bibliothek brennt immer Licht. Schlaf gilt dort als schlechte Angewohnheit.'] },
+};
+
+/* Eiland – Chronik einer Partie: Verlauf je Runde und Zähler je Spieler. Liegt als g.stat im Spielzustand,
+   wandert also mit Speichern, Zurücknehmen und Online-Tisch mit. Die Regeln wissen nichts davon. */
+const EilandStat = (() => {
+'use strict';
+const E = Eiland, MAX_ROUNDS = 150;
+/** Verlaufswerte, in dieser Reihenfolge gespeichert. */
+const KEYS = ['felder', 'staedte', 'wissen', 'wunder', 'sieg'];
+const measure = (g, p) => [E.friendlyKeys(g, p.id).length, E.cityKeys(g, p.id).length, p.steps, E.wondersOf(g, p.id).length, p.done.filter(Boolean).length];
+const zero = g => ({ play: Object.fromEntries(g.types.map(t => [t, 0])), won: 0, lost: 0, held: 0, fell: 0, dice: 0, rolls: 0, steps: 0 });
+function begin(g) { g.stat = { from: g.round, rows: [], p: g.players.map(() => zero(g)) }; g.players.forEach((p, i) => { g.stat.p[i].steps = p.tech; }); snap(g); }
+/** Hält den Stand der laufenden Runde fest; innerhalb einer Runde wird die Zeile überschrieben. */
+function snap(g) {
+  const s = g.stat, row = { r: g.round, v: g.players.map((p, i) => measure(g, Object.assign({}, p, { steps: s.p[i].steps }))) };
+  if (s.rows.length && s.rows[s.rows.length - 1].r === g.round) s.rows[s.rows.length - 1] = row; else s.rows.push(row);
+  if (s.rows.length > MAX_ROUNDS) s.rows.splice(1, 1);
+}
+/** Führt eine Aktion aus und schreibt mit. */
+function act(g, a) {
+  if (!g.stat) begin(g);
+  const pid = E.cur(g).id, old = g.combatLog ? g.combatLog.id : 0, adv = a.t === 'go' && g.res ? g.res.adv : 0, res = E.act(g, a);
+  if (!res.ok) return res;
+  const s = g.stat;
+  if (a.t === 'play') s.p[pid].play[a.card]++;
+  if (adv) s.p[pid].steps += adv;
+  const c = g.combatLog;
+  if (c && c.id !== old) {
+    const A = s.p[c.att], D = c.def != null ? s.p[c.def] : null;
+    if (c.win) A.won++; else A.lost++;
+    A.dice += c.aRoll; A.rolls++;
+    if (D) { if (c.win) D.fell++; else D.held++; D.dice += c.dRoll; D.rolls++; }
+  }
+  snap(g);
+  return res;
+}
+/** Prüft eine fremde Chronik vom Online-Tisch. Passt sie nicht, beginnt sie neu. */
+function clean(o, n, types) {
+  const int = (v, hi) => (Number.isInteger(v) && v >= 0 && v <= hi ? v : 0);
+  if (!o || !Array.isArray(o.rows) || !Array.isArray(o.p) || o.p.length !== n) return undefined;
+  const rows = o.rows.slice(-MAX_ROUNDS).filter(r => r && Number.isInteger(r.r) && r.r > 0 && r.r < 10000 && Array.isArray(r.v) && r.v.length === n && r.v.every(x => Array.isArray(x) && x.length === KEYS.length))
+    .map(r => ({ r: r.r, v: r.v.map(x => x.map(y => int(y, 9999))) }));
+  if (!rows.length) return undefined;
+  return { from: int(o.from, 9999) || 1, rows, p: o.p.map(q => { q = q || {}; const z = { play: Object.fromEntries(types.map(t => [t, int(q.play && q.play[t], 9999)])) }; for (const k of ['won', 'lost', 'held', 'fell', 'dice', 'rolls', 'steps']) z[k] = int(q[k], 99999); return z; }) };
+}
+return { KEYS, begin, act, clean };
+})();
+
 </script>
 <script>
 /* Eiland – Tischregeln: Anmeldung per Benutzername, Plätze, eine Partie pro Person.
@@ -1896,7 +2100,7 @@ function unpack(s) {
       aRoll: int(cl.aRoll, 1, 6, 1), dRoll: int(cl.dRoll, 1, 6, 1), aBonus: int(cl.aBonus, -99, 99, 0), dBonus: int(cl.dBonus, -99, 99, 0), aSpent: int(cl.aSpent, 0, 9, 0), dSpent: int(cl.dSpent, 0, 9, 0),
       aT: int(cl.aT, -99, 99, 0), dT: int(cl.dT, -99, 99, 0), win: cl.win === true, text: str(cl.text, 160) } : null,
     eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
-    seq: int(o.seq, 0, 1e9, 0),
+    seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types),
   };
   // Der Zustand muss in sich schlüssig sein, sonst läuft die Engine ins Leere.
   if (phase === 'resolve' && !res) fail('Abwicklung');
@@ -7836,7 +8040,7 @@ function run(a) {
   if (preview) return;
   if (!mine()) { toast('Du bist gerade nicht am Zug.'); return; }
   if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
-  const res = E.act(g, a);
+  const res = EilandStat.act(g, a);
   if (!res.ok) { toast(res.err); return; }
   commit(); render(); pending();
 }
@@ -7871,16 +8075,17 @@ function kiStep() {
   if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
   if (['setup', 'event', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
   const a = EilandKI.choose(g, kiOf(E.actor(g)));
-  if (!a || !E.act(g, a).ok) return;
+  if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
 }
 
 // ---------- Dialoge ----------
 function show(html, m = null, cls = '') {
+  if (cls !== 'clan') clanFrom = null;
   hideTip(); ghost(null); $('panel').className = cls;
   $('panel').innerHTML = html; $('sheet').hidden = false; modal = m; $('panel').scrollTop = 0;
 }
-function hide() { hideTip(); $('sheet').hidden = true; modal = null; }
+function hide() { hideTip(); clanFrom = null; $('sheet').hidden = true; modal = null; }
 function head(title, sub, badge) {
   return `<div class="sh">${badge ? `<span class="badge">${icon(badge)}</span>` : ''}<div style="flex:1;min-width:0"><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="x" data-do="close" aria-label="Schließen">×</button></div>`;
 }
@@ -7952,7 +8157,7 @@ function openPlayer(pid) {
   const dip = [...p.towns.map(i => { const d = E.TOWNS[g.towns[i].def]; return line('dorf', d.name, d.text); }), ...p.pacts.map(o => line('buendnis', `Abkommen mit ${pname(o)}`, '+1 Handelsmarker am Markttag, solange kein Angriff erfolgt'))].join('');
   const won = E.wondersOf(g, pid).map(wonderMini).join('');
   const dist = E.districtKeys(g, pid).map(k => { const d = g.hex[k].dist; return line('i-' + d, E.DISTRICTS[d].name, `${E.districtYield(g, k, d)} Handelsmarker auf ${tn(d)} je Markttag`); }).join('');
-  show(`<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+  show(`${banner(p.clan, `lore:p.${p.clan}`)}<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
 <div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
 <h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
 <h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
@@ -7986,10 +8191,97 @@ function openEvent() {
   const e = g.eventLog;
   show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div><ul class="log" style="margin-bottom:14px">${e.lines.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">Weiter</button>`, 'event');
 }
+// ---------- Clans: Bilder und Geschichten ----------
+let clanFrom = null, setupY = 0;      // Platz, für den im Startdialog gerade ein Clan angesehen wird
+const clanArt = k => `<svg class="cart" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#k-${k}"/></svg>`;
+/** Die sechs Clans als Bilder im Startdialog. */
+const gallery = () => `<div class="gal" role="group" aria-label="Die sechs Clans">${Object.keys(E.CLANS).map(k => `<button data-do="lore:0.${k}" style="--c:${E.CLANS[k].color}">${clanArt(k)}<span>${crest(k, 'sm')}${E.CLANS[k].name}</span></button>`).join('')}</div>`;
+function banner(k, act) {
+  const in_ = `${clanArt(k)}<q>${EilandClans[k].motto}</q>`;
+  return act ? `<button class="cban" data-do="${act}" title="Geschichte lesen" aria-label="Geschichte von ${E.CLANS[k].name}">${in_}</button>` : `<div class="cban">${in_}</div>`;
+}
+/** Clanseite. from: Platznummer aus dem Startdialog oder 'p' aus dem Spielerblatt. */
+function openClan(k, from) {
+  if (!E.CLANS[k]) return;
+  if (modal === 'setup') { syncSetup(); setupY = $('panel').scrollTop; }
+  const c = E.CLANS[k], s = EilandClans[k], i = from === 'p' ? null : +from, seat = i != null && tab === 'local';
+  const row = i != null && !setup.x ? c.row.filter(t => E.TYPES.includes(t)) : c.row;
+  show(`<div class="chero">${clanArt(k)}<button class="x" data-do="close" aria-label="Schließen">×</button><div>${crest(k, 'xl')}<div><h2>${c.name}</h2><q>${s.motto}</q></div></div></div>
+<div class="cp cnav" role="group" aria-label="Clan ansehen">${Object.keys(E.CLANS).map(o => `<button data-do="lore:${from}.${o}" aria-pressed="${o === k}" title="${E.CLANS[o].name}" aria-label="${E.CLANS[o].name}">${crest(o)}</button>`).join('')}</div>
+<div class="clore"><div><h3>Die Geschichte</h3>${s.text.map(t => `<p>${t}</p>`).join('')}</div>
+<div><h3>So spielt der Clan</h3><div class="stack"><div class="mw"><span class="em">${v('krone')}</span><span>${s.head}<small>führt den Clan</small></span></div><div class="mw"><span class="em">${v('stufe')}</span><span>${s.style}<small>passende Spielweise</small></span></div></div>
+<p class="cbonus">${kw(c.text)}</p>${i == null && !g.x ? '' : `<p class="cbonus"><b>${c.unique.card.name}</b> (Sonderkarte mit Neuland): ${kw(c.unique.text)}</p>`}
+<h3>Fokusleiste zu Beginn</h3><ol class="crow">${row.map(t => `<li>${v('i-' + t)}<span>${tn(t)}</span></li>`).join('')}</ol></div></div>
+<div class="btns" style="margin-top:14px">${seat ? `<button class="btn pri big" data-do="clan:${i}.${k}">Als Spieler ${i + 1} wählen</button>` : ''}<button class="btn big" data-do="${i != null ? 'close' : 'back'}">${i != null ? 'Zurück zum Start' : 'Zurück zur Insel'}</button></div>`, null, 'clan');
+  clanFrom = i != null ? 'setup' : null;
+}
+function backToSetup() { const y = clanFrom ? setupY : 0; openSetup(); $('panel').scrollTop = y; }
+
+// ---------- Statistik ----------
+const METRICS = { felder: ['Felder', 'feld'], staedte: ['Städte', 'stadt'], wissen: ['Wissen', 'wissen'], wunder: ['Weltwunder', 'wunder'], sieg: ['Siegkarten', 'sieg'] };
+let metric = 'felder', chart = null;
+const mean = s => (s.rolls ? s.dice / s.rolls : 0), num1 = n => n.toFixed(1).replace('.', ',');
+/** Verlauf als kleine Diagramme mit gleicher Skala: je Clan eines, die übrigen Clans grau dahinter. */
+function chartHtml() {
+  const rows = g.stat.rows, m = EilandStat.KEYS.indexOf(metric), W = 260, H = 104, L = 24, R = 8, T = 8, B = 16;
+  const top = Math.max(4, ...rows.map(r => Math.max(...r.v.map(x => x[m])))), step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => top / s <= 4) || 1000, max = Math.ceil(top / step) * step;
+  const r0 = rows[0].r, r1 = Math.max(rows[rows.length - 1].r, r0 + 1), X = r => +(L + (r - r0) / (r1 - r0) * (W - L - R)).toFixed(1), Y = y => +(H - B - y / max * (H - T - B)).toFixed(1);
+  const path = i => rows.map((r, j) => `${j ? 'L' : 'M'}${X(r.r)} ${Y(r.v[i][m])}`).join('');
+  chart = { rows, m, X, Y, W };
+  const grid = [0, max / 2, max].filter(Number.isInteger).map(y => `<path class="gr" d="M${L} ${Y(y)}H${W - R}"/><text x="${L - 5}" y="${Y(y) + 3.5}" text-anchor="end">${y}</text>`).join('');
+  return `<div class="charts${g.players.length % 2 ? '' : ' two'}">${g.players.map((p, i) => { const l = rows[rows.length - 1], x = X(l.r), y = Y(l.v[i][m]);
+    return `<figure class="ch" style="--c:${col(i)}"><figcaption>${crestOf(i, 'sm')}<span>${pname(i)}</span><b>${l.v[i][m]}</b></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${METRICS[metric][0]} von ${pname(i)}: zuletzt ${l.v[i][m]}">${grid}<text x="${L}" y="${H - 3}">Runde ${r0}</text>${l.r > r0 ? `<text x="${W - R}" y="${H - 3}" text-anchor="end">${l.r}</text>` : ''}${g.players.map((_, j) => (j === i ? '' : `<path class="ot" d="${path(j)}"/>`)).join('')}<path class="ln" d="${path(i)}"/><path class="xh" d="M${x} ${T}V${H - B}" visibility="hidden"/><circle cx="${x}" cy="${y}" r="4"/></svg></figure>`; }).join('')}</div>`;
+}
+/** Hebt in allen Diagrammen dieselbe Runde hervor; ohne j gilt wieder der letzte Stand. */
+function chartAt(j) {
+  const { rows, m, X, Y } = chart, r = rows[j == null ? rows.length - 1 : j];
+  document.querySelectorAll('#panel .ch').forEach((el, i) => {
+    const x = X(r.r), c = el.querySelector('circle'), h = el.querySelector('.xh');
+    c.setAttribute('cx', x); c.setAttribute('cy', Y(r.v[i][m])); h.setAttribute('transform', `translate(${x - parseFloat(h.getAttribute('d').slice(1))})`); h.setAttribute('visibility', j == null ? 'hidden' : 'visible');
+    el.querySelector('b').textContent = r.v[i][m];
+  });
+  $('chround').textContent = j == null ? 'Aktueller Stand' : `Runde ${r.r}`;
+}
+function openStats() {
+  if (preview) return;
+  if (!g.stat) EilandStat.begin(g);
+  const S = g.stat, ps = g.players;
+  const line = (ic, label, val, txt = val) => { const vals = ps.map((p, i) => val(S.p[i], p)), hi = Math.max(...vals); return `<tr><th scope="row">${v(ic)}${label}</th>${ps.map((p, i) => `<td class="${hi > 0 && vals[i] === hi ? 'hi' : ''}"><b>${txt(S.p[i], p)}</b><i style="--w:${hi ? Math.round(vals[i] / hi * 100) : 0}%;--c:${col(i)}"></i></td>`).join('')}</tr>`; };
+  const hd = `<thead><tr><td></td>${ps.map(p => `<th scope="col">${crestOf(p.id, 'sm')}<span>${pname(p.id)}</span></th>`).join('')}</tr></thead>`;
+  const m = EilandStat.KEYS.indexOf(metric);
+  show(head('Statistik', S.from > 1 ? `Aufgezeichnet ab Runde ${S.from}, jetzt Runde ${g.round}.` : `${g.phase === 'over' ? 'Die ganze Partie' : 'Die Partie bisher'}, ${plural(g.round, 'Runde', 'Runden')}.`, 'u-stat')
+    + `<div class="seg mseg" role="group" aria-label="Wert">${Object.entries(METRICS).map(([k, [n, ic]]) => `<button data-do="metric:${k}" aria-pressed="${k === metric}">${v(ic)}<span>${n}</span></button>`).join('')}</div>
+<p class="note" id="chround">Aktueller Stand</p>${chartHtml()}${S.rows.length < 2 ? '<p class="note">Die Kurven wachsen mit jeder Runde.</p>' : ''}
+<details class="tab"><summary>Als Tabelle zeigen</summary><div class="tw"><table class="cmp plain"><caption>${METRICS[metric][0]} je Runde</caption>${hd}<tbody>${S.rows.map(r => `<tr><th scope="row">Runde ${r.r}</th>${r.v.map(x => `<td>${x[m]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
+<h3>Kämpfe</h3><div class="tw"><table class="cmp">${hd}<tbody>${line('kampf', 'Angriffe gewonnen', s => s.won, s => `${s.won}<small>/${s.won + s.lost}</small>`)}${line('schutz', 'Angriffe abgewehrt', s => s.held, s => `${s.held}<small>/${s.held + s.fell}</small>`)}${line('p-barb', 'Plünderer vertrieben', (s, p) => p.kills)}${line('wuerfel', 'Würfelschnitt', mean, s => (s.rolls ? num1(mean(s)) : '–'))}</tbody></table></div>
+<h3>Gespielte Karten</h3><div class="tw"><table class="cmp">${hd}<tbody>${g.types.map(t => line('i-' + t, tn(t), s => s.play[t])).join('')}</tbody></table></div>`, null, 'wide');
+}
+for (const type of ['pointermove', 'pointerdown']) $('panel').addEventListener(type, e => {
+  const box = $('chround') && chart && e.target.closest('.ch svg[role=img]');
+  if (!box) { if ($('chround') && $('chround').dataset.on) { chartAt(null); $('chround').dataset.on = ''; } return; }
+  const b = box.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * chart.W;
+  let best = 0; chart.rows.forEach((r, j) => { if (Math.abs(chart.X(r.r) - x) < Math.abs(chart.X(chart.rows[best].r) - x)) best = j; });
+  chartAt(best); $('chround').dataset.on = '1';
+});
+$('panel').addEventListener('pointerleave', () => { if ($('chround') && $('chround').dataset.on) { chartAt(null); $('chround').dataset.on = ''; } });
+/** Auszeichnungen am Spielende. Nur wer allein vorn liegt, bekommt eine. */
+function awards() {
+  if (!g.stat) return '';
+  const S = g.stat.p, list = [
+    ['feld', 'Größtes Reich', (s, p) => E.friendlyKeys(g, p.id).length, n => plural(n, 'Feld', 'Felder')],
+    ['wissen', 'Heller Kopf', s => s.steps, n => plural(n, 'Schritt', 'Schritte') + ' auf der Wissensscheibe'],
+    ['wunder', 'Baumeister', (s, p) => E.wondersOf(g, p.id).length, n => plural(n, 'Weltwunder', 'Weltwunder')],
+    ['kampf', 'Scharfe Klinge', s => s.won, n => plural(n, 'gewonnener Angriff', 'gewonnene Angriffe')],
+    ['schutz', 'Bollwerk', s => s.held, n => plural(n, 'Angriff', 'Angriffe') + ' abgewehrt'],
+    ['wuerfel', 'Glückspilz', s => (s.rolls >= 3 ? mean(s) : 0), n => `${num1(n)} im Würfelschnitt`],
+  ].map(([ic, name, f, txt]) => { const a = g.players.map((p, i) => f(S[i], p)), hi = Math.max(...a); return hi > 0 && a.filter(x => x === hi).length === 1 ? `<div class="mw"><span class="em">${v(ic)}</span><span>${name}<small>${pname(a.indexOf(hi))}, ${txt(hi)}</small></span></div>` : ''; }).join('');
+  return list ? `<h3>Auszeichnungen</h3><div class="minis">${list}</div>` : '';
+}
+
 function openOver() {
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button><button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
 const SHEETS = {
@@ -8022,10 +8314,11 @@ const SHEETS = {
     const items = g.log.slice(-90).reverse().map(l => `<li style="--c:${l.p != null ? col(l.p) : 'var(--line)'}"><i></i><span>${l.p != null ? `<b>${pname(l.p)}</b> ` : ''}${esc(l.t)}</span><small>Runde ${l.r}</small></li>`).join('');
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
+  stats: openStats,
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
@@ -8071,7 +8364,7 @@ const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">$
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
 function clanRow(i, pl) {
   const c = E.CLANS[pl.clan], taken = setup.p.slice(0, setup.n).map(x => x.clan);
-  return `<div class="prow">${crest(pl.clan, 'xl')}<div style="min-width:0"><input id="pn${i}" value="${esc(pl.name)}" placeholder="${c.name}" maxlength="18" autocomplete="off" aria-label="Name von Spieler ${i + 1}"></div><div class="seg kis" role="group" aria-label="Wer spielt?">${[[0, 'Mensch'], ...Object.entries(EilandKI.LEVELS).map(([n, t]) => [+n, 'KI ' + t.toLowerCase()])].map(([n, t]) => `<button data-do="ki:${i}.${n}" aria-pressed="${pl.ki === n}">${t}</button>`).join('')}</div><div class="cp" role="group" aria-label="Clan">${Object.keys(E.CLANS).map(k => `<button data-do="clan:${i}.${k}" class="${taken.includes(k) && k !== pl.clan ? 'tk2' : ''}" aria-pressed="${k === pl.clan}" title="${E.CLANS[k].name}" aria-label="${E.CLANS[k].name}">${crest(k)}</button>`).join('')}</div><small style="grid-column:1/-1"><b>${c.name}.</b> ${kw(c.text)}${setup.x ? ` <b>${c.unique.card.name}:</b> ${c.unique.text}` : ''}</small></div>`;
+  return `<div class="prow"><button class="cthumb" data-do="lore:${i}.${pl.clan}" aria-label="Geschichte von ${c.name}" title="Geschichte lesen">${clanArt(pl.clan)}${crest(pl.clan, 'sm')}</button><div style="min-width:0"><input id="pn${i}" value="${esc(pl.name)}" placeholder="${c.name}" maxlength="18" autocomplete="off" aria-label="Name von Spieler ${i + 1}"></div><div class="seg kis" role="group" aria-label="Wer spielt?">${[[0, 'Mensch'], ...Object.entries(EilandKI.LEVELS).map(([n, t]) => [+n, 'KI ' + t.toLowerCase()])].map(([n, t]) => `<button data-do="ki:${i}.${n}" aria-pressed="${pl.ki === n}">${t}</button>`).join('')}</div><div class="cp" role="group" aria-label="Clan">${Object.keys(E.CLANS).map(k => `<button data-do="clan:${i}.${k}" class="${taken.includes(k) && k !== pl.clan ? 'tk2' : ''}" aria-pressed="${k === pl.clan}" title="${E.CLANS[k].name}" aria-label="${E.CLANS[k].name}">${crest(k)}</button>`).join('')}</div><small style="grid-column:1/-1"><b>${c.name}.</b> ${kw(c.text)}${setup.x ? ` <b>${c.unique.card.name}:</b> ${c.unique.text}` : ''}</small></div>`;
 }
 /** Clanwechsel im Startdialog: Ist der Clan vergeben, tauschen die beiden Spieler. */
 function chooseClan(i, k) {
@@ -8079,13 +8372,15 @@ function chooseClan(i, k) {
   syncSetup(); setup.p[i].clan = k;
   setup.p.forEach((pl, j) => { if (j !== i && pl.clan === k) pl.clan = old; });
   dedupe();
-  const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y;
+  const from = clanFrom, y = from ? setupY : $('panel').scrollTop;
+  openSetup(); $('panel').scrollTop = y;
+  if (from) toast(`Spieler ${i + 1} spielt ${E.CLANS[k].name}.`);
 }
 function openSetup() {
   if (tab === 'online') return openOnline();
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${tabsHtml()}
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${gallery()}${tabsHtml()}
 ${xToggle()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
@@ -8142,7 +8437,7 @@ function openOnline() {
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
   else body = `<div id="mebox">${meHtml()}</div><div id="tlist">${tablesHtml()}</div><div id="newbox">${newTableHtml()}</div><p class="note">Dein Name und deine Züge sind für alle sichtbar, die diese Seite öffnen können.</p>`;
-  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${tabsHtml()}${body}
+  show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Jeder an seinem Gerät, alle an einem Tisch.</p>${gallery()}${tabsHtml()}${body}
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
@@ -8323,7 +8618,7 @@ function startGame() {
   if (net.code) dropTable();
   watchList(false);
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  g = E.newGame({ players, x: setup.x }); preview = false;
+  g = E.newGame({ players, x: setup.x }); EilandStat.begin(g); preview = false;
   g.players.forEach((p, i) => { p.ki = setup.p[i].ki; });
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
   lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
@@ -8348,7 +8643,9 @@ const DO = {
   ...Object.fromEntries(['login', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
   player(pid) { if (!preview) openPlayer(+pid); },
-  close() { if (preview) openSetup(); else hide(); },
+  close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
+  lore(a) { const [from, k] = a.split('.'); openClan(k, from); },
+  metric(m) { metric = m; const y = $('panel').scrollTop; SHEETS.stats(); $('panel').scrollTop = y; },
   back() { hide(); },
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;
