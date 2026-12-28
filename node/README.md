@@ -46,6 +46,6 @@ location / {
 
 ## Sicherheit
 
-Zum Mitspielen genügt ein Benutzername ohne Passwort. Zuschauen kann jeder, der die Adresse kennt; ändern kann
+Zum Mitspielen braucht es Benutzername und Passwort; gespeichert wird nur ein gesalzener Hash. Vor den Server gehört HTTPS. Zuschauen kann jeder, der die Adresse kennt; ändern kann
 einen Tisch nur, wer daran sitzt. Offene Tische verschwinden nach 1 Tag ohne Änderung, laufende Partien nach 30 Tagen.
 Die Schlüssel der Anmeldungen liegen in `nutzer.json` und `ruhm.json` (Bestenliste) im Datenordner, der deshalb nicht öffentlich sein darf.

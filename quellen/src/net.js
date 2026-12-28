@@ -5,7 +5,7 @@
    Zwei austauschbare Anschlüsse liefern dieselbe Schnittstelle:
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
-   Schnittstelle: { kind, me: {id, name} | null, uid, canWrite, login(name), logout(), list(cb, err), watch(code, cb, err),
+   Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
                     create({x, n}), act(code, aktion), putState(code, st), ruhm() (Bestenliste, nur beim Server) }
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -183,7 +183,8 @@ async function claudeBackend() {
   const metas = async () => (await db.collection('tables').orderBy('at', 'desc').limit(100).get()).docs.filter(d => d.exists).map(d => cleanMeta(d.data())).filter(m => m && !T.expired(m, Date.now()));
   const drop = async code => { await stateRef(code).delete(); await metaRef(code).delete(); };
   return {
-    kind: 'claude', canWrite: can !== false,
+    kind: 'claude',      // hier meldet Claude die Leute an, ein Passwort gibt es nicht
+    canWrite: can !== false,
     get me() { return me; }, get uid() { return me && me.id; },
     async login(name) { me = { id: String(uid), name: T.cleanName(name) }; keep.set('eiland.name', me.name); },
     async logout() {
@@ -258,9 +259,10 @@ async function serverBackend() {
     ws = j.ws === true;                           // Cloudflare meldet Änderungen per WebSocket, der Node-Server per Server-Sent Events
   } catch (_) { return null; }
   let token = keep.get('eiland.token'), me = null;
-  // Schlüssel früherer Anmeldungen je Name: Wer sich ab- und wieder anmeldet, behält damit Ruhm und Erfolge.
+  // Schlüssel von Namen ohne Passwort: Wer unter so einem Namen ein Konto anlegt, behält damit Ruhm und Erfolge.
   const alte = () => { try { const o = JSON.parse(keep.get('eiland.schluessel') || '[]'); return Array.isArray(o) ? o.filter(Array.isArray) : []; } catch (_) { return []; } };
-  const merke = () => { const k = T.nameKey(me.name); keep.set('eiland.schluessel', JSON.stringify([[k, token], ...alte().filter(x => x[0] !== k)].slice(0, 8))); };
+  const ohne = k => alte().filter(x => x[0] !== k);
+  const merke = () => { const k = T.nameKey(me.name); keep.set('eiland.schluessel', JSON.stringify((me.pw ? ohne(k) : [[k, token], ...ohne(k)]).slice(0, 8))); };
   const req = async (method, path, body) => {
     const headers = {};
     if (body) headers['content-type'] = 'application/json';
@@ -295,7 +297,11 @@ async function serverBackend() {
   return {
     kind: 'server', canWrite: true,
     get me() { return me; }, get uid() { return me && me.id; },
-    async login(name) { const alt = alte().find(x => x[0] === T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim())), r = await req('POST', '/me', { name, alt: alt ? alt[1] : undefined }); token = r.token; me = { id: r.id, name: r.name }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke(); },
+    async login(name, pw, neu) {
+      const k = T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim()), alt = neu ? alte().find(x => x[0] === k) : null;
+      const r = await req('POST', '/me', { name, pw, neu: neu === true, alt: alt ? alt[1] : undefined });
+      token = r.token; me = { id: r.id, name: r.name, pw: r.pw }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke();
+    },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null })); },

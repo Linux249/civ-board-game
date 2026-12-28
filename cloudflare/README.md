@@ -34,7 +34,7 @@ npx wrangler dev          # http://localhost:8787, läuft in der Cloudflare-Lauf
 
 - **Tarif:** Durable Objects mit SQLite-Ablage gibt es laut Cloudflare auch im kostenlosen Workers-Tarif.
   Die aktuellen Grenzen stehen in der Cloudflare-Dokumentation zu Durable Objects (Limits und Preise).
-- **Anmeldung:** nur ein Benutzername ohne Passwort. Zuschauen kann jeder, der die Adresse kennt; ändern kann einen
+- **Anmeldung:** Benutzername und Passwort, gespeichert wird nur ein gesalzener Hash. Zuschauen kann jeder, der die Adresse kennt; ändern kann einen
   Tisch nur, wer daran sitzt.
 - **Aufräumen:** Offene Tische verschwinden nach 1 Tag ohne Änderung, laufende Partien nach 30 Tagen ohne Zug.
 - **Einmalig:** Beim ersten Start dieser Fassung werden Tische aus der Zeit vor den Benutzernamen gelöscht.

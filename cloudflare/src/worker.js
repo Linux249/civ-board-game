@@ -5,9 +5,9 @@
    Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Node-Server.
 
      GET    /api/health                 Lebenszeichen ({ ws: true }: Änderungen kommen per WebSocket)
-     POST   /api/me                     { name }: mit einem Benutzernamen anmelden, liefert { id, name, token }
+     POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
-     DELETE /api/me                     abmelden, der Name wird frei
+     DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
      GET    /api/ruhm                   Bestenliste: { n, top, ich }
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
@@ -17,7 +17,8 @@
      GET    /api/stream[?code=CODE]     WebSocket: Spieleliste oder ein Tisch, bei jeder Änderung neu
 
    Zuschauen darf jeder. Alles andere braucht den Schlüssel aus der Anmeldung (Kopfzeile „Authorization: Bearer …“).
-   Die Anmeldung ist nur ein Name ohne Passwort: Er gehört dem Browser, der ihn zuerst nimmt. */
+   Passwörter liegen nur gehasht in der Ablage (siehe tische.js). Namen aus der Zeit davor gelten in ihrem Browser weiter,
+   bis dort ein Passwort festgelegt ist. */
 import { DurableObject } from 'cloudflare:workers';
 import Tische from './tische.js';
 
@@ -39,6 +40,7 @@ export class Tables extends DurableObject {
     this.sql.exec('DROP TABLE IF EXISTS tables');            // Tische aus der Zeit vor den Benutzernamen passen zu niemandem mehr
     this.sql.exec('CREATE TABLE IF NOT EXISTS tische (code TEXT PRIMARY KEY, meta TEXT NOT NULL, state TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, seen INTEGER NOT NULL)');
+    if (!this.sql.exec('PRAGMA table_info(users)').toArray().some(c => c.name === 'pw')) this.sql.exec('ALTER TABLE users ADD COLUMN pw TEXT');      // null: Name aus der Zeit vor den Passwörtern
     this.sql.exec('CREATE TABLE IF NOT EXISTS ruhm (id TEXT PRIMARY KEY, token TEXT, daten TEXT NOT NULL)');      // Bilanz je Person, siehe erfolge.js
     // Lebenszeichen der Geräte beantwortet Cloudflare selbst, ohne das Objekt zu wecken.
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (_) {}
@@ -52,7 +54,7 @@ export class Tables extends DurableObject {
       userByKey: k => one('SELECT * FROM users WHERE key = ?', k),
       userCount: () => one('SELECT COUNT(*) AS n FROM users').n,
       users: () => all('SELECT * FROM users'),
-      saveUser: u => { all('INSERT OR REPLACE INTO users (id, name, key, token, seen) VALUES (?, ?, ?, ?, ?)', u.id, u.name, u.key, u.token, u.seen); },
+      saveUser: u => { all('INSERT OR REPLACE INTO users (id, name, key, token, seen, pw) VALUES (?, ?, ?, ?, ?, ?)', u.id, u.name, u.key, u.token, u.seen, u.pw || null); },
       dropUser: id => { all('DELETE FROM users WHERE id = ?', id); },
       user: id => one('SELECT * FROM users WHERE id = ?', id),
       ruhm: id => bilanz(one('SELECT daten FROM ruhm WHERE id = ?', id)),
@@ -82,7 +84,7 @@ export class Tables extends DurableObject {
     const body = method === 'POST' || method === 'PUT' ? await readJson(request) : null;
     if (body === undefined) return json(400, { error: 'eingabe', text: 'Anfrage unlesbar oder zu groß.' });
     const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
-    const r = Tische.handle(this.db, { method, parts, body, token, now: Date.now() });
+    const r = await Tische.handle(this.db, { method, parts, body, token, now: Date.now() });
     if (r.table) this.send('t:' + r.table, this.tableBody(r.table));
     if (r.list) this.send('list', this.listBody());
     return json(r.status, r.body);

@@ -1124,8 +1124,10 @@ function tablesHtml() {
 function meHtml() {
   if (!net.be.canWrite) return '<p class="note">Du hast hier nur Lesezugriff und kannst Partien zuschauen. Zum Mitspielen brauchst du Schreibrecht auf die Seite.</p>';
   const me = net.be.me;
-  if (!me) return `<div class="card login"><label class="fld">Dein Benutzername<input id="myname" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="nickname" autocapitalize="words" spellcheck="false"></label><button class="btn pri big" data-do="login">${net.wish ? `Weiter zu Tisch ${net.wish}` : 'Los geht’s'}</button><small>Ein Passwort brauchst du nicht. Der Name gehört diesem Browser, bis du dich abmeldest.</small></div>`;
-  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
+  const pw = net.be.kind === 'server';
+  if (!me) return `<form class="card login">${net.wish ? `<b>Weiter zu Tisch ${net.wish}</b>` : ''}<label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="${pw ? 'username' : 'nickname'}" autocapitalize="words" spellcheck="false"></label>${pw ? `<label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><div class="btns two"><button type="button" class="btn pri" data-do="login">Anmelden</button><button type="button" class="btn alt" data-do="register">Neues Konto</button></div><small>Noch nicht dabei? Name und Passwort ausdenken (mindestens 6 Zeichen) und „Neues Konto“ drücken. Ein vergessenes Passwort lässt sich noch nicht zurücksetzen.</small>` : '<button type="button" class="btn pri big" data-do="login">Los geht’s</button>'}</form>`;
+  if (pw && !me.pw) return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span></div><form class="card login"><b>Leg ein Passwort fest</b><input name="username" value="${esc(me.name)}" autocomplete="username" hidden><label class="fld">Neues Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="new-password"></label><button type="button" class="btn pri big" data-do="secure">Passwort festlegen</button><small>Mindestens 6 Zeichen. Damit gehört der Name samt Ruhm dir, und du kannst dich auch auf anderen Geräten anmelden.</small></form>`;
+  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
   : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
@@ -1159,7 +1161,7 @@ function refreshList() {
   if (!$('tlist')) return refreshSetup();
   syncSetup();
   $('tlist').innerHTML = tablesHtml(); $('newbox').innerHTML = newTableHtml();
-  if (net.be.me) $('mebox').innerHTML = meHtml();
+  if (net.be.me && !($('mypw') && ($('mypw').value || $('mypw') === document.activeElement))) $('mebox').innerHTML = meHtml();
 }
 /** Die Liste läuft nur mit, solange man nicht in einer Partie steckt. */
 function watchList(on) {
@@ -1280,15 +1282,27 @@ async function flush() {
   if (net.dirty && net.code === code) net.timer = setTimeout(flush, net.fails ? Math.min(8000, 700 * net.fails) : 40);
 }
 const tableOps = {
-  login() {
+  login(neu) {
     return guard(async () => {
-      const el = $('myname'), name = el ? el.value.trim() : '';
+      const el = $('myname'), pw = $('mypw'), name = el ? el.value.trim() : '';
       if (!name) { toast('Trag zuerst deinen Namen ein.'); if (el) el.focus(); return; }
-      await net.be.login(name);
+      if (pw && !pw.value) { toast(neu === true ? 'Denk dir ein Passwort aus.' : 'Trag dein Passwort ein.'); pw.focus(); return; }
+      await net.be.login(name, pw ? pw.value : undefined, neu === true);
       const wish = net.wish; net.wish = null;
-      if (el) el.blur();
+      if (document.activeElement) document.activeElement.blur();
       if (wish && !ownTable()) try { await net.be.act(wish, { t: 'join' }); return enter(wish); } catch (e) { openSetup(); throw e; }
       openSetup();
+    });
+  },
+  register() { return tableOps.login(true); },
+  /** Gibt einem Namen aus der Zeit vor den Passwörtern eins. */
+  secure() {
+    return guard(async () => {
+      const pw = $('mypw');
+      if (!pw || !pw.value) { toast('Denk dir ein Passwort aus.'); if (pw) pw.focus(); return; }
+      await net.be.login(net.be.me.name, pw.value, true);
+      if (document.activeElement) document.activeElement.blur();
+      openSetup(); toast('Passwort festgelegt.');
     });
   },
   logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
@@ -1296,7 +1310,7 @@ const tableOps = {
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
     if (!N.CODE.test(code) || !net.be) return;
-    if (!net.be.me) { net.wish = code; if (!$('myname')) openSetup(); document.querySelector('[data-do="login"]').textContent = `Weiter zu Tisch ${code}`; $('myname').focus(); toast('Trag deinen Namen ein, dann geht es an den Tisch.'); return; }
+    if (!net.be.me) { net.wish = code; const n = $('myname') ? $('myname').value : null; openSetup(); if (n != null) $('myname').value = n; ($('myname').value && $('mypw') ? $('mypw') : $('myname')).focus(); toast('Melde dich an, dann geht es an den Tisch.'); return; }
     return guard(async () => { await net.be.act(code, { t: 'join' }); enter(code); });
   },
   seat(i) {
@@ -1361,7 +1375,7 @@ const DO = {
   attack() { hide(); run({ t: 'hex', k: spot }); },
   undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; EilandTon.merke(g); commit(); render(); toast('Zug zurückgenommen.'); },
   tab(t) { if (modal === 'setup') syncSetup(); tab = t === 'online' ? 'online' : 'local'; tabPicked = true; net.stale = false; if (net.be && tab === 'online' && !net.live) watchList(true); openSetup(); },
-  ...Object.fromEntries(['login', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
+  ...Object.fromEntries(['login', 'register', 'secure', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
   player(pid) { if (!preview) openPlayer(+pid); },
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
@@ -1401,7 +1415,7 @@ document.addEventListener('change', e => {
   if (sc) { e.target.blur(); tableOps.clan(e.target.value); return; }
 });
 document.addEventListener('focusout', () => { if (net.stale) { net.stale = false; setTimeout(refreshSetup, 0); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'myname') { tableOps.login(); return; } if (e.key === 'Escape' && !$('sheet').hidden && !MODALS.includes(modal)) DO.close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 'mypw'].includes(e.target.id)) { e.preventDefault(); if (e.target.id === 'myname' && $('mypw')) $('mypw').focus(); else if ($('myname')) tableOps.login(); else tableOps.secure(); return; } if (e.key === 'Escape' && !$('sheet').hidden && !MODALS.includes(modal)) DO.close(); });
 
 // ---------- Start ----------
 function start(data) {
