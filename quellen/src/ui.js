@@ -569,7 +569,7 @@ function run(a) {
 /** Hält den neuen Stand fest: im Browser oder am Tisch. */
 function commit() { if (net.code) { net.rev++; push(); } else save(); }
 /** Zeigt den nächsten Pflichtdialog (Kampf, Ereignis, Spielende) oder gibt die Karte frei. */
-function pending() { if (!preview) { nextDialog(); kiSoon(); } }
+function pending() { if (!preview) { EilandTon.sieh(g); nextDialog(); kiSoon(); } }
 function nextDialog() {
   const r = g.res;
   const quiet = (a, d) => kiOf(a) && (d == null || kiOf(d));        // Kämpfe unter KI-Gegnern brauchen keinen Dialog
@@ -840,7 +840,7 @@ const SHEETS = {
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
@@ -866,6 +866,7 @@ const SHEETS = {
 <li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>
 <li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag, Baumeisterjahr. Im Baumeisterjahr wird jedes ausliegende Weltwunder 1 günstiger.</li></ul></div>`);
   },
+  ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
   setup() { openSetup(); },
 };
 /** Jeder Clan tritt nur einmal an. */
@@ -1020,7 +1021,7 @@ function leaveTable(msg) {
   if (was || preview) {
     const s = load();
     undo = null;
-    if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = E.actor(g); }
+    if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = E.actor(g); EilandTon.merke(g); }
     else { g = previewGame(); preview = true; }
     render(); fit();
   }
@@ -1055,7 +1056,7 @@ function onTable(d) {
   g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
     watchList(false);
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = -1;
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
     if (modal === 'setup') hide();
   }
   render(); if (first) fit(); pending();
@@ -1143,7 +1144,7 @@ function startGame() {
   g = E.newGame({ players, x: setup.x }); EilandStat.begin(g); preview = false;
   g.players.forEach((p, i) => { p.ki = setup.p[i].ki; });
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, over: false };
-  lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
+  EilandTon.merke(g); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
 }
 
 const DO = {
@@ -1160,7 +1161,7 @@ const DO = {
   wonder(id) { hide(); run({ t: 'wonder', id }); },
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
   attack() { hide(); run({ t: 'hex', k: spot }); },
-  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; commit(); render(); toast('Zug zurückgenommen.'); },
+  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; EilandTon.merke(g); commit(); render(); toast('Zug zurückgenommen.'); },
   tab(t) { if (modal === 'setup') syncSetup(); tab = t === 'online' ? 'online' : 'local'; tabPicked = true; net.stale = false; if (net.be && tab === 'online' && !net.live) watchList(true); openSetup(); },
   ...Object.fromEntries(['login', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
@@ -1181,6 +1182,7 @@ const DO = {
   fit, fitclose() { hide(); fit(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
   start: startGame,
+  ton: EilandTon.schalte,
   clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
   ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },
 };
@@ -1207,7 +1209,7 @@ function start(data) {
   if (s) {
     g = s; preview = false;
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, over: false };
-    lastActor = E.actor(g);
+    lastActor = E.actor(g); EilandTon.merke(g);
     render(); fit(); pending();
   } else {
     g = previewGame(); preview = true;
@@ -1217,6 +1219,7 @@ function start(data) {
   requestAnimationFrame(() => { if (!view.user && !brett) fit(); });
 }
 setBrett(store.get('eiland.brett') !== 'flach');
+EilandTon.start({ store, laeuft: () => !preview, meins: isMine });
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => (net.code ? { table: net.code } : preview ? {} : { g }));
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});

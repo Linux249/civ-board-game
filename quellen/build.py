@@ -9,7 +9,7 @@ page = page.replace("<!--CLANS-->", (src / "clans.html").read_text(encoding="utf
 page = page.replace("/*ENGINE*/", (src / "engine.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = Eiland;\n", ""))
 rules = (src / "tische.js").read_text(encoding="utf-8")
 page = page.replace("/*NET*/", rules.replace("if (typeof module !== 'undefined') module.exports = EilandTische;\n", "") + (src / "net.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandNet;\n", ""))
-for mark, name, var in (("/*CLANS*/", "clans.js", "EilandClans"), ("/*STATISTIK*/", "statistik.js", "EilandStat")):
+for mark, name, var in (("/*CLANS*/", "clans.js", "EilandClans"), ("/*STATISTIK*/", "statistik.js", "EilandStat"), ("/*TON*/", "ton.js", "EilandTon")):
     page = page.replace(mark, (src / name).read_text(encoding="utf-8").replace(f"if (typeof module !== 'undefined') module.exports = {var};\n", ""))
 ki = src / "ki.js"          # KI-Gegner, sobald es die Datei gibt
 page = page.replace("/*KI*/", ki.read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandKI;\n", "") if ki.exists() else "")

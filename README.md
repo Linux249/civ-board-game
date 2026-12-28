@@ -23,6 +23,9 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   Es bekommt nur Spielzustand und Markierungen und meldet Tippen und Zeigen. Ohne WebGL oder über die Taste „2D“ erscheint die flache Karte aus `ui.js`.
   `quellen/src/three.min.js` ist die passende Auswahl aus [three.js](https://threejs.org) (MIT-Lizenz), siehe unten.
 
+- **Töne und Musik** (`quellen/src/ton.js`): im Browser erzeugt, ohne Klangdateien. `EilandTon.sieh(g)` vergleicht nach jedem Zug
+  den Spielstand mit dem letzten und spielt, was sich geändert hat. Wer den Stand auf anderem Weg austauscht (Laden, Zurücknehmen), ruft `EilandTon.merke(g)`.
+
 ## Drei Wege, es zu hosten
 
 | Weg | Ordner | Online-Spiel |

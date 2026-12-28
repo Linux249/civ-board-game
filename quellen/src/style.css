@@ -443,3 +443,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   .clore{grid-template-columns:1.1fr 1fr}
 }
 @media (max-width:520px){.gal span:not(.crest){font-size:12.5px;padding:3px 5px;gap:4px}.cmp tbody th .v{display:none}.cmp thead th span:not(.crest){display:none}.cmp tbody th{font-size:14px;padding:7px 8px}.cmp tbody td{min-width:46px}.cban q{font-size:18px}}
+
+/* ---------- Töne und Musik ---------- */
+.tonr{display:grid;gap:16px;margin-top:18px}
+.tonr label{display:grid;grid-template-columns:92px 1fr 34px;gap:12px;align-items:center;font-weight:600;font-size:16px}
+.tonr input{width:100%;height:32px;margin:0;accent-color:var(--buoy);cursor:pointer} .tonr input:disabled{opacity:.4;cursor:default}
+.tonr output{text-align:right;color:var(--mist);font-variant-numeric:tabular-nums}
