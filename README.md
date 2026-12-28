@@ -17,6 +17,8 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
 - **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die
   nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer. Bisher nur in Partien an einem Gerät.
 - **Oberfläche** (`quellen/src/ui.js`, `page.html`, `style.css`): SVG-Karte, Fokusleiste, Dialoge, Hover-Infos.
+- **Zeitraffer** (`quellen/src/zeitraffer.js`): schreibt nach jeder Aktion die Änderungen am Brett als `g.film` in den Spielstand
+  und spielt die Partie am Ende auf der Karte ab, in 3D wie in 2D.
 - **Symbole und Bilder** (`quellen/src/art.html`): alle Zeichnungen als SVG-Symbole. Welche Begriffe im Text ein
   Symbol und eine Erklärung bekommen, steht in `ui.js` in `GLOSS` und `KW`.
 - **Spielbrett in 3D** (`quellen/src/brett3d.js`): zeichnet die Insel mit WebGL aus einfachen Körpern, ohne Bild- oder Modelldateien.
