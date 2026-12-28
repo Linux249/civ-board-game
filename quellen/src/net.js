@@ -6,7 +6,8 @@
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n}), act(code, aktion), putState(code, st), ruhm() (Bestenliste, nur beim Server) }
+                    create({x, n, frist}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm() (Bestenliste, nur beim Server) }
+   watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
 'use strict';
@@ -149,6 +150,10 @@ function armyModeBad(r, p) {
   if (r.type === 'handel') return !Array.isArray(r.moved) || (r.sel != null && r.sel >= p.car.length);
   return false;
 }
+function cleanUhr(m, n) {
+  const u = m.uhr, wer = u && T.FRISTEN.includes(m.frist) ? int(u.wer, 0, n - 1, null) : null;
+  return wer == null || !Number.isFinite(u.bis) ? null : { wer, eigen: u.eigen === true, bis: u.bis, ki: int(u.ki, 0, 1e9, 0), fuer: int(u.fuer, 0, n - 1, null) };
+}
 function cleanMeta(m) {
   if (!m || m.v !== 1 || !CODE.test(m.code)) return null;
   const n = int(m.n, 2, 5, null); if (n == null) return null;
@@ -160,7 +165,8 @@ function cleanMeta(m) {
     used.add(clan);
     return { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan };
   });
-  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm) };
+  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
+    frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
@@ -220,9 +226,13 @@ async function claudeBackend() {
       });
     },
     async putState(code, st) {
-      await stateRef(code).set(T.packState(st, Date.now()));
       const cur = await metaRef(code).get(), m = cur.exists ? cur.data() : null;
-      if (m && m.status === 'play' && T.progress(m, st, 0).news) await change(code, x => (x.status === 'play' ? T.progress(x, st, Date.now()).meta : null));
+      if (m) try { T.pruefeUhr(m, st, Date.now()); } catch (e) { if (e.code === 'stand') return false; throw e; }
+      await stateRef(code).set(T.packState(st, Date.now()));
+      if (!m || m.status !== 'play') return true;
+      const p = T.progress(m, st, 0);
+      if (p.news || p.uhr) await change(code, x => (x.status === 'play' ? T.progress(x, st, Date.now()).meta : null));
+      return true;
     },
   };
   // Die Ablage kennt keine Transaktionen: kurze Sperre nehmen, lesen, ändern, schreiben.
@@ -304,11 +314,11 @@ async function serverBackend() {
     },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
-    watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null })); },
+    watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm() { return req('GET', '/ruhm'); },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
-    async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); } catch (e) { if (e.code !== 'stand') throw e; } },
+    async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); return true; } catch (e) { if (e.code !== 'stand') throw e; return false; } },
   };
 }
 

@@ -13,12 +13,12 @@ const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'over', 'setup'];
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
 let seen = { combat: 0, event: 0, sage: 0, over: false };
-const setup = { n: 2, x: true, sagen: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
+const setup = { n: 2, x: true, sagen: true, uhr: false, frist: 300, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
 const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
 const N = EilandNet;
-const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null };
+const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null, ki: 0, versatz: 0, springt: false, warte: 0 };
 let tab = /^https?:$/.test(location.protocol) ? 'online' : 'local', tabPicked = false;      // im Netz zuerst die aktuellen Spiele zeigen
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
@@ -30,7 +30,7 @@ const kiOf = pid => (!net.code && g && g.players[pid] && EilandKI.LEVELS[g.playe
 /** Gehört dieser Platz zu diesem Gerät? An einem Gerät gehören alle Menschen dazu. */
 const isMine = pid => (net.code ? !!(net.be && seatOf(pid) && seatOf(pid).uid === net.be.uid) : !kiOf(pid));
 /** Darf dieses Gerät gerade handeln? */
-const mine = () => (!net.code || net.live) && isMine(E.actor(g));
+const mine = () => (!net.code || net.live) && isMine(E.actor(g)) && !abgelaufen();
 /** Wessen Fokusleiste unten liegt: wer am Zug ist, sonst der eigene Platz. */
 function viewPid() {
   if (preview) return 0;
@@ -600,6 +600,7 @@ function renderDock() {
 }
 /** Was die anderen Geräte sehen, solange jemand anderes am Zug ist. */
 function waitText() {
+  if (abgelaufen()) return `Die Zeit ist um. Die KI spielt für ${pname(E.actor(g))} weiter.`;
   const a = E.actor(g), r = g.res;
   const what = g.phase === 'choose' ? 'wählt eine Fokuskarte' : g.phase === 'token' ? 'verteilt Handelsmarker' : g.phase === 'upgrade' ? 'wählt eine höhere Kartenstufe'
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
@@ -650,7 +651,7 @@ function load() {
 }
 function run(a) {
   if (preview) return;
-  if (!mine()) { toast('Du bist gerade nicht am Zug.'); return; }
+  if (!mine()) { toast(abgelaufen() ? 'Die Zeit ist abgelaufen, die KI spielt weiter.' : 'Du bist gerade nicht am Zug.'); return; }
   if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
   const res = EilandStat.act(g, a);
   if (!res.ok) { toast(res.err); return; }
@@ -695,6 +696,55 @@ function kiStep() {
   if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
 }
+
+// ---------- Zug-Countdown ----------
+/* Der Server stellt die Uhr (tische.js, „Bedenkzeit“). Hier wird sie angezeigt, und nach dem Ablauf rechnet eines der Geräte am Tisch den Rest des Zugs
+   mit der KI. Das geschieht auf einer Kopie und geht als ein Schritt an den Tisch: Hat der Mensch in letzter Sekunde doch noch gezogen, gilt sein Zug. */
+const GNADE = 2500;      // so lange haben die anderen Geräte Geduld, damit zuerst das eigene Gerät des Spielers abschließt
+let gewarnt = 0, warUm = false;
+/** Die laufende Uhr, falls sie zum Stand auf diesem Gerät passt. Clans der KI haben keine. */
+function uhr() {
+  const u = net.code && net.live && net.meta && g && g.phase !== 'over' ? net.meta.uhr : null;
+  return u && u.wer === E.actor(g) && !(seatOf(u.wer) || {}).ki ? u : null;
+}
+const restzeit = u => u.bis - Date.now() - net.versatz;
+const abgelaufen = () => { const u = uhr(); return !!u && restzeit(u) <= 0; };
+const fristText = s => `${s / 60} Minuten je Zug`;
+function tick() {
+  const u = uhr(), el = $('uhr');
+  el.hidden = !u;
+  if (!u) { warUm = false; delete $('sheet').dataset.uhr; return; }
+  const ms = restzeit(u), s = Math.max(0, Math.ceil(ms / 1000)), ich = isMine(u.wer);
+  el.className = s <= 30 ? 'knapp' : '';
+  el.title = `Zeit für ${g.players[u.wer].name}${u.eigen ? '' : ', eine Rückfrage zu beantworten'}`;
+  $('uhrt').textContent = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Zeit um';
+  $('sheet').dataset.uhr = $('uhrt').textContent; $('sheet').classList.toggle('knapp', s <= 30);      // auch über offenen Dialogen sichtbar
+  if (ich && s && s <= 30 && gewarnt !== u.bis) { gewarnt = u.bis; toast(`Noch ${s} Sekunden, dann spielt die KI für dich weiter.`); }
+  const um = ms <= 0;
+  if (um !== warUm) { warUm = um; render(); }
+  if (um && seatedHere() && ms < (ich ? 0 : -GNADE - 1500 * net.meta.seats.findIndex(x => x && x.uid === net.be.uid))) einspringen(u);
+}
+async function einspringen(u) {
+  if (net.springt || net.writing || Date.now() < net.warte) return;
+  net.springt = true; net.warte = Date.now() + 4000;      // klappt es nicht, folgt der nächste Versuch frühestens dann
+  const code = net.code, von = g, c = JSON.parse(JSON.stringify(g)), a = u.wer, zug = c.round + ':' + c.turn;
+  try {
+    c.log.push({ r: c.round, p: a, t: 'hat die Zeit überschritten. Die KI spielt weiter.' });
+    for (let i = 0; i < 300 && c.phase !== 'over' && E.actor(c) === a && c.round + ':' + c.turn === zug; i++) {
+      const x = EilandKI.choose(c, 2);
+      if (!x || !EilandStat.act(c, x).ok) throw new Error('Die KI findet keinen Zug');
+      await new Promise(r => setTimeout(r, 0));      // die Seite bleibt bedienbar
+    }
+    if (net.code === code && g === von) await net.be.putState(code, { s: N.pack(c), rev: Math.max(net.rev, net.srev) + 1, by: N.cid, round: c.round, over: c.phase === 'over', ki: u.ki, auto: true });      // der neue Stand kommt über onTable zurück
+  } catch (e) { console.warn('Zug nach Zeitablauf:', e); }
+  net.springt = false;
+}
+function sagUhr(u) {
+  if (!u || u.fuer == null) return;
+  const dran = isMine(E.actor(g)) && g.phase !== 'over' ? ' Du bist dran.' : '';
+  toast((isMine(u.fuer) ? 'Deine Zeit war abgelaufen, die KI hat für dich gespielt.' : `Die Zeit war abgelaufen, die KI hat für ${g.players[u.fuer].name} gespielt.`) + dran);
+}
+setInterval(tick, 250);
 
 // ---------- Dialoge ----------
 function show(html, m = null, cls = '') {
@@ -1038,6 +1088,7 @@ const SHEETS = {
 <h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
 <h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
+<h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und vergrößert dein Gebiet.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
@@ -1070,11 +1121,13 @@ function syncSetup() {
   for (let i = 0; i < setup.n; i++) { const n = $('pn' + i); if (n) setup.p[i].name = n.value; }
   const x = $('xon'); if (x) setup.x = x.checked;
   const s = $('son'); if (s) setup.sagen = s.checked;
+  const u = $('uon'); if (u) setup.uhr = u.checked;
 }
 const tabsHtml = () => `<div class="seg tabs" role="group" aria-label="Spielart"><button data-do="tab:local" aria-pressed="${tab === 'local'}">Solo / ein Gerät</button><button data-do="tab:online" aria-pressed="${tab === 'online'}">Online</button></div>`;
 const xToggle = () => `<label class="tog"><input type="checkbox" id="xon"${setup.x ? ' checked' : ''}><span><b>Mit Erweiterung Neuland</b><small>Armeen, Nebel und Festungen, Bezirke, Regierungsformen, bis zu 5 Clans. Ohne Haken läuft das Grundspiel.</small></span></label>`;
 const sageToggle = () => `<label class="tog"><input type="checkbox" id="son"${setup.sagen ? ' checked' : ''}><span><b>Mit Clan-Geschichten</b><small>Dreimal in der Partie erlebt jeder Clan ein Kapitel seiner eigenen Geschichte und entscheidet, wie es weitergeht.</small></span></label>`;
 const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">${(setup.x ? [2, 3, 4, 5] : [2, 3, 4]).map(n => `<button data-do="count:${n}" aria-pressed="${n === setup.n}">${n}</button>`).join('')}</div>`;
+const uhrToggle = () => `<label class="tog"><input type="checkbox" id="uon"${setup.uhr ? ' checked' : ''}><span><b>Mit Zug-Countdown</b><small>Wer nicht rechtzeitig fertig wird, für den spielt die KI den Zug zu Ende. Ohne Haken wartet die Partie beliebig lange.</small></span></label>${setup.uhr ? `<div class="newrow"><span>Minuten je Zug</span><div class="seg" role="group" aria-label="Minuten je Zug">${EilandTische.FRISTEN.map(f => `<button data-do="frist:${f}" aria-pressed="${f === setup.frist}">${f / 60}</button>`).join('')}</div></div>` : ''}`;
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
 function clanRow(i, pl) {
   const c = E.CLANS[pl.clan], taken = setup.p.slice(0, setup.n).map(x => x.clan);
@@ -1112,7 +1165,7 @@ function gameCard(t, own) {
   const enterable = free && !own && net.be.canWrite;
   const label = here ? (lobby ? 'Zum Tisch' : 'Weiterspielen') : enterable ? (lobby ? 'Mitspielen' : 'Einsteigen') : lobby ? 'Ansehen' : 'Zuschauen';
   const info = lobby ? (free ? `${plural(free, 'Platz', 'Plätze')} frei` : 'voll besetzt, startet gleich') : `Runde ${t.round || 1}${free ? `, ${plural(free, 'Platz', 'Plätze')} frei` : ''}`;
-  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span><span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
+  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
 }
 function tablesHtml() {
   if (!net.tables) return '<p class="note">Spiele werden geladen …</p>';
@@ -1130,7 +1183,7 @@ function meHtml() {
   return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
-  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
+  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
 function lobbyHtml() {
   const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
   const rows = m.seats.map((s, i) => {
@@ -1140,7 +1193,7 @@ function lobbyHtml() {
     return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b>${me ? ' <small>(du)</small>' : ''}${s.uid === m.host ? ' <small>leitet den Tisch</small>' : ''}</div>${pick}<small>${c.text}</small></div>`;
   }).join('');
   const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein zweiter Clan' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
-  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
+  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}, ${m.frist ? 'Countdown: ' + fristText(m.frist) : 'ohne Countdown'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:12px">${start}<button class="btn big" data-do="leave">Zur Spieleliste</button>${seated ? '<button class="btn big" data-do="quit">Platz aufgeben</button>' : ''}${host && taken.length > 1 ? '<button class="btn big" data-do="dissolve">Tisch auflösen</button>' : ''}</div>`;
 }
 function openOnline() {
@@ -1204,7 +1257,7 @@ async function guard(fn) {
 function dropTable() {
   if (net.unsub) net.unsub();
   clearTimeout(net.timer); clearTimeout(net.wait);
-  Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0 });
+  Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0, ki: 0, warte: 0 });
   store.set('eiland.table', null);
 }
 /** Zurück vom Tisch: lokale Partie wieder aufnehmen oder die Vorschau zeigen. */
@@ -1235,12 +1288,15 @@ function onTable(d) {
   if (!meta) return leaveTable(net.meta ? 'Der Tisch wurde aufgelöst.' : 'Diesen Tisch gibt es nicht mehr.');
   const before = net.meta;
   net.meta = meta; zeigeErtrag();
+  net.versatz = Number.isFinite(d.now) ? d.now - Date.now() : 0;
+  const ki = meta.uhr ? meta.uhr.ki : net.ki, sprung = net.live && (ki !== net.ki || (!!meta.frist && meta.status === 'over' && g.phase !== 'over'));      // die KI hat einen Zug beendet: Eigene Schritte, die nicht mehr rechtzeitig ankamen, gelten nicht
+  net.ki = ki;
   if (net.live && before) seatNews(before, meta);
   const st = N.cleanState(d.state);
   net.srev = st ? st.rev : 0;
   if (meta.status === 'lobby') return refreshSetup();
   if (!st) return;                                   // die Partie startet gerade
-  if (net.live && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); return; }   // eigenes Echo oder nur ein Platzwechsel
+  if (net.live && !sprung && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); return; }   // eigenes Echo oder nur ein Platzwechsel
   let ng;
   try { ng = N.unpack(st.s); } catch (e) { if (!net.live) leaveTable('Der Spielstand an diesem Tisch ist nicht lesbar.'); return; }
   if (ng.players.length !== meta.seats.filter(Boolean).length) return;
@@ -1252,7 +1308,8 @@ function onTable(d) {
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
     if (modal === 'setup') hide();
   }
-  render(); if (first) fit(); pending();
+  render(); if (first) fit(); pending(); tick();
+  if (sprung) sagUhr(meta.uhr);
 }
 /** Sagt den anderen, wenn jemand geht oder einsteigt. */
 function seatNews(a, b) {
@@ -1271,7 +1328,7 @@ async function flush() {
   net.writing = true; net.dirty = false;
   const code = net.code, over = g.phase === 'over';
   try {
-    await net.be.putState(code, { s: N.pack(g), rev: net.rev, by: N.cid, round: g.round, over });
+    await net.be.putState(code, { s: N.pack(g), rev: net.rev, by: N.cid, round: g.round, over, ki: net.ki });
     net.fails = 0;
   } catch (e) {
     if (e && ['verboten', 'weg', 'anmelden'].includes(e.code)) { net.writing = false; toast(e.message || 'Du sitzt nicht mehr an diesem Tisch.'); return; }
@@ -1306,7 +1363,7 @@ const tableOps = {
     });
   },
   logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
-  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n })).code); }); },
+  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0 })).code); }); },
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
     if (!N.CODE.test(code) || !net.be) return;
@@ -1395,6 +1452,7 @@ const DO = {
   flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
+  frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
   start: startGame, lehre,
   ton: EilandTon.schalte,
@@ -1410,6 +1468,7 @@ document.addEventListener('click', e => {
   if (e.target === $('sheet') && !MODALS.includes(modal)) DO.close();
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'uon') { syncSetup(); $('newbox').innerHTML = newTableHtml(); $('uon').focus(); return; }
   if (e.target.id === 'xon') { syncSetup(); if (!setup.x && setup.n > 4) setup.n = 4; openSetup(); return; }
   const sc = /^sc(\d)$/.exec(e.target.id || '');
   if (sc) { e.target.blur(); tableOps.clan(e.target.value); return; }

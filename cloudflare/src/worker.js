@@ -11,9 +11,9 @@
      GET    /api/ruhm                   Bestenliste: { n, top, ich }
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
-     POST   /api/tables                 { x, n }: Tisch eröffnen
+     POST   /api/tables                 { x, n, frist }: Tisch eröffnen; frist: Sekunden je Zug, 0 ohne Countdown
      POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'dissolve', … }
-     PUT    /api/tables/CODE/state      { s, rev, by, round, over }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte
+     PUT    /api/tables/CODE/state      { s, rev, by, round, over, ki, auto }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte (ki, auto: siehe Bedenkzeit in tische.js)
      GET    /api/stream[?code=CODE]     WebSocket: Spieleliste oder ein Tisch, bei jeder Änderung neu
 
    Zuschauen darf jeder. Alles andere braucht den Schlüssel aus der Anmeldung (Kopfzeile „Authorization: Bearer …“).
@@ -65,7 +65,7 @@ export class Tables extends DurableObject {
     };
   }
 
-  tableBody(code) { return JSON.stringify(this.db.table(code) || { meta: null, state: null }); }
+  tableBody(code) { return JSON.stringify(Object.assign(this.db.table(code) || { meta: null, state: null }, { now: Date.now() })); }
   listBody() { return JSON.stringify({ tables: Tische.listOf(this.db.metas(), Date.now()) }); }
   send(tag, body) { for (const ws of this.ctx.getWebSockets(tag)) try { ws.send(body); } catch (_) {} }
 

@@ -10,9 +10,9 @@
      GET    /api/ruhm                   Bestenliste: { n, top, ich }
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
-     POST   /api/tables                 { x, n }: Tisch eröffnen
+     POST   /api/tables                 { x, n, frist }: Tisch eröffnen; frist: Sekunden je Zug, 0 ohne Countdown
      POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'dissolve', … }
-     PUT    /api/tables/CODE/state      { s, rev, by, round, over }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte
+     PUT    /api/tables/CODE/state      { s, rev, by, round, over, ki, auto }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte (ki, auto: siehe Bedenkzeit in tische.js)
      GET    /api/stream[?code=CODE]     Server-Sent Events: Spieleliste oder ein Tisch, bei jeder Änderung neu
 
    Zuschauen darf jeder. Alles andere braucht den Schlüssel aus der Anmeldung (Kopfzeile „Authorization: Bearer …“).
@@ -93,7 +93,7 @@ const db = {
 
 // ---------- Server-Sent Events ----------
 const listBody = () => ({ tables: Tische.listOf(db.metas(), Date.now()) });
-const tableBody = code => { const t = tables.get(code); return t ? { meta: t.meta, state: t.state } : { meta: null, state: null }; };
+const tableBody = code => { const t = tables.get(code); return { meta: t ? t.meta : null, state: t ? t.state : null, now: Date.now() }; };
 function notify(key) {
   const set = streams.get(key);
   if (!set) return;

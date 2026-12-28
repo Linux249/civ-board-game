@@ -17,6 +17,9 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
 - **Sync-Schicht** (`quellen/src/net.js`): Ein Tisch besteht aus Kopfdaten (Plätze, Status) und dem gepackten
   Spielzustand. Wer am Zug ist, schreibt den neuen Stand; alle anderen bekommen ihn zugeschickt.
   Zwei Anschlüsse mit derselben Schnittstelle: die eingebaute Ablage von Claude oder ein eigener Server.
+- **Zug-Countdown** (Regeln in `tische.js` unter „Bedenkzeit“, Anzeige in `ui.js`): beim Eröffnen eines Online-Tischs einschaltbar. Der Server
+  stellt die Uhr und nimmt nach dem Ablauf einen Spielstand an, in dem die KI den Zug zu Ende gespielt hat. Gerechnet wird er auf einem Gerät am
+  Tisch; ist keins da, geschieht es, sobald wieder jemand mit Platz die Seite öffnet.
 - **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die
   nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer. Bisher nur in Partien an einem Gerät.
 - **Oberfläche** (`quellen/src/ui.js`, `page.html`, `style.css`): SVG-Karte, Fokusleiste, Dialoge, Hover-Infos.
