@@ -42,6 +42,12 @@ Die Dateien dort sind erzeugt, ebenso `node/tische.js` und `cloudflare/src/tisch
 Nur wenn `brett3d.js` weitere Teile von three.js braucht: in `quellen/three-teil.js` ergänzen, `npm i three@0.188.0 esbuild` in einem
 Ordner daneben und mit `npx esbuild three-teil.js --bundle --minify --format=iife --global-name=THREE` neu nach `quellen/src/three.min.js` packen.
 
+## Veröffentlichen
+
+Cloudflare ist mit diesem Repo verbunden (Workers Builds, Root directory `cloudflare`): Jeder Push auf `main` geht
+von selbst live. Vor dem Push immer `python3 quellen/build.py` laufen lassen, denn ausgeliefert wird die erzeugte
+Datei `cloudflare/public/index.html`.
+
 ## Sicherheit
 
 Zum Mitspielen genügt ein Benutzername, ein Passwort gibt es noch nicht. Der Name gehört dem Browser, der ihn zuerst nimmt,
