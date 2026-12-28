@@ -102,7 +102,6 @@ function unpack(s) {
     res = { type: r.type, slot: int(r.slot, 1, 5, 1), lvl: int(r.lvl, 1, 4, 1), spent: num(r.spent),
       mode: ['city', 'wonder', 'attack', 'reinforce', 'army', 'district'].includes(r.mode) ? r.mode : null };
     for (const f of ['left', 'reach', 'adv', 'range', 'maxD', 'prod', 'used', 'base', 'attacks', 'rein', 'did', 'n']) if (r[f] != null) res[f] = num(r[f]);
-    if (r.adj != null) res.adj = r.adj === 'any' ? 'any' : 'city';
     if (r.water != null) res.water = r.water === true;
     if (r.inst != null) res.inst = r.inst === true;
     if (r.moved != null) res.moved = arr(r.moved).filter(v => int(v, 0, 5, null) != null);

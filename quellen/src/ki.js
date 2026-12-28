@@ -41,7 +41,7 @@ function jitter(g, lvl, tag) {
 // ---------- Bewertung ----------
 /** Bestandsaufnahme aller Spieler in einem Durchgang über die Karte. */
 function survey(g) {
-  const s = g.players.map(() => ({ land: 0, cities: [], wonders: [], terr: new Set(), forts: 0, newland: 0, dist: [], yield: 0, rf: 0, nats: 0, natRes: new Set(), lords: 0 }));
+  const s = g.players.map(() => ({ land: 0, cities: [], wonders: [], terr: new Set(), forts: 0, newland: 0, dist: [], yield: 0, full: 0, rf: 0, nats: 0, natRes: new Set(), lords: 0 }));
   for (const k in g.hex) {
     const h = g.hex[k], o = h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : h.owner;
     if (o == null) continue;
@@ -49,7 +49,7 @@ function survey(g) {
     a.land++; if (h.town == null) a.terr.add(h.t); else a.lords++;
     if (h.reg != null) a.newland++;
     if (h.city) { a.cities.push(k); if (h.city.w) a.wonders.push(h.city.w); if (h.fort) a.forts++; }
-    if (h.dist) { a.dist.push(h.dist); a.yield += E.districtYield(g, k, h.dist); }
+    if (h.dist) { const y = E.districtYield(g, k, h.dist); a.dist.push(h.dist); a.yield += y; if (y >= 3) a.full++; }
     if (h.rf) a.rf++;
   }
   for (const n of g.nats) if (n.holder != null) { s[n.holder].nats++; s[n.holder].natRes.add(E.NATURALS[n.def].res); }
@@ -83,7 +83,7 @@ const PROG = {
   explore3: (g, p) => (p.explored || 0) / 3,
   newland6: (g, p, a) => a.newland / 6,
   dist4: (g, p, a) => a.dist.length / 4,
-  dist3: (g, p, a) => new Set(a.dist).size / 3,
+  rich2: (g, p, a) => a.full / 2,
 };
 /** Fortschritt auf den Siegkarten. Karten, die zum Sieg nicht mehr nötig sind, zählen kaum. */
 function victoryScore(g, p, a) {
@@ -117,7 +117,7 @@ function weights(g, p) {
   if (has('wonders3', 'era3')) o.bau += 0.45;
   if (has('cities5')) o.bau += 0.2;
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
-  if (has('dist4', 'dist3')) o.land += 0.5;
+  if (has('dist4', 'rich2')) o.land += 0.5;
   if (g.x) o.wehr += 0.1;
   if (maxed && (p.top || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
   return o;
@@ -274,9 +274,9 @@ function resolveStep(g, lvl) {
   }
   if (r.type === 'land') {
     if (r.mode === 'reinforce') { const b = hexBest(); return b ? { t: 'hex', k: b.x } : { t: 'done' }; }
-    const c = r.mode === 'district' ? g : after(g, { t: 'mode', m: 'district' }), ops = [];
-    for (const k of E.hexOptions(c)) for (const d of Object.keys(E.DISTRICTS)) ops.push({ k, d });
-    const b = best(ops, o => { const x = after(c, { t: 'district', k: o.k, d: o.d }); return x && value(x, pid) + weights(g, p)[o.d] + nz(o.k + o.d) * 0.3; });
+    const c = r.mode === 'district' ? g : after(g, { t: 'mode', m: 'district' }), ops = [], left = E.districtsLeft(g, pid), wt = weights(g, p);
+    for (const k of E.hexOptions(c)) ops.push({ k, d: best(left, d => E.districtYield(g, k, d) * 2 + wt[d]).x });      // je Feld nur die ergiebigste Art
+    const b = best(ops, o => { const x = after(c, { t: 'district', k: o.k, d: o.d }); return x && value(x, pid) + wt[o.d] + nz(o.k + o.d) * 0.3; });
     if (b) return r.mode === 'district' ? { t: 'district', k: b.x.k, d: b.x.d } : { t: 'mode', m: 'district' };
     return r.did ? { t: 'done' } : reinforceOr(g, pid);
   }

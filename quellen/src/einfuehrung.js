@@ -12,7 +12,7 @@ const TOUR = [
   { title: 'Deine fünf Karten', text: 'In jedem Zug spielst du genau eine Karte. Ganz rechts auf Platz 5 ist sie am stärksten. Danach wandert sie nach links auf Platz 1, und die anderen rücken auf. Warten macht Karten also stärker.', aim: '#row' },
 ];
 const PLAY = {
-  kultur: ['Vergrößere dein Gebiet', 'Kultur legt Marker rund um deine Städte. Sie liegt auf Platz 5 und erreicht damit jedes Gelände, sogar Gebirge.'],
+  kultur: ['Vergrößere dein Gebiet', 'Kultur legt Marker neben deine Städte und deine Marker. Sie liegt auf Platz 5 und erreicht damit jedes Gelände, sogar Gebirge.'],
   bau: ['Gründe eine zweite Stadt', 'Mit Handwerk entstehen Städte und Weltwunder. Mehr Städte heißt mehr Platz zum Wachsen.'],
   wissen: ['Werde klüger', 'Wissen rückt auf der Wissensscheibe vor. Auf manchen Feldern steigt eine deiner Karten auf eine höhere Stufe.'],
   wehr: ['Vertreibe die Plünderer', 'Mit Wehr greifst du Plünderer und Gegner an. Auf einem hohen Platz ist dein Kampfwert am besten.'],

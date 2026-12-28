@@ -136,7 +136,7 @@ function bild(g, E) {
 }
 /** Welche Klänge gehören zum Schritt von a nach b? */
 function vergleich(a, b, g, meins) {
-  const l = [], EV = { zug: 'pluenderer', rueck: 'pluenderer', markt: 'markt', regierung: 'krone', wunder: 'wissen' };
+  const l = [], EV = { zug: 'pluenderer', rueck: 'pluenderer', markt: 'markt', regierung: 'krone' };
   const zog = (x, y) => y.some((r, i) => r.some((k, j) => k != null && k !== (x[i] || [])[j]));
   if (b.karte && b.karte !== a.karte) l.push('karte');
   if (b.wurf && (!a.wurf || a.wurf.ort !== b.wurf.ort)) l.push('wuerfel');

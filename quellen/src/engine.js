@@ -57,11 +57,12 @@ const SLOT_TERRAIN = ['weide', 'feld', 'wald', 'huegel', 'berg'];
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 
 const CARDS = {
+  // ease: jedes Gelände gilt als so viele Stufen leichter
   kultur: [
-    { name: 'Sagen am Feuer', n: 2, reach: 'city' },
-    { name: 'Inselchronik', n: 3, reach: 'city' },
-    { name: 'Sängerwettstreit', n: 3, reach: 'any' },
-    { name: 'Hohe Schule', n: 4, reach: 'any' },
+    { name: 'Sagen am Feuer', n: 2, ease: 0 },
+    { name: 'Inselchronik', n: 3, ease: 0 },
+    { name: 'Sängerwettstreit', n: 3, ease: 1 },
+    { name: 'Hohe Schule', n: 4, ease: 1 },
   ],
   wissen: [
     { name: 'Sternenkunde', bonus: 0 },
@@ -100,7 +101,7 @@ const CLANS = {
   morgenflut: { name: 'Haus Morgenflut', color: '#3b7df0', ink: '#fff', row: ['wehr', 'bau', 'wissen', 'kultur', 'handel'], mod: { caravanMove: 1 }, text: 'Seefahrer. Händler ziehen 1 Feld weiter.',
     unique: { type: 'handel', card: { name: 'Lotsenkunst', water: true }, text: 'Händler überqueren schon auf Stufe I Wasser.' } },
   hainbund: { name: 'Hainbund', color: '#9a63f2', ink: '#fff', row: ['handel', 'wehr', 'wissen', 'bau', 'kultur'], mod: { forest: 1 }, text: 'Waldvolk. Wald zählt beim Besiedeln als Schwierigkeit 2.',
-    unique: { type: 'kultur', card: { name: 'Waldgänger', reach: 'any' }, text: 'Marker dürfen schon auf Stufe I neben eigenem Gebiet liegen.' } },
+    unique: { type: 'kultur', card: { name: 'Waldgänger', ease: 1 }, text: 'Für Kultur gilt jedes Gelände schon auf Stufe I als 1 Stufe leichter.' } },
   erzsippe: { name: 'Erzsippe', color: '#f1ead9', ink: '#17262b', row: ['kultur', 'handel', 'wehr', 'wissen', 'bau'], mod: { production: 1 }, text: 'Bergleute. +1 Produktion beim Bau von Weltwundern.',
     unique: { type: 'bau', card: { name: 'Stollenbau', range: 3 }, text: 'Städte schon auf Stufe I bis 3 Felder vom eigenen Gebiet.' } },
   kornmark: { name: 'Kornmark', color: '#f7902a', ink: '#17262b', row: ['wissen', 'wehr', 'bau', 'handel', 'kultur'], mod: { tradeEvent: 1 }, text: 'Bauern. +1 Handelsmarker an jedem Markttag.',
@@ -168,8 +169,9 @@ const GOV = { kultur: 'Ältestenrat', wissen: 'Gelehrtenrunde', handel: 'Kaufman
 const TECH = { 3: 2, 6: 2, 9: 2, 12: 3, 15: 3, 18: 3, 21: 4, 24: 4 };
 const TECH_LOOP = 16;          // nach Feld 24 geht es bei Feld 16 weiter
 const EVENTS = ['zug', 'markt', 'zug', 'rueck'];
-const EVENTS_X = ['zug', 'markt', 'rueck', 'regierung', 'zug', 'markt', 'wunder'];
-const EVENT_NAME = { zug: 'Plünderer ziehen', markt: 'Markttag', rueck: 'Plünderer kehren zurück', regierung: 'Regierungswechsel', wunder: 'Baumeisterjahr' };
+const EVENTS_X = ['zug', 'markt', 'rueck', 'regierung', 'zug', 'markt'];
+const EVENT_NAME = { zug: 'Plünderer ziehen', markt: 'Markttag', rueck: 'Plünderer kehren zurück', regierung: 'Regierungswechsel' };
+const WONDER_ROUNDS = 3, WONDER_MARKS = 2;      // alle 3 Runden ein Marker je ausliegendem Weltwunder, mit dem 2. geht es aus dem Spiel
 const MAX_CITIES = 8, FOG_REGIONS = 12, ARMY_GUARD = 2, FORT_GUARD = 6;
 
 // ---------- Abfragen ----------
@@ -208,6 +210,8 @@ function mods(g, pid) {
 }
 const tokenCap = (g, pid) => 3 + mods(g, pid).tokenCap;
 function room(g, pid) { const p = P(g, pid), cap = tokenCap(g, pid); return T(g).reduce((s, t) => s + Math.max(0, cap - p.tok[t]), 0); }
+/** Nach welcher Runde das ausliegende Weltwunder einer Art aus dem Spiel geht; null, wenn es das letzte seiner Art ist und bleibt. */
+function wonderExit(g, c) { return g.market[c].length > 1 ? WONDER_ROUNDS * (Math.ceil(g.round / WONDER_ROUNDS) + Math.max(0, WONDER_MARKS - 1 - g.disc[c])) : null; }
 const wonderCost = (g, id) => Math.max(1, WONDER[id].cost - ((g.disc && g.disc[WONDER[id].cat]) || 0));
 
 /** Schwierigkeit eines Feldes; settle=true berücksichtigt Clan-Boni beim Besiedeln. */
@@ -393,7 +397,7 @@ const AGENDA = {
   explore3: { text: '3 Gebiete im Nebel entdecken', f: (g, p) => [p.explored || 0, 3] },
   newland6: { text: '6 eigene Felder im Neuland', f: (g, p) => [friendlyKeys(g, p.id).filter(k => g.hex[k].reg != null).length, 6] },
   dist4: { text: '4 Bezirke besitzen', f: (g, p) => [districtKeys(g, p.id).length, 4] },
-  dist3: { text: 'Bezirke von 3 verschiedenen Arten besitzen', f: (g, p) => [new Set(districtKeys(g, p.id).map(k => g.hex[k].dist)).size, 3] },
+  rich2: { text: '2 Bezirke mit vollem Ertrag (3 Handelsmarker)', f: (g, p) => [districtKeys(g, p.id).filter(k => districtYield(g, k, g.hex[k].dist) >= 3).length, 2] },
 };
 const VICTORY = [
   { name: 'Blühendes Reich', ag: ['cities5', 'mature3'] },
@@ -404,7 +408,7 @@ const VICTORY = [
   { name: 'Herren der Wildnis', ag: ['land18', 'terr5'] },
   { name: 'Herr der Festen', ag: ['forts2', 'forttown'], x: true, keep: true },   // keep: muss erfüllt bleiben
   { name: 'Ruf der Ferne', ag: ['explore3', 'newland6'], x: true },
-  { name: 'Stadt und Land', ag: ['dist4', 'dist3'], x: true },
+  { name: 'Stadt und Land', ag: ['dist4', 'rich2'], x: true },
 ];
 function agendaProgress(g, pid, agId) { const [have, need] = AGENDA[agId].f(g, P(g, pid)); return { have: Math.min(have, need), need, ok: have >= need }; }
 
@@ -436,11 +440,12 @@ function gainFixed(g, pid, type, n) {
 function gainFree(g, pid, n, why) { if (n > 0) g.queue.push({ k: 'token', pid, n, why }); }
 
 // ---------- Zielprüfungen ----------
+/** Marker kommen auf freie Felder neben eigenem Gebiet, also neben eigene Städte oder eigene Marker. */
 function okCulture(g, pid, k, r) {
   const h = g.hex[k];
   if (h.t === 'wasser' || h.fog || h.fort || h.owner != null || h.city || h.town != null || barbAt(g, k) || rivalArmy(g, pid, k)) return false;
   if (diff(g, pid, k, true) > r.reach) return false;
-  return neighbors(g, k).some(n => r.adj === 'city' ? (g.hex[n].city && g.hex[n].city.o === pid) : friendly(g, pid, n));
+  return neighbors(g, k).some(n => friendly(g, pid, n));
 }
 function okCity(g, pid, k, r) {
   const h = g.hex[k];
@@ -455,13 +460,11 @@ function okAttack(g, pid, k) {
   const target = barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid) || (h.town != null && g.towns[h.town].lord !== pid);
   return !!target && nearFriendly(g, pid, k, r.range);
 }
-function okDistrict(g, pid, k, r) {
-  const h = g.hex[k];
-  if (h.owner !== pid || h.dist || h.nat != null) return false;
-  if (diff(g, pid, k, true) > r.slot) return false;
-  return neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid);
-}
-const districtRoom = (g, pid) => 2 * cityKeys(g, pid).length - districtKeys(g, pid).length;
+/** Bezirke werden wie Marker gelegt, nur nicht auf Naturwunder. */
+function okDistrict(g, pid, k, r) { return g.hex[k].nat == null && okCulture(g, pid, k, { reach: r.slot }); }
+/** Bezirksarten, die der Clan noch nicht hat: Jede darf er nur einmal bauen. */
+function districtsLeft(g, pid) { const have = new Set(districtKeys(g, pid).map(k => g.hex[k].dist)); return Object.keys(DISTRICTS).filter(d => !have.has(d)); }
+const districtRoom = (g, pid) => Math.min(districtsLeft(g, pid).length, 2 * cityKeys(g, pid).length - districtKeys(g, pid).length);
 /** Ziele für Händler i: Feld → { cost, kind: 'move' | 'explore', from }.
     Nebel aufdecken ist immer der letzte Schritt und geht nur von Land aus; der Händler bleibt auf from stehen. */
 function traderInfo(g, pid, i, r) {
@@ -622,8 +625,9 @@ function resolveCombat(g) {
 }
 function buildDistrict(g, pid, k, d, instant) {
   const h = g.hex[k];
-  h.dist = d;
+  h.owner = pid; h.rf = false; h.dist = d;      // das Feld gehört nun dem Clan, wie bei einem Marker
   log(g, pid, `errichtet einen Bezirk: ${DISTRICTS[d].name}.`);
+  takeSpace(g, pid, k);
   if (instant) { const got = gainFixed(g, pid, d, districtYield(g, k, d)); log(g, pid, `erhält sofort ${got} Handelsmarker auf ${TYPE_NAME[d]}.`); }
 }
 
@@ -671,7 +675,7 @@ function sageApply(g, pid, fx) {
   if (fx.feld) {
     let n = 0;
     for (; n < fx.feld; n++) {
-      const ks = near(hexKeys(g).filter(k => !g.hex[k].res && g.hex[k].nat == null && !p.car.includes(k) && okCulture(g, pid, k, { reach: 5, adj: 'any' })));
+      const ks = near(hexKeys(g).filter(k => !g.hex[k].res && g.hex[k].nat == null && !p.car.includes(k) && okCulture(g, pid, k, { reach: 5 })));
       const k = ks.find(y => p.clan === 'hainbund' && g.hex[y].t === 'wald') || ks[0];
       if (!k) break;
       g.hex[k].owner = pid; g.hex[k].rf = false;
@@ -706,6 +710,18 @@ function loseTokens(g, pid, n) {
   const d = P(g, pid); let lost = 0;
   for (let i = 0; i < n; i++) { const t = T(g).slice().sort((y, z) => d.tok[z] - d.tok[y])[0]; if (d.tok[t] > 0) { d.tok[t]--; lost++; } }
   return lost;
+}
+/** Alle 3 Runden erhält jedes ausliegende Weltwunder einen Marker und wird 1 günstiger. Mit dem 2. verlässt es das Spiel und das nächste rückt nach.
+    Das letzte jeder Art bleibt liegen, sonst wären die Ziele mit Weltwundern irgendwann unerreichbar. */
+function ageWonders(g) {
+  if (g.round % WONDER_ROUNDS) return [];
+  const out = []; let n = 0;
+  for (const c of CATS) {
+    const m = g.market[c]; if (!m.length) continue;
+    if (g.disc[c] < WONDER_MARKS) { g.disc[c]++; n++; }
+    if (g.disc[c] >= WONDER_MARKS && m.length > 1) { out.push(`${WONDER[m.shift()].name} geht aus dem Spiel, ${WONDER[m[0]].name} rückt nach.`); g.disc[c] = 0; }
+  }
+  return n ? ['Jedes ausliegende Weltwunder erhält einen Marker und wird 1 günstiger.', ...out] : out;
 }
 function runEvent(g) {
   const ev = nextEvent(g); g.ev++;
@@ -756,11 +772,8 @@ function runEvent(g) {
   } else if (ev === 'regierung') {
     for (const p of g.players) g.queue.push({ k: 'gov', pid: p.id });
     lines.push('Reihum darf jeder Clan eine neue Regierungsform ausrufen.');
-  } else if (ev === 'wunder') {
-    let n = 0;
-    for (const c of CATS) if (g.market[c].length && g.disc[c] < 3) { g.disc[c]++; n++; }
-    lines.push(n ? 'Jedes ausliegende Weltwunder wird 1 günstiger (höchstens 3 insgesamt).' : 'Die Weltwunder werden nicht mehr günstiger.');
   }
+  lines.push(...ageWonders(g));
   g.eventLog = { id: ++g.seq, ev, name: EVENT_NAME[ev], dir, lines, round: g.round };
   log(g, null, `${EVENT_NAME[ev]}${dir != null ? ' nach ' + DIR_NAME[dir] : ''}: ${lines.join(' ')}`);
 }
@@ -822,7 +835,7 @@ function doAct(g, a) {
       if (!p.row.includes(type)) return 'Unbekannte Karte.';
       const slot = slotOf(g, p, type), lvl = p.lvl[type], c = cardDef(g, p, type), m = mods(g, pid);
       const nr = { type, slot, lvl, spent: 0, mode: null };
-      if (type === 'kultur') { nr.left = c.n + m.cultureExtra; nr.reach = Math.min(5, slot + m.cultureReach); nr.adj = c.reach; }
+      if (type === 'kultur') { nr.left = c.n + m.cultureExtra; nr.reach = Math.min(5, slot + m.cultureReach + c.ease); }
       if (type === 'wissen') nr.adv = slot + c.bonus + m.techExtra;
       if (type === 'handel') { nr.range = c.move + m.caravanMove; nr.maxD = slot; nr.water = c.water; nr.moved = []; nr.sel = p.car.length === 1 ? 0 : null; }
       if (type === 'bau') { nr.range = c.range; nr.prod = slot + c.bonus + m.production; nr.w = null; nr.used = 0; }
@@ -926,6 +939,7 @@ function doAct(g, a) {
     case 'district': {
       if (!inRes || r.type !== 'land' || r.mode !== 'district') return 'Jetzt nicht möglich.';
       if (!DISTRICTS[a.d]) return 'Unbekannter Bezirk.';
+      if (!districtsLeft(g, pid).includes(a.d)) return 'Diesen Bezirk hast du schon.';
       if (r.left <= 0 || districtRoom(g, pid) <= 0 || !g.hex[a.k] || !okDistrict(g, pid, a.k, r)) return 'Hier kann kein Bezirk entstehen.';
       buildDistrict(g, pid, a.k, a.d, r.inst); r.left--; r.did++;
       autoFinish(g); return;
@@ -1081,7 +1095,7 @@ function legal(g) {
       out.push({ t: 'pass' });
       return out;
     }
-    if (r.type === 'land' && r.mode === 'district') { for (const k of hexOptions(g)) for (const d of Object.keys(DISTRICTS)) out.push({ t: 'district', k, d }); }
+    if (r.type === 'land' && r.mode === 'district') { for (const k of hexOptions(g)) for (const d of districtsLeft(g, p.id)) out.push({ t: 'district', k, d }); }
     else for (const k of hexOptions(g)) out.push({ t: 'hex', k });
     if (r.type === 'wissen') out.push({ t: 'go' });
     if (r.type === 'handel') p.car.forEach((_, i) => { if (!r.moved.includes(i) && i !== r.sel) out.push({ t: 'pick', i }); });
@@ -1113,8 +1127,8 @@ return {
   WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
-  hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtRoom, districtYield,
-  nearFriendly, wonderCost, nextEvent, govOptions, target, sageNow, sageApply,
+  hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,
+  nearFriendly, wonderCost, wonderExit, WONDER_MARKS, nextEvent, govOptions, target, sageNow, sageApply,
 };
 })();
 if (typeof module !== 'undefined') module.exports = Eiland;

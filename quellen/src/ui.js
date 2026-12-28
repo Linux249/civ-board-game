@@ -282,7 +282,7 @@ function reachBy(k) {
   const h = g.hex[k];
   if (!mine() || g.phase !== 'choose' || h.fog || h.t === 'wasser' || h.town != null || h.city || h.fort || h.owner != null) return '';
   const p = E.cur(g), m = E.mods(g, p.id);
-  const list = p.row.filter(t => t === 'kultur' || t === 'bau' || t === 'handel').map(t => [t, E.slotOf(g, p, t) + (t === 'kultur' ? m.cultureReach : 0) >= E.diff(g, p.id, k, t !== 'handel') && !(t === 'bau' && h.nat != null)]);
+  const list = p.row.filter(t => t === 'kultur' || t === 'bau' || t === 'handel').map(t => [t, E.slotOf(g, p, t) + (t === 'kultur' ? m.cultureReach + E.cardDef(g, p, t).ease : 0) >= E.diff(g, p.id, k, t !== 'handel') && !(t === 'bau' && h.nat != null)]);
   return `<div class="reachby"><em>Stark genug sind</em>${list.map(([t, ok]) => `<i class="${ok ? '' : 'no'}" title="${tn(t)}">${icon('i-' + t)}</i>`).join('')}</div>`;
 }
 /** Was ein Klick auf dieses Feld jetzt bewirkt, oder warum er nichts bewirkt. */
@@ -295,7 +295,7 @@ function hexAction(k) {
     if (ok) return Y('feld', `Marker legen${h.res ? `, bringt ${E.RES[h.res].name}` : h.nat != null ? ', bringt das Naturwunder' : ''}`);
     if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || h.owner != null || r.left <= 0) return null;
     if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
-    return Nn(E.diff(g, me.id, k, true) > r.reach ? `Zu schwierig, du kommst bis ${terrName(r.reach)}` : r.adj === 'city' ? 'Liegt nicht neben deiner Stadt' : 'Liegt nicht neben deinem Gebiet');
+    return Nn(E.diff(g, me.id, k, true) > r.reach ? `Zu schwierig, du kommst bis ${terrName(r.reach)}` : 'Liegt nicht neben deinem Gebiet');
   }
   const scout = (o, wer) => Y('nebel', `${o.cost > 1 ? `${plural(o.cost - 1, 'Feld', 'Felder')} ziehen, dann Nebel` : 'Nebel'} lüften, +1 Handelsmarker. Danach ist ${wer} fertig`);
   if (r.type === 'handel' && ok && h.fog) return scout(E.traderInfo(g, me.id, r.sel, r).get(k), 'der Händler');
@@ -308,7 +308,13 @@ function hexAction(k) {
     return Nn(E.barbAt(g, k) ? 'Plünderer besetzen das Feld' : 'Zu weit von deinem Gebiet');
   }
   if (r.type === 'bau' && ok) return Y('wunder', `${E.WONDER[r.w].name} hier errichten`);
-  if (r.type === 'land' && ok) return r.mode === 'district' ? Y('bezirk', 'Bezirk anlegen') : Y('fest', 'Feld befestigen');
+  if (r.type === 'land' && ok) return r.mode === 'district' ? Y('bezirk', `Bezirk anlegen${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`) : Y('fest', 'Feld befestigen');
+  if (r.type === 'land' && r.mode === 'district') {
+    if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || r.left <= 0 || E.districtRoom(g, me.id) <= 0) return null;
+    if (h.owner != null || h.nat != null) return Nn(h.nat != null ? 'Auf Naturwundern geht kein Bezirk' : 'Bezirke brauchen ein freies Feld');
+    if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
+    return Nn(E.diff(g, me.id, k, true) > r.slot ? `Zu schwierig, du kommst bis ${terrName(r.slot)}` : 'Liegt nicht neben deinem Gebiet');
+  }
   if (r.type === 'wehr' && ok) {
     if (r.mode === 'reinforce') return Y('fest', 'Feld befestigen');
     if (r.mode === 'attack') return fight(r.base);
@@ -424,7 +430,7 @@ function canUndo() {
 /** Was eine Karte gerade bewirkt, als Symbolwerte: { i Symbol, n Wert, l Beschriftung, t Gelände, or „oder“ davor, plus Bonus }. */
 function effects(type, p) {
   const slot = E.slotOf(g, p, type), c = E.cardDef(g, p, type), m = E.mods(g, p.id), tl = n => ({ t: E.SLOT_TERRAIN[Math.min(5, n) - 1], l: `bis ${terrName(n)}` });
-  if (type === 'kultur') return [{ i: 'feld', n: c.n + m.cultureExtra, l: 'Marker legen', plus: m.cultureExtra }, tl(slot + m.cultureReach), { i: c.reach === 'city' ? 'stadt' : 'v-erschl', l: c.reach === 'city' ? 'neben deinen Städten' : 'neben deinem Gebiet', x: 1 }];
+  if (type === 'kultur') return [{ i: 'feld', n: c.n + m.cultureExtra, l: 'Marker legen', plus: m.cultureExtra }, Object.assign(tl(slot + m.cultureReach + c.ease), { x: 1 })];
   if (type === 'wissen') return [{ i: 'wissen', n: slot + c.bonus + m.techExtra, l: 'Felder vorrücken', plus: c.bonus + m.techExtra }];
   if (type === 'handel') return [{ i: 'haendler', n: c.n, l: 'Händler' }, { i: 'schritt', n: c.move + m.caravanMove, l: 'Felder weit', plus: m.caravanMove }, tl(slot), ...(c.water ? [{ i: 'welle', l: 'auch über Wasser', x: 1 }] : [])];
   if (type === 'bau') return [{ i: 'stadt', n: c.range, l: 'Felder bis zur neuen Stadt' }, Object.assign(tl(slot), { x: 1 }), { i: 'prod', n: slot + c.bonus + m.production, l: 'Produktion für ein Weltwunder', plus: c.bonus + m.production, or: 1 }];
@@ -434,7 +440,7 @@ function effects(type, p) {
 }
 /** Kurzwerte einer Stufe für die Stufenleiter. */
 const levelBits = {
-  kultur: c => [['feld', c.n], [c.reach === 'city' ? 'stadt' : 'erschl', '']],
+  kultur: c => [['feld', c.n], ...(c.ease ? [['reich', '+' + c.ease]] : [])],
   wissen: c => [['wissen', '+' + c.bonus]],
   handel: c => [['haendler', c.n], ['schritt', c.move], ...(c.water ? [['welle', '']] : [])],
   bau: c => [['stadt', c.range], ['prod', '+' + c.bonus]],
@@ -499,7 +505,7 @@ function renderDock() {
     };
     if (r.combat) say = 'Kampf läuft.';
     else if (r.type === 'kultur') {
-      say = `Kultur: Tippe Felder an, noch ${r.left} Marker. <small>Gelände bis ${terrName(r.reach)}, ${r.adj === 'city' ? 'neben deinen Städten' : 'neben deinem Gebiet'}.</small>`;
+      say = `Kultur: Tippe Felder an, noch ${r.left} Marker. <small>Gelände bis ${terrName(r.reach)}, neben deinen Städten oder Markern.</small>`;
       B(`${v('marker')}+1 Marker <small>(${tok})</small>`, 'spend', '', tok <= 0); B('Fertig', 'done', r.left <= 0 ? 'pri' : '');
     } else if (r.type === 'wissen') {
       say = `Wissen: ${r.adv} Felder auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small>`;
@@ -537,7 +543,7 @@ function renderDock() {
     } else if (r.type === 'land') {
       if (!r.mode) { say = 'Landbau: Bezirk anlegen oder Marker befestigen?'; B(`${v('bezirk')}Bezirk anlegen <small>(${r.n})</small>`, 'mode:district', 'pri'); B(`${v('fest')}Befestigen <small>(${r.rein} Marker)</small>`, 'mode:reinforce', 'pri'); B('Nichts tun', 'done'); }
       else if (r.mode === 'district') {
-        say = `Landbau: Tippe einen eigenen Marker neben einer deiner Städte an, noch ${plural(r.left, 'Bezirk', 'Bezirke')}. <small>Gelände bis ${terrName(r.slot)}. Du darfst doppelt so viele Bezirke haben wie Städte.${none ? ' Gerade passt kein Feld.' : ''}</small>`;
+        say = `Landbau: Tippe ein freies Feld neben deinen Städten oder Markern an, noch ${plural(r.left, 'Bezirk', 'Bezirke')}. <small>Gelände bis ${terrName(r.slot)}. Jede Art baust du nur einmal, insgesamt höchstens doppelt so viele wie Städte.${none ? ' Gerade passt kein Feld.' : ''}</small>`;
         if (!r.did) B(v('fest') + 'Lieber befestigen', 'mode:reinforce'); B('Fertig', 'done');
       } else { reinforce('Landbau'); if (!r.did && !r.spent) B(v('bezirk') + 'Lieber Bezirk', 'mode:district'); B('Fertig', 'done'); }
     }
@@ -656,13 +662,13 @@ function head(title, sub, badge) {
   return `<div class="sh">${badge ? `<span class="badge">${icon(badge)}</span>` : ''}<div style="flex:1;min-width:0"><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="x" data-do="close" aria-label="Schließen">×</button></div>`;
 }
 const cardText = type => ({
-  kultur: 'Lege Marker auf freie Felder und dehne so dein Gebiet aus. Das Gelände darf höchstens so schwierig sein wie der Platz der Karte. Marker auf Rohstofffeldern bringen dir den Rohstoff.',
+  kultur: 'Lege Marker auf freie Felder neben deinen Städten oder Markern und dehne so dein Gebiet aus. Das Gelände darf höchstens so schwierig sein wie der Platz der Karte, ab Stufe III eine Stufe schwieriger. Marker auf Rohstofffeldern bringen dir den Rohstoff.',
   wissen: 'Rücke auf der Wissensscheibe vor. Auf bestimmten Feldern steigt eine deiner Fokuskarten auf eine höhere Stufe.',
   handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.' + (g.x ? ' Mit seinem letzten Schritt kann ein Händler auch den Nebel lüften. Das bringt 1 Handelsmarker, und er bleibt davor stehen.' : ''),
   bau: 'Gründe eine Stadt oder errichte ein Weltwunder. Für ein Wunder zählt: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.',
   wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Mit ihrem letzten Schritt kann sie den Nebel lüften. Das bringt 1 Handelsmarker.'
     : 'Greife Plünderer, fremde Marker, Städte oder Freie Orte an, oder befestige eigene Marker. Befestigte Marker schützen sich und ihre Nachbarn.',
-  land: 'Lege einen Bezirk auf einen eigenen Marker neben einer deiner Städte, oder befestige eigene Marker. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
+  land: 'Lege einen Bezirk auf ein freies Feld neben deinen Städten oder Markern, oder befestige eigene Marker. Das Feld gehört dann dir. Jede Art baust du nur einmal. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
 }[type]);
 function openCard(type) {
   const pid = viewPid(), p = g.players[pid], lvl = p.lvl[type], raw = E.rawSlot(g, p, type), slot = E.slotOf(g, p, type), c = E.cardDef(g, p, type), cap = E.tokenCap(g, pid), i = p.row.indexOf(type), n = p.row.length;
@@ -687,7 +693,7 @@ function openHex(k) {
 }
 function openDistrict(k) {
   spot = k;
-  const cards = Object.keys(E.DISTRICTS).map(d => {
+  const cards = E.districtsLeft(g, E.cur(g).id).map(d => {
     const D = E.DISTRICTS[d], y = E.districtYield(g, k, d);
     return `<button class="mw" style="border:0;text-align:left;color:inherit" data-do="district:${d}"><span class="em" style="color:var(--buoy)">${icon('i-' + d)}</span><span style="flex:1">${D.name}<small>${tn(d)}, zählt angrenzend: ${D.adj}</small></span><span style="display:flex;gap:2px" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag">${v('marker').repeat(y)}</span></button>`;
   }).join('');
@@ -752,7 +758,7 @@ function openCombat(c, final) {
   else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
   show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat');
 }
-const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone', wunder: 'v-wunder' };
+const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone' };
 function openEvent() {
   const e = g.eventLog;
   show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div><ul class="log" style="margin-bottom:14px">${e.lines.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">Weiter</button>`, 'event');
@@ -919,7 +925,7 @@ function openOver() {
   const n = g.players[g.winner].done.filter(Boolean).length;
   show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
-const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', dist3: 'bezirk' };
+const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', rich2: 'bezirk' };
 const SHEETS = {
   victory() {
     const cards = g.victory.map((vi, i) => {
@@ -933,7 +939,7 @@ const SHEETS = {
     const freeCity = E.cityKeys(g, me.id).some(k => !g.hex[k].city.w);
     const cards = E.CATS.map(cat => {
       const id = g.market[cat][0], rt = E.CAT_RES[cat];
-      if (!id) return `<div class="pc"><div class="in"><h3>${tn(cat)}</h3><p>Alle Weltwunder dieser Art stehen bereits.</p></div></div>`;
+      if (!id) return `<div class="pc"><div class="in"><h3>${tn(cat)}</h3><p>Von dieser Art liegt kein Weltwunder mehr aus.</p></div></div>`;
       const w = E.WONDER[id], cost = E.wonderCost(g, id);
       let btn = '';
       if (pick) {
@@ -941,10 +947,10 @@ const SHEETS = {
         const pot = r.prod + me.tok.bau + 2 * (me.res[rt] + nat), ok = pot >= cost && freeCity;
         btn = `<button class="btn ${ok ? 'pri' : ''} big" data-do="wonder:${id}"${ok ? '' : ' disabled'}>${v('prod')}${!freeCity ? 'Keine Stadt ohne Weltwunder' : pot >= cost ? `Bauen (du erreichst ${pot})` : `Reicht nicht (du erreichst ${pot})`}</button>`;
       }
-      return `<div class="pc wc k-${cat}"><div class="art"><svg viewBox="0 0 120 80" aria-hidden="true"><use href="#w-${id}"/></svg><span class="cost" title="Kosten in Produktion">${v('prod', 'Kosten')}${cost}${cost < w.cost ? `<s>${w.cost}</s>` : ''}</span><span class="era">${E.ERA_NAME[w.era]}</span></div><div class="in"><h3>${w.name}</h3><p>${kw(w.text)}</p><div class="minis"><span class="tag">${icon('i-' + cat)}${tn(cat)}</span><span class="tag">${resIcon(rt)}${E.RES[rt].name} +2</span></div>${btn}</div></div>`;
+      return `<div class="pc wc k-${cat}"><div class="art"><svg viewBox="0 0 120 80" aria-hidden="true"><use href="#w-${id}"/></svg><span class="cost" title="Kosten in Produktion">${v('prod', 'Kosten')}${cost}${cost < w.cost ? `<s>${w.cost}</s>` : ''}</span><span class="era">${E.ERA_NAME[w.era]}</span></div><div class="in"><h3>${w.name}</h3><p>${kw(w.text)}</p><div class="minis"><span class="tag">${icon('i-' + cat)}${tn(cat)}</span><span class="tag">${resIcon(rt)}${E.RES[rt].name} +2</span></div><div class="alt"><span role="img" aria-label="${g.disc[cat]} von ${E.WONDER_MARKS} Markern">${Array.from({ length: E.WONDER_MARKS }, (_, j) => `<i${j < g.disc[cat] ? ' class="on"' : ''}></i>`).join('')}</span>${E.wonderExit(g, cat) ? `Geht nach Runde ${E.wonderExit(g, cat)} aus dem Spiel` : 'Das letzte seiner Art, bleibt liegen'}</div>${btn}</div></div>`;
     }).join('');
     const built = g.players.map(p => E.wondersOf(g, p.id).map(w => wonderMini(w).replace('<small>', `<small>${pname(p.id)}. `)).join('')).join('');
-    show(head('Weltwunder', 'Handwerk baut sie. Die Zahl am Zahnrad nennt die nötige Produktion.', 'v-wunder') + `<div class="grid2">${cards}</div>` + (built ? `<h3>Errichtet</h3><div class="minis">${built}</div>` : ''), null, 'wide');
+    show(head('Weltwunder', 'Handwerk baut sie. Die Zahl am Zahnrad nennt die nötige Produktion. Alle 3 Runden kommt ein Marker dazu: Das Wunder wird 1 günstiger, mit dem 2. Marker geht es aus dem Spiel.', 'v-wunder') + `<div class="grid2">${cards}</div>` + (built ? `<h3>Errichtet</h3><div class="minis">${built}</div>` : ''), null, 'wide');
   },
   log() {
     const items = g.log.slice(-90).reverse().map(l => `<li style="--c:${l.p != null ? col(l.p) : 'var(--line)'}"><i></i><span>${l.p != null ? `<b>${pname(l.p)}</b> ` : ''}${esc(l.t)}</span><small>Runde ${l.r}</small></li>`).join('');
@@ -966,10 +972,10 @@ const SHEETS = {
 <h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
-<h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und vergrößert dein Gebiet.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
+<h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
 <h3>Wissensscheibe</h3><p>Auf den Feldern 3, 6 und 9 steigt eine Karte deiner Wahl auf Stufe II, auf 12, 15 und 18 auf Stufe III, auf 21 und 24 auf Stufe IV. Nach Feld 24 geht es bei Feld 16 weiter.</p>
-<h3>Städte und Weltwunder</h3><p>Eine Stadt darf nie neben einer anderen Stadt oder einem Freien Ort stehen. Sie gilt als erschlossen, wenn auf allen Nachbarfeldern eigene Marker liegen. Händler starten in der Hauptstadt oder in erschlossenen Städten. Für ein Weltwunder brauchst du Produktion in Höhe der Kosten: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff. Naturwunder liefern ihren Rohstoff in jedem Zug neu.</p>
+<h3>Städte und Weltwunder</h3><p>Eine Stadt darf nie neben einer anderen Stadt oder einem Freien Ort stehen. Sie gilt als erschlossen, wenn auf allen Nachbarfeldern eigene Marker liegen. Händler starten in der Hauptstadt oder in erschlossenen Städten. Für ein Weltwunder brauchst du Produktion in Höhe der Kosten: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff. Naturwunder liefern ihren Rohstoff in jedem Zug neu.</p><p>Je Art liegt ein Weltwunder aus. Alle 3 Runden erhält jedes einen Marker und wird 1 günstiger. Mit dem 2. Marker geht es aus dem Spiel, und das nächste seiner Art rückt ohne Marker nach. Nur das letzte jeder Art bleibt liegen, bis es jemand baut.</p>
 <h3>Kampf</h3><p>Beide Seiten würfeln. Du zählst deinen Kampfwert dazu, die Verteidigung ihren Schutz: Plünderer das Gelände, Marker das Gelände plus Befestigungen, Städte das doppelte Gelände, Freie Orte 8. Bei Gleichstand hält die Verteidigung. Hauptstädte fallen nie, ein Sieg erbeutet bis zu 2 Handelsmarker. Wer einen Mitspieler angreift, verliert das Handelsabkommen mit ihm.</p>
 <h3>Rundenende</h3><p>Nach dem letzten Spieler folgt reihum ein Ereignis: Plünderer ziehen, Markttag, Plünderer ziehen, Plünderer kehren zurück. Plünderer ziehen ein Feld in eine gewürfelte Richtung. Sie vertreiben Händler, überrennen unbefestigte Marker und zerstören Städte. Befestigte Marker und Hauptstädte halten stand. Am Markttag erhält jeder 1 Handelsmarker plus 1 je erschlossener Stadt und je Handelsabkommen.</p>
 <h3>Erweiterung Neuland</h3><ul>
@@ -978,9 +984,9 @@ const SHEETS = {
 <li><b>Armeen:</b> Wehr bewegt Armeen statt aus der Ferne anzugreifen. Eine Armee zieht so viele Felder, wie der Platz zeigt, und startet in einer deiner Städte. Betritt sie ein gegnerisches Feld, wird gekämpft. Siegt sie, rückt sie ein; verliert sie, sammelt sie sich im Lager. Eine Armee gibt ihrem Feld +2 Schutz, und Plünderer meiden sie. Im Kampf darfst du für 1 Handelsmarker einmal neu würfeln.</li>
 <li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Armeen und Händler können ihn lüften. Das kostet einen Schritt und ist immer der letzte: Wer 3 Felder weit kommt, zieht bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen und bringt 1 Handelsmarker. Vom Wasser aus geht es nicht.</li>
 <li><b>Festungen:</b> Sie liegen im Neuland und verteidigen sich mit 6. Wer eine einnimmt, besetzt sie als Stadt. Neben Festungen entstehen keine Städte, auf ihnen keine Marker.</li>
-<li><b>Bezirke:</b> Sie liegen auf eigenen Markern neben eigenen Städten, höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
+<li><b>Bezirke:</b> Sie werden wie Marker auf freie Felder neben eigene Städte oder Marker gelegt, und das Feld gehört dann dir. Jeder Clan baut jede Art nur einmal, insgesamt höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
 <li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>
-<li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag, Baumeisterjahr. Im Baumeisterjahr wird jedes ausliegende Weltwunder 1 günstiger.</li></ul></div>`);
+<li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag.</li></ul></div>`);
   },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
   setup() { openSetup(); },
