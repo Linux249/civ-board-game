@@ -24,6 +24,10 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
 - **Zug-Countdown** (Regeln in `tische.js` unter „Bedenkzeit“, Anzeige in `ui.js`): beim Eröffnen eines Online-Tischs einschaltbar. Der Server
   stellt die Uhr und nimmt nach dem Ablauf einen Spielstand an, in dem die KI den Zug zu Ende gespielt hat. Gerechnet wird er auf einem Gerät am
   Tisch; ist keins da, geschieht es, sobald wieder jemand mit Platz die Seite öffnet.
+- **Push-Nachrichten** (`quellen/src/push.js` auf den Servern, `melden.js` in der Seite, `quellen/app/` mit Service Worker, Manifest und Icons):
+  Wer am Zug ist oder eine Rückfrage beantworten muss, bekommt nach zehn Sekunden eine Nachricht, wenn er sie auf dem Gerät eingeschaltet hat und den Tisch
+  nicht gerade vor sich hat. Auf iPhone und iPad geht das nur, wenn Eiland auf dem Home-Bildschirm liegt und von dort geöffnet ist. Das Schlüsselpaar (VAPID)
+  erzeugt der Server beim ersten Start und legt es in seine Ablage; ins Repo gehört es nicht, und einzurichten ist nichts.
 - **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die
   nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer.
   An Online-Tischen rechnen die Geräte der Mitspieler ihre Züge, zuerst das der Tischleitung.
@@ -53,7 +57,7 @@ Reiter „Online“ mit Tischen. Sonst bleibt es beim Spiel an einem Gerät.
 ## Weiterentwickeln
 
 `python3 quellen/build.py` baut aus `quellen/src/` die Seite und schreibt sie nach `index.html`, `node/` und `cloudflare/public/`.
-Die Dateien dort sind erzeugt, ebenso `node/tische.js` und `cloudflare/src/tische.js`.
+Die Dateien dort sind erzeugt, ebenso `tische.js` und `push.js` in `node/` und `cloudflare/src/` sowie die Kopien aus `quellen/app/`.
 
 Clan-Geschichten: Texte und Wirkungen stehen in `geschichten.js`, die Bilder in `szenen.html`. Sie laufen nur, wenn `newGame` mit `sagen: true` aufgerufen wird; angewendet werden die Wirkungen in `sageApply` in der Engine.
 

@@ -4,7 +4,7 @@
 
    Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Node-Server.
 
-     GET    /api/health                 Lebenszeichen ({ ws: true }: Änderungen kommen per WebSocket)
+     GET    /api/health                 Lebenszeichen ({ ws: true }: Änderungen kommen per WebSocket; push: öffentlicher Schlüssel für Push-Nachrichten)
      POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
@@ -14,6 +14,7 @@
      POST   /api/tables                 { x, n, frist, len }: Tisch eröffnen; len: Partielänge 1 bis 3; frist: Sekunden je Zug, 0 ohne Countdown
      POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'ki' | 'dissolve', … }
      PUT    /api/tables/CODE/state      { s, rev, by, round, over, ki, auto }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte (ki, auto: siehe Bedenkzeit in tische.js)
+     POST   /api/push[/aus|/gesehen]    Push-Nachrichten auf diesem Gerät an- und abschalten (siehe push.js)
      GET    /api/stream[?code=CODE]     WebSocket: Spieleliste oder ein Tisch, bei jeder Änderung neu
 
    Zuschauen darf jeder. Alles andere braucht den Schlüssel aus der Anmeldung (Kopfzeile „Authorization: Bearer …“).
@@ -21,6 +22,7 @@
    bis dort ein Passwort festgelegt ist. */
 import { DurableObject } from 'cloudflare:workers';
 import Tische from './tische.js';
+import Push from './push.js';
 
 const CODE = Tische.CODE, MAX_BODY = 600 * 1024;
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
@@ -42,9 +44,12 @@ export class Tables extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, seen INTEGER NOT NULL)');
     if (!this.sql.exec('PRAGMA table_info(users)').toArray().some(c => c.name === 'pw')) this.sql.exec('ALTER TABLE users ADD COLUMN pw TEXT');      // null: Name aus der Zeit vor den Passwörtern
     this.sql.exec('CREATE TABLE IF NOT EXISTS ruhm (id TEXT PRIMARY KEY, token TEXT, daten TEXT NOT NULL)');      // Bilanz je Person, siehe erfolge.js
+    this.sql.exec('CREATE TABLE IF NOT EXISTS push_abos (endpoint TEXT PRIMARY KEY, uid TEXT NOT NULL, daten TEXT NOT NULL)');      // Geräte mit Push-Nachrichten, siehe push.js
+    this.sql.exec('CREATE TABLE IF NOT EXISTS push_rufe (code TEXT PRIMARY KEY, daten TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS push_geheim (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     // Lebenszeichen der Geräte beantwortet Cloudflare selbst, ohne das Objekt zu wecken.
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (_) {}
-    const all = (q, ...a) => this.sql.exec(q, ...a).toArray(), one = (q, ...a) => all(q, ...a)[0] || null, bilanz = r => r && JSON.parse(r.daten);
+    const all = (q, ...a) => this.sql.exec(q, ...a).toArray(), one = (q, ...a) => all(q, ...a)[0] || null, bilanz = r => r && JSON.parse(r.daten), daten = bilanz;
     this.db = {
       metas: () => all('SELECT meta FROM tische').map(r => JSON.parse(r.meta)),
       table: code => { const r = one('SELECT meta, state FROM tische WHERE code = ?', code); return r && { meta: JSON.parse(r.meta), state: r.state ? JSON.parse(r.state) : null }; },
@@ -62,6 +67,15 @@ export class Tables extends DurableObject {
       ruhmAlle: () => all('SELECT daten FROM ruhm').map(bilanz),
       saveRuhm: (b, token) => { if (token === undefined) all('UPDATE ruhm SET daten = ? WHERE id = ?', JSON.stringify(b), b.id); else all('INSERT OR REPLACE INTO ruhm (id, token, daten) VALUES (?, ?, ?)', b.id, token, JSON.stringify(b)); },
       dropRuhm: id => { all('DELETE FROM ruhm WHERE id = ?', id); },
+      geheim: k => { const r = one('SELECT v FROM push_geheim WHERE k = ?', k); return r && r.v; },
+      setzeGeheim: (k, v) => { all('INSERT OR REPLACE INTO push_geheim (k, v) VALUES (?, ?)', k, v); },
+      abos: uid => all('SELECT daten FROM push_abos WHERE uid = ?', uid).map(daten),
+      saveAbo: a => { all('INSERT OR REPLACE INTO push_abos (endpoint, uid, daten) VALUES (?, ?, ?)', a.endpoint, a.uid, JSON.stringify(a)); },
+      dropAbo: e => { all('DELETE FROM push_abos WHERE endpoint = ?', e); },
+      ruf: code => daten(one('SELECT daten FROM push_rufe WHERE code = ?', code)),
+      rufe: () => all('SELECT daten FROM push_rufe').map(daten),
+      saveRuf: r => { all('INSERT OR REPLACE INTO push_rufe (code, daten) VALUES (?, ?)', r.code, JSON.stringify(r)); },
+      dropRuf: code => { all('DELETE FROM push_rufe WHERE code = ?', code); },
     };
   }
 
@@ -69,9 +83,16 @@ export class Tables extends DurableObject {
   listBody() { return JSON.stringify({ tables: Tische.listOf(this.db.metas(), Date.now()) }); }
   send(tag, body) { for (const ws of this.ctx.getWebSockets(tag)) try { ws.send(body); } catch (_) {} }
 
+  /** Stellt den Wecker auf die nächste fällige Push-Nachricht. */
+  async wecken() { const at = Push.faellig(this.db); if (at != null) await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 500)); }
+  async alarm() { try { await Push.laeuten(this.db, Date.now()); } catch (e) { console.error('Push:', e); } await this.wecken(); }
+
   async fetch(request) {
     const url = new URL(request.url), parts = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean), method = request.method;
-    if (parts[0] === 'health') return json(200, { ok: true, name: 'eiland', ws: true });
+    if (parts[0] === 'health') {
+      let push; try { push = (await Push.schluessel(this.db)).pub; } catch (e) { console.error('Push:', e); }      // ohne Schlüssel läuft das Spiel normal, nur ohne Nachrichten
+      return json(200, { ok: true, name: 'eiland', ws: true, push });
+    }
     if (parts[0] === 'stream') {
       const code = url.searchParams.get('code');
       if (code && !CODE.test(code)) return json(400, { error: 'eingabe' });
@@ -84,7 +105,9 @@ export class Tables extends DurableObject {
     const body = method === 'POST' || method === 'PUT' ? await readJson(request) : null;
     if (body === undefined) return json(400, { error: 'eingabe', text: 'Anfrage unlesbar oder zu groß.' });
     const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
+    if (parts[0] === 'push') { const p = await Push.handle(this.db, { method, parts, body, token, now: Date.now() }); await this.wecken(); return json(p.status, p.body); }
     const r = await Tische.handle(this.db, { method, parts, body, token, now: Date.now() });
+    if (r.table) try { Push.pruefe(this.db, r.table, Date.now()); await this.wecken(); } catch (e) { console.error('Push:', e); }
     if (r.table) this.send('t:' + r.table, this.tableBody(r.table));
     if (r.list) this.send('list', this.listBody());
     return json(r.status, r.body);

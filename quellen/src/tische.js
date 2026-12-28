@@ -371,6 +371,6 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

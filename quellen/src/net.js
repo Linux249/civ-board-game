@@ -6,7 +6,7 @@
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server) }
+                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), push (nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -268,10 +268,11 @@ async function serverBackend() {
   if (!/^https?:$/.test(location.protocol)) return null;
   const tag = document.querySelector('meta[name="eiland-server"]');
   const api = ((tag && tag.content) || '.').replace(/\/+$/, '') + '/api';
-  let ws = false;
+  let ws = false, pushKey = null;
   try {
     const r = await fetch(api + '/health', { cache: 'no-store' }), j = await r.json();
     if (!j || j.name !== 'eiland') return null;
+    pushKey = typeof j.push === 'string' ? j.push : null;
     ws = j.ws === true;                           // Cloudflare meldet Änderungen per WebSocket, der Node-Server per Server-Sent Events
   } catch (_) { return null; }
   let token = keep.get('eiland.token'), me = null;
@@ -322,6 +323,8 @@ async function serverBackend() {
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm(mon, len) { return req('GET', `/ruhm/${mon || 'alle'}/${len || 0}`); },
+    // Push-Nachrichten (melden.js); null, wenn der Server keine schickt
+    push: pushKey && { key: pushKey, an: (sub, test) => req('POST', '/push', { sub, test, seite: new URL('./', location.href).href }), aus: endpoint => req('POST', '/push/aus', { endpoint }), gesehen: code => req('POST', '/push/gesehen', { code }) },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
     async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); return true; } catch (e) { if (e.code !== 'stand') throw e; return false; } },

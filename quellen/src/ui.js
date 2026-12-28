@@ -1125,7 +1125,7 @@ const SHEETS = {
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button>${melden.moeglich() ? '<button class="btn big" data-do="sheet:melden">Nachricht, wenn du dran bist</button>' : ''}<button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
       + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
@@ -1139,6 +1139,7 @@ const SHEETS = {
 <h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
+<h3>Nachricht, wenn du dran bist</h3><p>An Online-Tischen kann dich Eiland auf dem Handy oder Rechner rufen, sobald du am Zug bist oder im Zug eines anderen antworten musst. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein und wieder aus, unter deinem Namen in der Spieleliste oder im Menü.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
@@ -1157,6 +1158,7 @@ const SHEETS = {
 <li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag.</li></ul></div>`);
   },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
+  melden() { melden.dialog(); },
   setup() { openSetup(); },
 };
 /** Jeder Clan tritt nur einmal an. */
@@ -1253,7 +1255,7 @@ function meHtml() {
   const pw = net.be.kind === 'server';
   if (!me) return `<form class="card login">${net.wish ? `<b>Weiter zu Tisch ${net.wish}</b>` : ''}<label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="${pw ? 'username' : 'nickname'}" autocapitalize="words" spellcheck="false"></label>${pw ? `<label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><div class="btns two"><button type="button" class="btn pri" data-do="login">Anmelden</button><button type="button" class="btn alt" data-do="register">Neues Konto</button></div><small>Noch nicht dabei? Name und Passwort ausdenken (mindestens 6 Zeichen) und „Neues Konto“ drücken. Ein vergessenes Passwort lässt sich noch nicht zurücksetzen.</small>` : '<button type="button" class="btn pri big" data-do="login">Los geht’s</button>'}</form>`;
   if (pw && !me.pw) return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span></div><form class="card login"><b>Leg ein Passwort fest</b><input name="username" value="${esc(me.name)}" autocomplete="username" hidden><label class="fld">Neues Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="new-password"></label><button type="button" class="btn pri big" data-do="secure">Passwort festlegen</button><small>Mindestens 6 Zeichen. Damit gehört der Name samt Ruhm dir, und du kannst dich auch auf anderen Geräten anmelden.</small></form>`;
-  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
+  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>${melden.zeile()}`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
   : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}${formHtml()}${zielHtml()}${lenSeg()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
@@ -1308,7 +1310,7 @@ function netStart() {
   net.st = 'loading';
   setTimeout(() => { if (net.st === 'loading') { net.st = 'slow'; refreshSetup(); setTimeout(() => { if (net.st === 'slow') { net.st = 'none'; refreshSetup(); } }, 50000); } }, 10000);
   N.detect().then(be => {
-    net.be = be; net.st = be ? 'ready' : 'none';
+    net.be = be; net.st = be ? 'ready' : 'none'; melden.start();
     if (be) {
       watchList(true);
       if (net.resume) { const c = net.resume; net.resume = null; return enter(c); }
@@ -1437,7 +1439,7 @@ const tableOps = {
       openSetup(); toast('Passwort festgelegt.');
     });
   },
-  logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
+  logout() { return guard(async () => { await melden.aus(); await net.be.logout(); openSetup(); }); },
   create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0, len: setup.len, form: setup.form, sturm: setup.sturm })).code); }); },
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
@@ -1476,6 +1478,7 @@ async function settle() {
   for (let i = 0; i < 20 && (net.writing || net.dirty); i++) { if (!net.writing) await flush(); else await new Promise(r => setTimeout(r, 100)); clearTimeout(net.timer); }
 }
 /*HALLE*/
+/*MELDEN*/
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
@@ -1545,7 +1548,7 @@ const DO = {
   },
   frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
-  start: startGame, lehre,
+  start: startGame, lehre, meldenAn() { melden.an(); }, meldenAus() { melden.abschalten(); },
   ton: EilandTon.schalte,
   clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
   ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },
@@ -1569,7 +1572,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 
 
 // ---------- Start ----------
 function start(data) {
-  const code = (data && data.table) || store.get('eiland.table');
+  const code = (data && data.table) || melden.ausAdresse() || store.get('eiland.table');
   const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : load());
   if (s) {
     g = s; preview = false;

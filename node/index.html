@@ -6,6 +6,10 @@
 <title>Eiland</title>
 <meta name="claude:search" content="Eiland ist ein rundenbasiertes Strategiespiel für 2 bis 5 Spieler, an einem Gerät oder online an gemeinsamen Tischen. Die Spieler besiedeln eine Insel aus Hexfeldern, spielen Fokuskarten aus einer Leiste, gründen Städte, bauen Weltwunder, treiben Handel, führen Armeen durch den Nebel und vertreiben Plünderer. Dunkle Seekarte mit farbigen Geländekacheln. Zivilisations-Aufbauspiel, Brettspiel, Hot-Seat, Mehrspieler.">
 <meta name="eiland-server" content="">
+<meta name="theme-color" content="#0c2730">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Grenze+Gotisch:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -672,6 +676,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .ziele button{display:flex;gap:10px;align-items:flex-start;text-align:left;border:0;border-radius:12px;background:var(--sea);padding:11px 12px}
 .ziele svg{width:26px;height:26px;flex:none} .ziele b{display:block;font-size:16px} .ziele small{display:block;color:var(--mist);font-size:13.5px;line-height:1.3}
 .sturm .goal+.goal{margin-top:10px} .sturm .bars small{color:var(--ink2);font-weight:500;line-height:1.3}
+.sturm+.stack,.stack+.note,.minis+.note,#formtext{margin-top:10px}
 .tipps{margin:0;padding-left:20px;display:grid;gap:5px}
 @media (max-width:560px){.formen{grid-template-columns:1fr 1fr} .ziele{grid-template-columns:1fr}}
 
@@ -783,6 +788,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <symbol id="u-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" fill="none" stroke="currentColor" stroke-width="4.400" stroke-linecap="round"/></symbol>
     <symbol id="u-vor" viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM5.500 5v14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-nach" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18.500 5v14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="u-glocke" viewBox="0 0 24 24"><path d="M12 3.200a6.300 6.300 0 00-6.300 6.300c0 5-2.200 6.700-2.200 7.900h17c0-1.200-2.200-2.900-2.200-7.900A6.300 6.300 0 0012 3.200z" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/><path d="M9.500 20.300a2.700 2.700 0 005 0" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
     <symbol id="u-ton" viewBox="0 0 24 24"><path d="M3.500 9.500v5h4l5 4.500V5l-5 4.500z" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/><path d="M15.800 9a4.200 4.200 0 010 6M18.300 6.300a8 8 0 010 11.400" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
     <symbol id="u-stumm" viewBox="0 0 24 24"><path d="M3.500 9.500v5h4l5 4.500V5l-5 4.500z" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/><path d="M16 9.500l5 5M21 9.500l-5 5" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></symbol>
     <symbol id="u-pokal" viewBox="0 0 48 48"><path d="M13 6h22v13a11 11 0 0 1-22 0z" fill="currentColor"/><path d="M13 10H6v3a8 8 0 0 0 8 8M35 10h7v3a8 8 0 0 1-8 8" fill="none" stroke="currentColor" stroke-width="3.600"/><path d="M21.500 29h5v7h-5zM14 36h20v6H14z" fill="currentColor"/></symbol>
@@ -970,7 +976,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <style>
 /* Spieleliste und Anmeldung */
 .login{display:grid;gap:8px} .login .fld{margin:0} .login .btn{padding:12px} .login .btn.alt{background:none;box-shadow:inset 0 0 0 1.5px var(--line)} .login small{color:var(--mist);font-size:13px;line-height:1.3}
-.mebar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15.5px;min-height:36px}
+.mebar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15.5px;min-height:36px} .mebar>svg{width:22px;height:22px;flex:none;color:var(--buoy)}
 .gcount{font:700 13px/1.5 var(--body);background:var(--raised);color:var(--mist);border-radius:99px;padding:1px 8px;vertical-align:3px}
 .gcard{display:grid;gap:8px} .gcard.mine{box-shadow:inset 0 0 0 2px var(--buoy)}
 .ghead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px} .ginfo{margin-left:auto;color:var(--mist);font-size:14px;font-weight:600}
@@ -2602,7 +2608,7 @@ function spiele(el, tafel, g, haken) {
   const letzte = S[N].r, weite = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(w => (letzte - S[0].r) / w <= 6) || 1000, achse = [];
   S.forEach((s, j) => { if ((!j || S[j - 1].r !== s.r) && (!j || s.r % weite === 0) && j / N < .9 && !(j && j / N < .15)) achse.push([j, s.r]); });
   const marken = gross.map(j => { const e = S[j].ev.find(q => q.gross); return `<i style="left:${j / N * 100}%;--c:${e.p == null ? 'var(--mist)' : haken.farbe(e.p)}"></i>`; }).join('');
-  el.innerHTML = `<div class="zr-in"><div class="zr-kopf"><b>Eigene Felder je Clan</b><span>${S[0].r > 1 ? `Aufgezeichnet ab Runde ${S[0].r}. ` : ''}Marken oben: Städte, Weltwunder, Eroberungen, Siegkarten</span></div>
+  el.innerHTML = `<div class="zr-in"><div class="zr-kopf"><b>Eigene Felder je Clan</b><span>${S[0].r > 1 ? `Aufgezeichnet ab Runde ${S[0].r}. ` : ''}Marken oben: Städte, Weltwunder, Eroberungen, ${g.sturm ? 'zerstörte Lager' : 'Siegkarten'}</span></div>
 <div class="zr-bahn"><div class="zr-mk" aria-hidden="true">${marken}</div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${flaechen}</svg><div class="zr-rest"></div><input type="range" min="0" max="${N}" value="0" step="1" aria-label="Stelle in der Partie"></div>
 <div class="zr-achse" aria-hidden="true">${achse.map(([j, r]) => `<span style="left:${j / N * 100}%"${j ? '' : ' class="a"'}>${j ? r : `Runde ${r}`}</span>`).join('')}<span class="z">${letzte}</span></div>
 <div class="zr-kn"><button class="btn pri" data-z="los"></button><button class="btn" data-z="vor" aria-label="Voriges Ereignis" title="Voriges Ereignis">${haken.symbol('u-vor')}</button><button class="btn" data-z="nach" aria-label="Nächstes Ereignis" title="Nächstes Ereignis">${haken.symbol('u-nach')}</button><button class="btn" data-z="tempo"></button><button class="btn zr-ende" data-z="ende"><span>Zum </span>Ergebnis</button></div></div>`;
@@ -3576,7 +3582,7 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 /* Eiland – Sync-Schicht für das Spiel an mehreren Geräten.
    Ein Tisch besteht aus zwei Dokumenten:
@@ -3586,7 +3592,7 @@ return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, 
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server) }
+                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), push (nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -3848,10 +3854,11 @@ async function serverBackend() {
   if (!/^https?:$/.test(location.protocol)) return null;
   const tag = document.querySelector('meta[name="eiland-server"]');
   const api = ((tag && tag.content) || '.').replace(/\/+$/, '') + '/api';
-  let ws = false;
+  let ws = false, pushKey = null;
   try {
     const r = await fetch(api + '/health', { cache: 'no-store' }), j = await r.json();
     if (!j || j.name !== 'eiland') return null;
+    pushKey = typeof j.push === 'string' ? j.push : null;
     ws = j.ws === true;                           // Cloudflare meldet Änderungen per WebSocket, der Node-Server per Server-Sent Events
   } catch (_) { return null; }
   let token = keep.get('eiland.token'), me = null;
@@ -3902,6 +3909,8 @@ async function serverBackend() {
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm(mon, len) { return req('GET', `/ruhm/${mon || 'alle'}/${len || 0}`); },
+    // Push-Nachrichten (melden.js); null, wenn der Server keine schickt
+    push: pushKey && { key: pushKey, an: (sub, test) => req('POST', '/push', { sub, test, seite: new URL('./', location.href).href }), aus: endpoint => req('POST', '/push/aus', { endpoint }), gesehen: code => req('POST', '/push/gesehen', { code }) },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
     async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); return true; } catch (e) { if (e.code !== 'stand') throw e; return false; } },
@@ -10488,7 +10497,7 @@ const SHEETS = {
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button>${melden.moeglich() ? '<button class="btn big" data-do="sheet:melden">Nachricht, wenn du dran bist</button>' : ''}<button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
       + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
@@ -10502,6 +10511,7 @@ const SHEETS = {
 <h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
+<h3>Nachricht, wenn du dran bist</h3><p>An Online-Tischen kann dich Eiland auf dem Handy oder Rechner rufen, sobald du am Zug bist oder im Zug eines anderen antworten musst. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein und wieder aus, unter deinem Namen in der Spieleliste oder im Menü.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
@@ -10520,6 +10530,7 @@ const SHEETS = {
 <li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag.</li></ul></div>`);
   },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
+  melden() { melden.dialog(); },
   setup() { openSetup(); },
 };
 /** Jeder Clan tritt nur einmal an. */
@@ -10616,7 +10627,7 @@ function meHtml() {
   const pw = net.be.kind === 'server';
   if (!me) return `<form class="card login">${net.wish ? `<b>Weiter zu Tisch ${net.wish}</b>` : ''}<label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="${pw ? 'username' : 'nickname'}" autocapitalize="words" spellcheck="false"></label>${pw ? `<label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><div class="btns two"><button type="button" class="btn pri" data-do="login">Anmelden</button><button type="button" class="btn alt" data-do="register">Neues Konto</button></div><small>Noch nicht dabei? Name und Passwort ausdenken (mindestens 6 Zeichen) und „Neues Konto“ drücken. Ein vergessenes Passwort lässt sich noch nicht zurücksetzen.</small>` : '<button type="button" class="btn pri big" data-do="login">Los geht’s</button>'}</form>`;
   if (pw && !me.pw) return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span></div><form class="card login"><b>Leg ein Passwort fest</b><input name="username" value="${esc(me.name)}" autocomplete="username" hidden><label class="fld">Neues Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="new-password"></label><button type="button" class="btn pri big" data-do="secure">Passwort festlegen</button><small>Mindestens 6 Zeichen. Damit gehört der Name samt Ruhm dir, und du kannst dich auch auf anderen Geräten anmelden.</small></form>`;
-  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
+  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>${melden.zeile()}`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
   : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}${formHtml()}${zielHtml()}${lenSeg()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
@@ -10671,7 +10682,7 @@ function netStart() {
   net.st = 'loading';
   setTimeout(() => { if (net.st === 'loading') { net.st = 'slow'; refreshSetup(); setTimeout(() => { if (net.st === 'slow') { net.st = 'none'; refreshSetup(); } }, 50000); } }, 10000);
   N.detect().then(be => {
-    net.be = be; net.st = be ? 'ready' : 'none';
+    net.be = be; net.st = be ? 'ready' : 'none'; melden.start();
     if (be) {
       watchList(true);
       if (net.resume) { const c = net.resume; net.resume = null; return enter(c); }
@@ -10800,7 +10811,7 @@ const tableOps = {
       openSetup(); toast('Passwort festgelegt.');
     });
   },
-  logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
+  logout() { return guard(async () => { await melden.aus(); await net.be.logout(); openSetup(); }); },
   create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0, len: setup.len, form: setup.form, sturm: setup.sturm })).code); }); },
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
@@ -10960,6 +10971,116 @@ function openWer(i) {
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="ruhm:zurueck">Zurück zur Bestenliste</button></div>`, null, 'wide');
 }
 
+// ---------- Push-Nachrichten ----------
+/* Wird in ui.js eingesetzt. Jedes Gerät schaltet sie für sich ein; der Server (push.js) merkt es sich beim Konto.
+   Auf iPhone und iPad gibt es Push nur für Seiten, die auf dem Home-Bildschirm liegen und von dort geöffnet sind. Dort ist man zunächst nicht angemeldet:
+   Die Web-App hat einen eigenen Speicher, getrennt von Safari. */
+const melden = (() => {
+  const push = () => (net.be && net.be.me && net.be.push) || null;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const kann = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+  const AN = 'eiland.push';      // Kennung des Kontos, für das dieses Gerät Nachrichten bekommt
+  let sw = null, laeuft = false, gesehen = '', still = 0, eingabe = Date.now();
+
+  const moeglich = () => !!push() && (kann || ios);
+  const istAn = () => kann && Notification.permission === 'granted' && !!push() && store.get(AN) === net.be.uid;
+  const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const gleich = (a, b) => { const x = a && new Uint8Array(a); return !!x && x.length === b.length && b.every((v, i) => v === x[i]); };
+  const bereit = () => { if (!sw) { sw = navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready); sw.catch(() => { sw = null; }); } return sw; };
+  /** Holt das Abo dieses Geräts, erneuert es bei Bedarf und meldet es dem Server. */
+  async function anmelden(test) {
+    const key = bytes(push().key), pm = (await bereit()).pushManager;
+    let abo = await pm.getSubscription();
+    if (abo && abo.options && abo.options.applicationServerKey && !gleich(abo.options.applicationServerKey, key)) { await abo.unsubscribe(); abo = null; }      // der Server hat einen neuen Schlüssel
+    if (!abo) abo = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    return push().an(abo.toJSON(), test);
+  }
+  function zeigen() { if (modal === 'melden') dialog(); else if ($('mebox') && push()) refreshList(); }
+  async function an() {
+    if (laeuft || !push()) return;
+    laeuft = true;
+    try {
+      const ja = await Notification.requestPermission();      // muss direkt auf das Tippen folgen
+      if (ja !== 'granted') { toast('Ohne deine Erlaubnis kommen keine Nachrichten.'); return; }
+      toast('Wird eingeschaltet …');
+      const r = await anmelden(true);
+      store.set(AN, net.be.uid);
+      toast(r && r.test === 'ok' ? 'Eingeschaltet. Gleich kommt eine Testnachricht.' : 'Eingeschaltet, aber die Testnachricht ging nicht raus.');
+    } catch (e) { console.warn('Push:', e); toast((e && e.code && typeof e.code === 'string' && e.message) || 'Dieser Browser konnte die Nachrichten nicht einschalten.'); }
+    finally { laeuft = false; zeigen(); }
+  }
+  /** Schaltet dieses Gerät ab, auch beim Abmelden. */
+  async function aus() {
+    if (!kann || !store.get(AN)) return;
+    store.set(AN, null);
+    try {
+      const abo = await (await bereit()).pushManager.getSubscription();
+      if (!abo) return;
+      if (push()) await push().aus(abo.endpoint).catch(() => {});
+      await abo.unsubscribe();      // danach nimmt der Push-Dienst nichts mehr an, selbst wenn der Server es noch versucht
+    } catch (e) { console.warn('Push:', e); }
+  }
+  async function abschalten() { await aus(); toast('Auf diesem Gerät kommen keine Nachrichten mehr.'); zeigen(); }
+
+  // ---------- Anzeige ----------
+  /** Zeile unter dem Namen in der Spieleliste. */
+  function zeile() {
+    if (!moeglich()) return '';
+    return `<div class="mebar">${icon('u-glocke')}<span style="flex:1;min-width:0">Nachricht, wenn du dran bist: <b>${istAn() ? 'an' : 'aus'}</b></span><button class="btn" data-do="sheet:melden">${istAn() ? 'Ändern' : 'Einschalten'}</button></div>`;
+  }
+  function dialog() {
+    if (!moeglich()) return;
+    const was = '<p class="lead">Eiland ruft dich, sobald du am Zug bist oder auf einen Angriff antworten musst. Hast du den Tisch gerade offen vor dir, bleibt es still.</p>';
+    let teil;
+    if (!kann) teil = ios ? `<div class="card"><b>So geht es auf iPhone und iPad</b><ol style="margin:6px 0 0;padding-left:20px;display:grid;gap:6px"><li>Öffne Eiland in Safari und tippe auf das Teilen-Symbol. Je nach Ansicht steckt es hinter den drei Punkten.</li><li>Wähle „Zum Home-Bildschirm“ und lass „Als Web-App öffnen“ eingeschaltet, falls es dasteht.</li><li>Öffne Eiland über das neue Symbol und melde dich dort noch einmal an.</li><li>Schalte die Nachrichten dort unter deinem Namen ein.</li></ol></div><p class="note" style="margin-top:8px">Apple erlaubt Nachrichten nur für Seiten auf dem Home-Bildschirm, ab iOS 16.4.</p>` : '';
+    else if (Notification.permission === 'denied') teil = `<p class="note">Nachrichten sind für diese Seite gesperrt. Erlaube sie ${ios ? 'in den Einstellungen des Geräts unter „Mitteilungen“ bei Eiland' : 'in den Einstellungen des Browsers für diese Seite'} und öffne Eiland danach neu.</p>`;
+    else if (istAn()) teil = '<p class="note">Auf diesem Gerät eingeschaltet. Andere Geräte schaltest du dort ein.</p><div class="btns"><button class="btn big" data-do="meldenAn">Testnachricht schicken</button><button class="btn big" data-do="meldenAus">Ausschalten</button></div>';
+    else teil = '<div class="btns"><button class="btn pri big" data-do="meldenAn">Auf diesem Gerät einschalten</button></div><p class="note">Der Browser fragt dich gleich um Erlaubnis. Danach kommt eine Testnachricht. Abschalten kannst du sie hier jederzeit.</p>';
+    show(head('Nachricht, wenn du dran bist', '', 'u-glocke') + was + teil, 'melden');
+  }
+
+  // ---------- Im Hintergrund ----------
+  /** Sobald der Server gefunden ist: Service Worker laden und ein eingeschaltetes Gerät neu melden, denn Abos können sich ändern. */
+  function start() {
+    if (!net.be || !net.be.push || !kann) return;
+    bereit().catch(e => console.warn('Push:', e));
+    if (istAn()) anmelden(false).catch(e => console.warn('Push:', e));
+    setInterval(schauen, 500);
+    schauen();
+  }
+  const da = () => document.visibilityState === 'visible' && document.hasFocus() && Date.now() - eingabe < 3e5;      // ein offenes Fenster, vor dem niemand sitzt, zählt nicht
+  /** Wer seinen Zug schon vor sich hat, braucht keine Nachricht: dem Server Bescheid geben, einmal je Zug oder Rückfrage. */
+  function schauen() {
+    const a = net.live && !preview && g && g.phase !== 'over' ? E.actor(g) : -1;
+    if (a < 0 || !push() || !isMine(a)) { gesehen = ''; return; }
+    const key = [net.code, g.round, g.turn, a].join(':');
+    if (gesehen === key || !da() || net.dirty || net.writing || Date.now() < still) return;      // erst muss der eigene Stand am Tisch sein
+    gesehen = key; aufraeumen();
+    push().gesehen(net.code).catch(() => { gesehen = ''; still = Date.now() + 3000; });
+  }
+  /** Nimmt Nachrichten weg, die sich mit dem Öffnen erledigt haben. */
+  function aufraeumen() {
+    if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+    if (sw) sw.then(r => r.getNotifications()).then(l => l.forEach(n => n.close())).catch(() => {});
+  }
+  for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, () => { eingabe = Date.now(); }, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { eingabe = Date.now(); if (kann && store.get(AN)) aufraeumen(); } });
+  // Eine Nachricht wurde angetippt, während die Seite schon offen war
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+    const c = e.data && e.data.eiland === 'tisch' ? e.data.code : null;
+    if (c && N.CODE.test(c) && net.be && net.code !== c) settle().then(() => enter(c));
+  });
+  /** Eine Nachricht hat die Seite geöffnet: …/?tisch=CODE */
+  function ausAdresse() {
+    if (!/^https?:$/.test(location.protocol)) return null;
+    const u = new URL(location.href), c = u.searchParams.get('tisch');
+    if (!c) return null;
+    u.searchParams.delete('tisch'); try { history.replaceState(null, '', u); } catch (_) {}
+    return N.CODE.test(c) ? c : null;
+  }
+  return { start, moeglich, zeile, dialog, an, aus, abschalten, ausAdresse };
+})();
+
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
@@ -11029,7 +11150,7 @@ const DO = {
   },
   frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
-  start: startGame, lehre,
+  start: startGame, lehre, meldenAn() { melden.an(); }, meldenAus() { melden.abschalten(); },
   ton: EilandTon.schalte,
   clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
   ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },
@@ -11053,7 +11174,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 
 
 // ---------- Start ----------
 function start(data) {
-  const code = (data && data.table) || store.get('eiland.table');
+  const code = (data && data.table) || melden.ausAdresse() || store.get('eiland.table');
   const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : load());
   if (s) {
     g = s; preview = false;
