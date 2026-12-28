@@ -43,6 +43,8 @@ Die Dateien dort sind erzeugt, ebenso `node/tische.js` und `cloudflare/src/tisch
 
 Bilder der Clans stehen in `clans.html`, ihre Geschichten in `clans.js`. `statistik.js` schreibt den Verlauf jeder Partie als `g.stat` in den Spielstand.
 
+`einfuehrung.js` enthält Ablauf und Tipps der Einführungspartie (feste Insel, Stand in `g.tut`).
+
 Nur wenn `brett3d.js` weitere Teile von three.js braucht: in `quellen/three-teil.js` ergänzen, `npm i three@0.188.0 esbuild` in einem
 Ordner daneben und mit `npx esbuild three-teil.js --bundle --minify --format=iife --global-name=THREE` neu nach `quellen/src/three.min.js` packen.
 
