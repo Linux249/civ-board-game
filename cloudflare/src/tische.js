@@ -22,7 +22,7 @@ const ERFOLGE = [
   { id: 'clans6', name: 'Sechs Banner', text: 'Gewinne mit jedem der sechs Clans.', ic: 'v-sieg', ziel: 6, laufend: true, wert: (f, b) => CLANS.filter(c => b.clans[c] && b.clans[c][1] > 0).length },
   { id: 'runde4', name: 'Voller Tisch', text: 'Gewinne gegen mindestens drei Gegner.', ic: 'v-buendnis', ziel: 1, wert: f => ja(f.sieg && f.gegner >= 3) },
   { id: 'schwer', name: 'Schachmatt', text: 'Besiege einen schweren KI-Gegner.', ic: 'v-stufe', ziel: 1, geraet: true, wert: f => ja(f.sieg && f.schwer) },
-  { id: 'blitz', name: 'Sturmschritt', text: 'Gewinne in höchstens 14 Runden.', ic: 'v-schritt', ziel: 1, wert: f => ja(f.sieg && f.runden <= 14) },
+  { id: 'blitz', name: 'Sturmschritt', text: 'Gewinne in höchstens 14 Runden. Kurze Partien zählen nicht.', ic: 'v-schritt', ziel: 1, wert: f => ja(f.sieg && !f.kurz && f.runden <= 14) },
   { id: 'knapp', name: 'Um Haaresbreite', text: 'Gewinne, während einem Gegner nur noch eine Siegkarte fehlt.', ic: 'v-sieg', ziel: 1, wert: f => ja(f.sieg && f.knapp) },
   { id: 'aufholen', name: 'Aufholjagd', text: 'Gewinne, obwohl du zur Halbzeit bei den Siegkarten hinten lagst.', ic: 'v-stufe', ziel: 1, wert: f => ja(f.sieg && f.hinten) },
   { id: 'alle5', name: 'Fünf von fünf', text: 'Erfülle in Neuland alle fünf Siegkarten.', ic: 'v-sieg', ziel: 5, wert: f => (f.x ? f.karten : 0) },
@@ -66,7 +66,7 @@ function fakten(g, i, gegner) {
   const st = obj(g.stat), q = obj(Array.isArray(st.p) && st.p[i]), rows = (Array.isArray(st.rows) ? st.rows : []).filter(r => r && Array.isArray(r.v) && Array.isArray(r.v[i]));
   const last = rows.length ? rows[rows.length - 1].v[i] : [], mid = rows.length > 3 ? rows[rows.length >> 1].v : null, wuerfe = zahl(q.rolls);
   return {
-    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
+    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, kurz: g.len === 1, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
     knapp: g.players.some((o, j) => j !== i && karten(o) >= need - 1),
     hinten: !!mid && mid.some((v, j) => j !== i && Array.isArray(v) && zahl(v[VERLAUF.sieg]) > zahl(mid[i][VERLAUF.sieg])),
     chronik: rows.length > 0 && st.from === 1, angriffe: zahl(q.won) + zahl(q.lost), gewonnen: zahl(q.won, 9999), abgewehrt: zahl(q.held, 9999),
@@ -99,6 +99,7 @@ return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis
 
    Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
                    frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
+                   len: Partielänge 1 kurz, 2 normal (auch fehlend), 3 lang; wirkt nur auf die Siegziele,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
    Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
@@ -178,12 +179,13 @@ function assertFree(metas, user, except) {
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
 function create(code, opt, user, now) {
-  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0;
+  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2;
   if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
   if (frist && !FRISTEN.includes(frist)) fail('eingabe', 'Diese Bedenkzeit gibt es nicht.');
+  if (![1, 2, 3].includes(len)) fail('eingabe', 'Diese Partielänge gibt es nicht.');
   const seats = Array(n).fill(null);
   seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
-  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len };
 }
 
 // ---------- Bedenkzeit ----------

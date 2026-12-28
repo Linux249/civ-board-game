@@ -41,12 +41,12 @@ function jitter(g, lvl, tag) {
 // ---------- Bewertung ----------
 /** Bestandsaufnahme aller Spieler in einem Durchgang über die Karte. */
 function survey(g) {
-  const s = g.players.map(() => ({ land: 0, cities: [], wonders: [], terr: new Set(), forts: 0, newland: 0, dist: [], yield: 0, full: 0, rf: 0, nats: 0, natRes: new Set(), lords: 0 }));
+  const s = g.players.map(() => ({ land: 0, cities: [], wonders: [], terr: {}, forts: 0, newland: 0, dist: [], yield: 0, full: 0, rf: 0, nats: 0, natRes: new Set(), lords: 0 }));
   for (const k in g.hex) {
     const h = g.hex[k], o = h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : h.owner;
     if (o == null) continue;
     const a = s[o];
-    a.land++; if (h.town == null) a.terr.add(h.t); else a.lords++;
+    a.land++; if (h.town == null) a.terr[h.t] = (a.terr[h.t] || 0) + 1; else a.lords++;
     if (h.reg != null) a.newland++;
     if (h.city) { a.cities.push(k); if (h.city.w) a.wonders.push(h.city.w); if (h.fort) a.forts++; }
     if (h.dist) { const y = E.districtYield(g, k, h.dist); a.dist.push(h.dist); a.yield += y; if (y >= 3) a.full++; }
@@ -65,31 +65,36 @@ function ripe(g, k) {
   }
   return need ? have / need : 1;
 }
+/** Fortschritt je Ziel, 1 heißt geschafft. z: Zielwert, len: Länge der Partie (siehe AGENDA in engine.js). */
 const PROG = {
-  cities5: (g, p, a) => a.cities.length / 5,
-  mature3: (g, p, a) => a.ripe.slice(0, 3).reduce((x, y) => x + (y === 1 ? 1 : y * 0.7), 0) / 3,
-  wonders2: (g, p, a) => a.wonders.length / 2,
-  era3: (g, p, a) => (a.wonders.some(w => E.WONDER[w].era === 3) ? 1 : 0.25 * Math.max(...E.CATS.map(c => (g.market[c].length ? 3 - g.market[c].length : 0))) + 0.08 * (p.lvl.bau - 1)),
-  tech24: (g, p) => (p.top ? 1 : p.tech / 24),
-  nat2: (g, p, a) => a.nats / 2,
-  towns2: (g, p, a) => a.lords / 2,
-  kills4: (g, p) => p.kills / 4,
-  diplo3: (g, p) => (p.towns.length + p.pacts.length) / 3,
-  res3: (g, p, a) => Object.keys(E.RES).filter(r => p.res[r] > 0 || a.natRes.has(r)).length / 3,
-  land18: (g, p, a) => a.land / 18,
-  terr5: (g, p, a) => a.terr.size / 5,
-  forts2: (g, p, a) => a.forts / 2,
-  forttown: (g, p, a) => (Math.min(1, a.forts) + Math.min(1, a.lords)) / 2,
-  explore3: (g, p) => (p.explored || 0) / 3,
-  newland6: (g, p, a) => a.newland / 6,
-  dist4: (g, p, a) => a.dist.length / 4,
-  rich2: (g, p, a) => a.full / 2,
+  cities5: (g, p, a, z) => a.cities.length / z,
+  mature3: (g, p, a, z) => a.ripe.slice(0, z).reduce((x, y) => x + (y === 1 ? 1 : y * 0.7), 0) / z,
+  wonders2: (g, p, a, z) => a.wonders.length / z,
+  era3: (g, p, a, z, len) => {
+    const era = len === 1 ? 2 : 3, own = a.cities.filter(k => g.hex[k].city.w && E.WONDER[g.hex[k].city.w].era >= era);
+    if (own.length) return len < 3 ? 1 : Math.max(...own.map(k => { const r = ripe(g, k); return r === 1 ? 1 : 0.6 + 0.3 * r; }));
+    return (len < 3 ? 1 : 0.6) * (0.25 * Math.max(...E.CATS.map(c => (g.market[c].length ? Math.min(2, 3 - g.market[c].length + 3 - era) : 0))) + 0.08 * (p.lvl.bau - 1));
+  },
+  tech24: (g, p, a, z) => E.techSteps(p) / z,
+  nat2: (g, p, a, z) => a.nats / z,
+  towns2: (g, p, a, z) => a.lords / z,
+  kills4: (g, p, a, z) => p.kills / z,
+  diplo3: (g, p, a, z) => (p.towns.length + p.pacts.length) / z,
+  res3: (g, p, a, z) => Object.keys(E.RES).filter(r => p.res[r] > 0 || a.natRes.has(r)).length / z,
+  land18: (g, p, a, z) => a.land / z,
+  terr5: (g, p, a, z) => Object.values(a.terr).reduce((n, x) => n + Math.min(x, z === 10 ? 2 : 1), 0) / z,
+  forts2: (g, p, a, z) => a.forts / z,
+  forttown: (g, p, a, z) => (Math.min(z - 1, a.forts) + Math.min(1, a.lords)) / z,
+  explore3: (g, p, a, z) => (p.explored || 0) / z,
+  newland6: (g, p, a, z) => a.newland / z,
+  dist4: (g, p, a, z) => a.dist.length / z,
+  rich2: (g, p, a, z) => a.full / z,
 };
 /** Fortschritt auf den Siegkarten. Karten, die zum Sieg nicht mehr nötig sind, zählen kaum. */
 function victoryScore(g, p, a) {
   let done = 0, hold = 0; const open = [];
   g.victory.forEach((vi, i) => {
-    const v = E.VICTORY[vi], pr = v.ag.map(id => Math.min(1, PROG[id](g, p, a))), best = Math.max(...pr);
+    const v = E.VICTORY[vi], pr = v.ag.map(id => Math.min(1, PROG[id](g, p, a, E.goalOf(g, id), E.lenOf(g)))), best = Math.max(...pr);
     if (best >= 1 || (p.done[i] && !v.keep)) { done++; hold++; }
     else open.push(Math.pow(best, 1.35) + 0.08 * Math.min(...pr));
   });
@@ -108,10 +113,10 @@ function wanted(g, p) {
 }
 /** Bedeutung der Fokuskarten für diesen Spieler. */
 function weights(g, p) {
-  const w = wanted(g, p), has = (...a) => a.some(x => w.has(x)), maxed = E.T(g).every(t => p.lvl[t] >= 4);
+  const w = wanted(g, p), has = (...a) => a.some(x => w.has(x)), maxed = E.T(g).every(t => p.lvl[t] >= 4), weise = E.techSteps(p) >= E.goalOf(g, 'tech24');
   const o = { kultur: BASE.kultur, wissen: p.tech < 12 ? BASE.wissen : BASE.wissen * 0.67, handel: BASE.handel, bau: BASE.bau, wehr: BASE.wehr, land: BASE.land };
   if (has('land18', 'terr5', 'mature3', 'nat2', 'newland6')) o.kultur += 0.35;
-  if (has('tech24')) o.wissen += p.top ? 0 : 0.45;
+  if (has('tech24')) o.wissen += weise ? 0 : 0.45;
   if (has('diplo3')) o.handel += 0.35;
   if (has('explore3')) o.handel += 0.2;
   if (has('wonders2', 'era3')) o.bau += 0.45;
@@ -119,7 +124,7 @@ function weights(g, p) {
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
   if (has('dist4', 'rich2')) o.land += 0.5;
   if (g.x) o.wehr += 0.1;
-  if (maxed && (p.top || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
+  if (maxed && (weise || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
   return o;
 }
 /** Lohnende Ziele für Armeen, mit Gewicht. Nebelfelder zählen nur als „unbekannt“. */
@@ -153,7 +158,7 @@ function value(g, pid) {
   for (const t of E.T(g)) {
     v += (p.lvl[t] - 1) * 6 * wt[t] + Math.min(p.tok[t], 4) * 0.75 * wt[t] - (p.tok[t] > 2 ? 0.4 : 0) + Math.sqrt(E.slotOf(g, p, t)) * BASE.platz * wt[t] * late;
   }
-  v += (p.top ? 24 : p.tech) * 0.9 + (maxed ? 0 : p.tech * 0.3) + (p.top ? 8 : 0);
+  v += (p.top ? (w.has('tech24') ? E.techSteps(p) : 24) : p.tech) * 0.9 + (maxed ? 0 : p.tech * 0.3) + (p.top ? 8 : 0);
   for (const r in p.res) v += Math.min(2, p.res[r]) * 1.8 + (w.has('res3') && p.res[r] > 0 ? 1 : 0);
   v += p.kills * 0.8 + (p.towns.length + p.pacts.length) * 3;
   for (const q of g.queue) if (q.pid === pid) v += q.k === 'token' ? q.n * 0.9 : q.k === 'upgrade' ? (E.T(g).some(t => p.lvl[t] < q.level) ? (q.level - 1) * 5 : 0.9) : 0;

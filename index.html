@@ -654,6 +654,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #uhr.knapp{background:var(--blood);color:var(--deep)} #uhr.knapp svg{color:inherit}
 #sheet[data-uhr]::before{content:attr(data-uhr);position:absolute;z-index:1;top:8px;left:50%;transform:translateX(-50%);background:var(--deep);border-radius:10px;padding:6px 12px;font:800 18px/1 var(--body);font-variant-numeric:tabular-nums}
 #sheet[data-uhr].knapp::before{background:var(--blood);color:var(--deep)}
+.newrow>span small{display:block;color:var(--mist);font-size:13px;font-weight:500}
 
 </style>
 </head>
@@ -1511,6 +1512,7 @@ function newGame(cfg) {
     towns: [], nats: [], barbs: [], market: {}, disc: {}, victory: [], ev: 0, log: [], queue: [], res: null,
     winner: null, combatLog: null, eventLog: null, seq: 0,
   };
+  g.len = LENGTHS[cfg.len] ? cfg.len : 2;      // Partielänge: bestimmt nur, wie schwer die Siegziele sind
   if (cfg.sagen) { g.sagen = true; g.sageLog = null; }      // Clan-Geschichten nur auf Wunsch; ohne sie ändert sich kein Würfelwurf
   cfg.players.forEach((pc, i) => {
     const c = CLANS[pc.clan];
@@ -1538,26 +1540,40 @@ function newGame(cfg) {
 }
 
 // ---------- Siegkarten ----------
+/* z: Zielwert je Partielänge (kurz, normal, lang); text und f bekommen den Wert der laufenden Partie.
+   Die Schlüssel tragen noch die Zahlen der normalen Länge. */
+const LENGTHS = { 1: 'Kurz', 2: 'Normal', 3: 'Lang' };
+const lordOf = (g, pid) => g.towns.filter(y => y.lord === pid).length;
+const terrains = (g, pid) => { const n = {}; for (const k of friendlyKeys(g, pid)) if (g.hex[k].town == null) n[g.hex[k].t] = (n[g.hex[k].t] || 0) + 1; return Object.values(n); };
+/** Schritte bis zum zweiten Erreichen von Feld 24: 24 für die erste Runde auf der Scheibe, 9 für die zweite. */
+function techSteps(p) { const n = p.tops || (p.top ? 1 : 0); return !n ? p.tech : n > 1 ? 33 : p.tech === 24 ? 24 : 24 + p.tech - TECH_LOOP + 1; }
 const AGENDA = {
-  cities5: { text: '5 Städte besitzen', f: (g, p) => [cityKeys(g, p.id).length, 5] },
-  mature3: { text: '3 erschlossene Städte besitzen', f: (g, p) => [matureCount(g, p.id), 3] },
-  wonders2: { text: '2 Weltwunder besitzen', f: (g, p) => [wondersOf(g, p.id).length, 2] },
-  era3: { text: '1 Weltwunder der Neuzeit besitzen', f: (g, p) => [wondersOf(g, p.id).filter(w => WONDER[w].era === 3).length, 1] },
-  tech24: { text: 'Feld 24 der Wissensscheibe erreichen', f: (g, p) => [p.top ? 24 : p.tech, 24] },
-  nat2: { text: '2 Naturwunder halten', f: (g, p) => [g.nats.filter(y => y.holder === p.id).length, 2] },
-  towns2: { text: '2 Freie Orte erobert halten', f: (g, p) => [g.towns.filter(y => y.lord === p.id).length, 2] },
-  kills4: { text: '4 Plünderer vertreiben', f: (g, p) => [p.kills, 4] },
-  diplo3: { text: '3 Bündniskarten halten', f: (g, p) => [p.towns.length + p.pacts.length, 3] },
-  res3: { text: '3 verschiedene Rohstoffe im Vorrat', f: (g, p) => [Object.keys(RES).filter(r => p.res[r] > 0 || g.nats.some(y => y.holder === p.id && NATURALS[y.def].res === r)).length, 3] },
-  land18: { text: '18 eigene Felder', f: (g, p) => [friendlyKeys(g, p.id).length, 18] },
-  terr5: { text: 'Eigene Felder auf allen 5 Geländearten', f: (g, p) => [new Set(friendlyKeys(g, p.id).filter(k => g.hex[k].town == null).map(k => g.hex[k].t)).size, 5] },
-  forts2: { text: '2 Festungen halten', f: (g, p) => [fortKeys(g, p.id).length, 2] },
-  forttown: { text: '1 Festung und 1 eroberten Freien Ort halten', f: (g, p) => [Math.min(1, fortKeys(g, p.id).length) + Math.min(1, g.towns.filter(y => y.lord === p.id).length), 2] },
-  explore3: { text: '3 Gebiete im Nebel entdecken', f: (g, p) => [p.explored || 0, 3] },
-  newland6: { text: '6 eigene Felder im Neuland', f: (g, p) => [friendlyKeys(g, p.id).filter(k => g.hex[k].reg != null).length, 6] },
-  dist4: { text: '4 Bezirke besitzen', f: (g, p) => [districtKeys(g, p.id).length, 4] },
-  rich2: { text: '2 Bezirke mit vollem Ertrag (3 Handelsmarker)', f: (g, p) => [districtKeys(g, p.id).filter(k => districtYield(g, k, g.hex[k].dist) >= 3).length, 2] },
+  cities5: { z: [4, 5, 7], text: z => `${z} Städte besitzen`, f: (g, p) => cityKeys(g, p.id).length },
+  mature3: { z: [2, 3, 4], text: z => `${z} erschlossene Städte besitzen`, f: (g, p) => matureCount(g, p.id) },
+  wonders2: { z: [2, 2, 3], text: z => `${z} Weltwunder besitzen`, f: (g, p) => wondersOf(g, p.id).length },
+  // lang: Die Stadt lässt sich immer noch erschließen, auch wenn kein Weltwunder mehr zu haben ist
+  era3: { z: [1, 1, 1], text: (z, len) => ['', '1 Weltwunder der Blütezeit oder Neuzeit besitzen', '1 Weltwunder der Neuzeit besitzen', '1 Weltwunder der Neuzeit in einer erschlossenen Stadt'][len],
+    f: (g, p, z, len) => cityKeys(g, p.id).filter(k => { const w = g.hex[k].city.w; return w && WONDER[w].era >= (len === 1 ? 2 : 3) && (len < 3 || isMature(g, k)); }).length },
+  tech24: { z: [15, 24, 33], text: z => (z === 33 ? 'Feld 24 der Wissensscheibe zweimal erreichen' : `Feld ${z} der Wissensscheibe erreichen`), f: (g, p) => techSteps(p) },
+  nat2: { z: [1, 2, 3], text: z => `${z} Naturwunder halten`, f: (g, p) => g.nats.filter(y => y.holder === p.id).length },
+  towns2: { z: [2, 2, 3], text: z => `${z} Freie Orte erobert halten`, f: (g, p) => lordOf(g, p.id) },
+  kills4: { z: [3, 4, 6], text: z => `${z} Plünderer vertreiben`, f: (g, p) => p.kills },
+  diplo3: { z: [2, 3, 4], text: z => `${z} Bündniskarten halten`, f: (g, p) => p.towns.length + p.pacts.length },
+  res3: { z: [2, 3, 4], text: z => `${z} verschiedene Rohstoffe im Vorrat`, f: (g, p) => Object.keys(RES).filter(r => p.res[r] > 0 || g.nats.some(y => y.holder === p.id && NATURALS[y.def].res === r)).length },
+  land18: { z: [14, 18, 28], text: z => `${z} eigene Felder`, f: (g, p) => friendlyKeys(g, p.id).length },
+  terr5: { z: [4, 5, 10], text: z => (z === 10 ? 'Je 2 eigene Felder auf allen 5 Geländearten' : z === 5 ? 'Eigene Felder auf allen 5 Geländearten' : `Eigene Felder auf ${z} verschiedenen Geländearten`),
+    f: (g, p, z) => terrains(g, p.id).reduce((n, x) => n + Math.min(x, z === 10 ? 2 : 1), 0) },
+  forts2: { z: [1, 2, 3], text: z => `${z} ${z === 1 ? 'Festung' : 'Festungen'} halten`, f: (g, p) => fortKeys(g, p.id).length },
+  forttown: { z: [1, 2, 3], text: z => ['', '1 eroberten Freien Ort halten', '1 Festung und 1 eroberten Freien Ort halten', '2 Festungen und 1 eroberten Freien Ort halten'][z],
+    f: (g, p, z) => Math.min(z - 1, fortKeys(g, p.id).length) + Math.min(1, lordOf(g, p.id)) },
+  explore3: { z: [2, 3, 4], text: z => `${z} Gebiete im Nebel entdecken`, f: (g, p) => p.explored || 0 },
+  newland6: { z: [4, 6, 10], text: z => `${z} eigene Felder im Neuland`, f: (g, p) => friendlyKeys(g, p.id).filter(k => g.hex[k].reg != null).length },
+  dist4: { z: [3, 4, 5], text: z => `${z} Bezirke besitzen`, f: (g, p) => districtKeys(g, p.id).length },
+  rich2: { z: [1, 2, 3], text: z => `${z} ${z === 1 ? 'Bezirk' : 'Bezirke'} mit vollem Ertrag (3 Handelsmarker)`, f: (g, p) => districtKeys(g, p.id).filter(k => districtYield(g, k, g.hex[k].dist) >= 3).length },
 };
+const lenOf = g => (LENGTHS[g.len] ? g.len : 2);      // ältere Partien haben keine Länge und spielen normal
+const goalOf = (g, id) => AGENDA[id].z[lenOf(g) - 1];
+const agendaText = (g, id) => AGENDA[id].text(goalOf(g, id), lenOf(g));
 const VICTORY = [
   { name: 'Blühendes Reich', ag: ['cities5', 'mature3'] },
   { name: 'Ruhm der Baumeister', ag: ['wonders2', 'era3'] },
@@ -1569,18 +1585,18 @@ const VICTORY = [
   { name: 'Ruf der Ferne', ag: ['explore3', 'newland6'], x: true },
   { name: 'Stadt und Land', ag: ['dist4', 'rich2'], x: true },
 ];
-function agendaProgress(g, pid, agId) { const [have, need] = AGENDA[agId].f(g, P(g, pid)); return { have: Math.min(have, need), need, ok: have >= need }; }
+function agendaProgress(g, pid, agId) { const need = goalOf(g, agId), have = AGENDA[agId].f(g, P(g, pid), need, lenOf(g)); return { have: Math.min(have, need), need, ok: have >= need }; }
 
 function checkAgendas(g) {
   const need = g.need || 3;
   for (const p of g.players) g.victory.forEach((vi, i) => {
     const v = VICTORY[vi], hit = v.ag.find(a => agendaProgress(g, p.id, a).ok);
     if (v.keep) {
-      if (!!hit !== p.done[i]) log(g, p.id, hit ? `erfüllt „${v.name}“: ${AGENDA[hit].text}.` : `erfüllt „${v.name}“ nicht mehr.`);
+      if (!!hit !== p.done[i]) log(g, p.id, hit ? `erfüllt „${v.name}“: ${agendaText(g, hit)}.` : `erfüllt „${v.name}“ nicht mehr.`);
       p.done[i] = !!hit; return;
     }
     if (p.done[i] || !hit) return;
-    p.done[i] = true; log(g, p.id, `erfüllt „${v.name}“: ${AGENDA[hit].text}.`);
+    p.done[i] = true; log(g, p.id, `erfüllt „${v.name}“: ${agendaText(g, hit)}.`);
   });
   const count = p => p.done.filter(Boolean).length;
   const fin = g.players.filter(p => count(p) >= need);
@@ -1718,7 +1734,7 @@ function advance(g, pid, n) {
   const p = P(g, pid);
   for (let i = 0; i < n; i++) {
     p.tech = p.tech >= 24 ? TECH_LOOP : p.tech + 1;
-    if (p.tech === 24) p.top = true;
+    if (p.tech === 24) { p.tops = (p.tops || (p.top ? 1 : 0)) + 1; p.top = true; }
     if (TECH[p.tech]) g.queue.push({ k: 'upgrade', pid, level: TECH[p.tech] });
   }
 }
@@ -2283,7 +2299,7 @@ function legal(g) {
 
 return {
   DIRS, DIR_NAME, TYPES, X_TYPES, SLOTS_X, TYPE_NAME, TERRAIN, SLOT_TERRAIN, ROMAN, CARDS, CLANS, CATS, RES, CAT_RES, ERA_NAME,
-  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
+  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,
@@ -2949,7 +2965,7 @@ const ERFOLGE = [
   { id: 'clans6', name: 'Sechs Banner', text: 'Gewinne mit jedem der sechs Clans.', ic: 'v-sieg', ziel: 6, laufend: true, wert: (f, b) => CLANS.filter(c => b.clans[c] && b.clans[c][1] > 0).length },
   { id: 'runde4', name: 'Voller Tisch', text: 'Gewinne gegen mindestens drei Gegner.', ic: 'v-buendnis', ziel: 1, wert: f => ja(f.sieg && f.gegner >= 3) },
   { id: 'schwer', name: 'Schachmatt', text: 'Besiege einen schweren KI-Gegner.', ic: 'v-stufe', ziel: 1, geraet: true, wert: f => ja(f.sieg && f.schwer) },
-  { id: 'blitz', name: 'Sturmschritt', text: 'Gewinne in höchstens 14 Runden.', ic: 'v-schritt', ziel: 1, wert: f => ja(f.sieg && f.runden <= 14) },
+  { id: 'blitz', name: 'Sturmschritt', text: 'Gewinne in höchstens 14 Runden. Kurze Partien zählen nicht.', ic: 'v-schritt', ziel: 1, wert: f => ja(f.sieg && !f.kurz && f.runden <= 14) },
   { id: 'knapp', name: 'Um Haaresbreite', text: 'Gewinne, während einem Gegner nur noch eine Siegkarte fehlt.', ic: 'v-sieg', ziel: 1, wert: f => ja(f.sieg && f.knapp) },
   { id: 'aufholen', name: 'Aufholjagd', text: 'Gewinne, obwohl du zur Halbzeit bei den Siegkarten hinten lagst.', ic: 'v-stufe', ziel: 1, wert: f => ja(f.sieg && f.hinten) },
   { id: 'alle5', name: 'Fünf von fünf', text: 'Erfülle in Neuland alle fünf Siegkarten.', ic: 'v-sieg', ziel: 5, wert: f => (f.x ? f.karten : 0) },
@@ -2993,7 +3009,7 @@ function fakten(g, i, gegner) {
   const st = obj(g.stat), q = obj(Array.isArray(st.p) && st.p[i]), rows = (Array.isArray(st.rows) ? st.rows : []).filter(r => r && Array.isArray(r.v) && Array.isArray(r.v[i]));
   const last = rows.length ? rows[rows.length - 1].v[i] : [], mid = rows.length > 3 ? rows[rows.length >> 1].v : null, wuerfe = zahl(q.rolls);
   return {
-    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
+    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, kurz: g.len === 1, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
     knapp: g.players.some((o, j) => j !== i && karten(o) >= need - 1),
     hinten: !!mid && mid.some((v, j) => j !== i && Array.isArray(v) && zahl(v[VERLAUF.sieg]) > zahl(mid[i][VERLAUF.sieg])),
     chronik: rows.length > 0 && st.from === 1, angriffe: zahl(q.won) + zahl(q.lost), gewonnen: zahl(q.won, 9999), abgewehrt: zahl(q.held, 9999),
@@ -3026,6 +3042,7 @@ return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis
 
    Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
                    frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
+                   len: Partielänge 1 kurz, 2 normal (auch fehlend), 3 lang; wirkt nur auf die Siegziele,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
    Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
@@ -3105,12 +3122,13 @@ function assertFree(metas, user, except) {
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
 function create(code, opt, user, now) {
-  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0;
+  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2;
   if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
   if (frist && !FRISTEN.includes(frist)) fail('eingabe', 'Diese Bedenkzeit gibt es nicht.');
+  if (![1, 2, 3].includes(len)) fail('eingabe', 'Diese Partielänge gibt es nicht.');
   const seats = Array(n).fill(null);
   seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
-  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len };
 }
 
 // ---------- Bedenkzeit ----------
@@ -3374,7 +3392,7 @@ return { CODE, CLANS, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey,
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm() (Bestenliste, nur beim Server) }
+                    create({x, n, frist, len}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm() (Bestenliste, nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -3445,7 +3463,7 @@ function unpack(s) {
     for (const r of Object.keys(E.RES)) res[r] = int(p.res && p.res[r], 0, 99, 0);
     const fit = (a, len) => Array.from({ length: len }, (_, j) => hk(arr(a)[j]));
     const q = { id: i, name: str(p.name, 24) || E.CLANS[clan].name, clan, row: rowOk ? p.row.slice() : types.slice(), lvl, tok,
-      tech: int(p.tech, 0, 24, 0), top: p.top === true, res, natUsed: arr(p.natUsed).filter(v => int(v, 0, nats.length - 1, null) != null),
+      tech: int(p.tech, 0, 24, 0), top: p.top === true, ...(p.tops ? { tops: int(p.tops, 1, 99, 1) } : {}), res, natUsed: arr(p.natUsed).filter(v => int(v, 0, nats.length - 1, null) != null),
       car: fit(p.car, E.CARDS.handel[lvl.handel - 1].n), towns: [...new Set(arr(p.towns).filter(v => int(v, 0, towns.length - 1, null) != null))],
       pacts: [...new Set(arr(p.pacts).filter(v => pid(v) != null && v !== i))], kills: int(p.kills, 0, 999, 0),
       done: Array.from({ length: x ? 5 : 3 }, (_, j) => arr(p.done)[j] === true) };
@@ -3487,7 +3505,7 @@ function unpack(s) {
   const phase = ['choose', 'resolve', 'token', 'upgrade', 'gov', 'sage', 'confirm', 'over'].includes(o.phase) ? o.phase : fail('Phase');
   const ev = o.eventLog, cl = o.combatLog;
   const g = {
-    v: 1, x, types: types.slice(), need: x ? 4 : 3, rng: Number.isInteger(o.rng) ? o.rng : 1, round: int(o.round, 1, 9999, 1), turn: int(o.turn, 0, n - 1, 0), phase,
+    v: 1, x, len: E.lenOf(o), types: types.slice(), need: x ? 4 : 3, rng: Number.isInteger(o.rng) ? o.rng : 1, round: int(o.round, 1, 9999, 1), turn: int(o.turn, 0, n - 1, 0), phase,
     cont: ['resolve', 'confirm', 'afterEvent'].includes(o.cont) ? o.cont : null, locked: o.locked === true, players, hex, R: int(o.R, 1, 9, 5),
     towns, nats, barbs, market, disc, victory, ev: int(o.ev, 0, 99999, 0),
     log: arr(o.log).slice(-80).map(l => ({ r: int(l && l.r, 0, 9999, 0), p: pid(l && l.p), t: str(l && l.t, 400) })),
@@ -3534,7 +3552,7 @@ function cleanMeta(m) {
     return ki ? Object.assign(seat, { ki }) : seat;
   });
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
-    frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
+    len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
@@ -3746,12 +3764,12 @@ function jitter(g, lvl, tag) {
 // ---------- Bewertung ----------
 /** Bestandsaufnahme aller Spieler in einem Durchgang über die Karte. */
 function survey(g) {
-  const s = g.players.map(() => ({ land: 0, cities: [], wonders: [], terr: new Set(), forts: 0, newland: 0, dist: [], yield: 0, full: 0, rf: 0, nats: 0, natRes: new Set(), lords: 0 }));
+  const s = g.players.map(() => ({ land: 0, cities: [], wonders: [], terr: {}, forts: 0, newland: 0, dist: [], yield: 0, full: 0, rf: 0, nats: 0, natRes: new Set(), lords: 0 }));
   for (const k in g.hex) {
     const h = g.hex[k], o = h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : h.owner;
     if (o == null) continue;
     const a = s[o];
-    a.land++; if (h.town == null) a.terr.add(h.t); else a.lords++;
+    a.land++; if (h.town == null) a.terr[h.t] = (a.terr[h.t] || 0) + 1; else a.lords++;
     if (h.reg != null) a.newland++;
     if (h.city) { a.cities.push(k); if (h.city.w) a.wonders.push(h.city.w); if (h.fort) a.forts++; }
     if (h.dist) { const y = E.districtYield(g, k, h.dist); a.dist.push(h.dist); a.yield += y; if (y >= 3) a.full++; }
@@ -3770,31 +3788,36 @@ function ripe(g, k) {
   }
   return need ? have / need : 1;
 }
+/** Fortschritt je Ziel, 1 heißt geschafft. z: Zielwert, len: Länge der Partie (siehe AGENDA in engine.js). */
 const PROG = {
-  cities5: (g, p, a) => a.cities.length / 5,
-  mature3: (g, p, a) => a.ripe.slice(0, 3).reduce((x, y) => x + (y === 1 ? 1 : y * 0.7), 0) / 3,
-  wonders2: (g, p, a) => a.wonders.length / 2,
-  era3: (g, p, a) => (a.wonders.some(w => E.WONDER[w].era === 3) ? 1 : 0.25 * Math.max(...E.CATS.map(c => (g.market[c].length ? 3 - g.market[c].length : 0))) + 0.08 * (p.lvl.bau - 1)),
-  tech24: (g, p) => (p.top ? 1 : p.tech / 24),
-  nat2: (g, p, a) => a.nats / 2,
-  towns2: (g, p, a) => a.lords / 2,
-  kills4: (g, p) => p.kills / 4,
-  diplo3: (g, p) => (p.towns.length + p.pacts.length) / 3,
-  res3: (g, p, a) => Object.keys(E.RES).filter(r => p.res[r] > 0 || a.natRes.has(r)).length / 3,
-  land18: (g, p, a) => a.land / 18,
-  terr5: (g, p, a) => a.terr.size / 5,
-  forts2: (g, p, a) => a.forts / 2,
-  forttown: (g, p, a) => (Math.min(1, a.forts) + Math.min(1, a.lords)) / 2,
-  explore3: (g, p) => (p.explored || 0) / 3,
-  newland6: (g, p, a) => a.newland / 6,
-  dist4: (g, p, a) => a.dist.length / 4,
-  rich2: (g, p, a) => a.full / 2,
+  cities5: (g, p, a, z) => a.cities.length / z,
+  mature3: (g, p, a, z) => a.ripe.slice(0, z).reduce((x, y) => x + (y === 1 ? 1 : y * 0.7), 0) / z,
+  wonders2: (g, p, a, z) => a.wonders.length / z,
+  era3: (g, p, a, z, len) => {
+    const era = len === 1 ? 2 : 3, own = a.cities.filter(k => g.hex[k].city.w && E.WONDER[g.hex[k].city.w].era >= era);
+    if (own.length) return len < 3 ? 1 : Math.max(...own.map(k => { const r = ripe(g, k); return r === 1 ? 1 : 0.6 + 0.3 * r; }));
+    return (len < 3 ? 1 : 0.6) * (0.25 * Math.max(...E.CATS.map(c => (g.market[c].length ? Math.min(2, 3 - g.market[c].length + 3 - era) : 0))) + 0.08 * (p.lvl.bau - 1));
+  },
+  tech24: (g, p, a, z) => E.techSteps(p) / z,
+  nat2: (g, p, a, z) => a.nats / z,
+  towns2: (g, p, a, z) => a.lords / z,
+  kills4: (g, p, a, z) => p.kills / z,
+  diplo3: (g, p, a, z) => (p.towns.length + p.pacts.length) / z,
+  res3: (g, p, a, z) => Object.keys(E.RES).filter(r => p.res[r] > 0 || a.natRes.has(r)).length / z,
+  land18: (g, p, a, z) => a.land / z,
+  terr5: (g, p, a, z) => Object.values(a.terr).reduce((n, x) => n + Math.min(x, z === 10 ? 2 : 1), 0) / z,
+  forts2: (g, p, a, z) => a.forts / z,
+  forttown: (g, p, a, z) => (Math.min(z - 1, a.forts) + Math.min(1, a.lords)) / z,
+  explore3: (g, p, a, z) => (p.explored || 0) / z,
+  newland6: (g, p, a, z) => a.newland / z,
+  dist4: (g, p, a, z) => a.dist.length / z,
+  rich2: (g, p, a, z) => a.full / z,
 };
 /** Fortschritt auf den Siegkarten. Karten, die zum Sieg nicht mehr nötig sind, zählen kaum. */
 function victoryScore(g, p, a) {
   let done = 0, hold = 0; const open = [];
   g.victory.forEach((vi, i) => {
-    const v = E.VICTORY[vi], pr = v.ag.map(id => Math.min(1, PROG[id](g, p, a))), best = Math.max(...pr);
+    const v = E.VICTORY[vi], pr = v.ag.map(id => Math.min(1, PROG[id](g, p, a, E.goalOf(g, id), E.lenOf(g)))), best = Math.max(...pr);
     if (best >= 1 || (p.done[i] && !v.keep)) { done++; hold++; }
     else open.push(Math.pow(best, 1.35) + 0.08 * Math.min(...pr));
   });
@@ -3813,10 +3836,10 @@ function wanted(g, p) {
 }
 /** Bedeutung der Fokuskarten für diesen Spieler. */
 function weights(g, p) {
-  const w = wanted(g, p), has = (...a) => a.some(x => w.has(x)), maxed = E.T(g).every(t => p.lvl[t] >= 4);
+  const w = wanted(g, p), has = (...a) => a.some(x => w.has(x)), maxed = E.T(g).every(t => p.lvl[t] >= 4), weise = E.techSteps(p) >= E.goalOf(g, 'tech24');
   const o = { kultur: BASE.kultur, wissen: p.tech < 12 ? BASE.wissen : BASE.wissen * 0.67, handel: BASE.handel, bau: BASE.bau, wehr: BASE.wehr, land: BASE.land };
   if (has('land18', 'terr5', 'mature3', 'nat2', 'newland6')) o.kultur += 0.35;
-  if (has('tech24')) o.wissen += p.top ? 0 : 0.45;
+  if (has('tech24')) o.wissen += weise ? 0 : 0.45;
   if (has('diplo3')) o.handel += 0.35;
   if (has('explore3')) o.handel += 0.2;
   if (has('wonders2', 'era3')) o.bau += 0.45;
@@ -3824,7 +3847,7 @@ function weights(g, p) {
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
   if (has('dist4', 'rich2')) o.land += 0.5;
   if (g.x) o.wehr += 0.1;
-  if (maxed && (p.top || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
+  if (maxed && (weise || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
   return o;
 }
 /** Lohnende Ziele für Armeen, mit Gewicht. Nebelfelder zählen nur als „unbekannt“. */
@@ -3858,7 +3881,7 @@ function value(g, pid) {
   for (const t of E.T(g)) {
     v += (p.lvl[t] - 1) * 6 * wt[t] + Math.min(p.tok[t], 4) * 0.75 * wt[t] - (p.tok[t] > 2 ? 0.4 : 0) + Math.sqrt(E.slotOf(g, p, t)) * BASE.platz * wt[t] * late;
   }
-  v += (p.top ? 24 : p.tech) * 0.9 + (maxed ? 0 : p.tech * 0.3) + (p.top ? 8 : 0);
+  v += (p.top ? (w.has('tech24') ? E.techSteps(p) : 24) : p.tech) * 0.9 + (maxed ? 0 : p.tech * 0.3) + (p.top ? 8 : 0);
   for (const r in p.res) v += Math.min(2, p.res[r]) * 1.8 + (w.has('res3') && p.res[r] > 0 ? 1 : 0);
   v += p.kills * 0.8 + (p.towns.length + p.pacts.length) * 3;
   for (const q of g.queue) if (q.pid === pid) v += q.k === 'token' ? q.n * 0.9 : q.k === 'upgrade' ? (E.T(g).some(t => p.lvl[t] < q.level) ? (q.level - 1) * 5 : 0.9) : 0;
@@ -9058,7 +9081,7 @@ const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'over', 'setup'];
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
 let seen = { combat: 0, event: 0, sage: 0, over: false };
-const setup = { n: 2, x: true, sagen: true, uhr: false, frist: 300, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
+const setup = { n: 2, len: 2, x: true, sagen: true, uhr: false, frist: 300, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
 const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
@@ -10112,9 +10135,9 @@ const SHEETS = {
   victory() {
     const cards = g.victory.map((vi, i) => {
       const V = E.VICTORY[vi], done = g.players.filter(p => p.done[i]);
-      return `<div class="pc vc"><div class="top"><h3>${V.name}</h3>${done.map(p => crestOf(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map(a => `<div class="goal">${v(AG_ICON[a] || 'sieg')}<span>${E.AGENDA[a].text}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
+      return `<div class="pc vc"><div class="top"><h3>${V.name}</h3>${done.map(p => crestOf(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map(a => `<div class="goal">${v(AG_ICON[a] || 'sieg')}<span>${E.agendaText(g, a)}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
     }).join('');
-    show(head('Siegkarten', `Wer am Ende einer Runde auf ${g.x ? 'vier der fünf Karten' : 'jeder Karte'} ein Ziel erfüllt hat, gewinnt.`, 'v-sieg') + `<div class="minis" style="margin-bottom:14px">${g.players.map(p => who(p.id)).join('')}</div><div class="grid2 g3">${cards}</div>`, null, 'wide');
+    show(head('Siegkarten', `Wer am Ende einer Runde auf ${g.x ? 'vier der fünf Karten' : 'jeder Karte'} ein Ziel erfüllt hat, gewinnt. Partielänge: ${E.LENGTHS[E.lenOf(g)].toLowerCase()}.`, 'v-sieg') + `<div class="minis" style="margin-bottom:14px">${g.players.map(p => who(p.id)).join('')}</div><div class="grid2 g3">${cards}</div>`, null, 'wide');
   },
   market() {
     const r = g.res, me = E.cur(g), pick = !preview && mine() && g.phase === 'resolve' && r && r.type === 'bau' && r.mode === 'wonder' && !r.used;
@@ -10151,7 +10174,7 @@ const SHEETS = {
   rules() {
     show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
 <h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
-<h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
+<h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p><p>Vor der Partie wählst du ihre Länge: kurz, normal oder lang. Sie ändert nur, wie schwer die Ziele sind, zum Beispiel 4, 5 oder 7 Städte. Mit drei Clans dauert eine Partie etwa 8, 14 oder 23 Runden.</p>
 <h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
@@ -10192,6 +10215,8 @@ function syncSetup() {
 const tabsHtml = () => `<div class="seg tabs" role="group" aria-label="Spielart"><button data-do="tab:local" aria-pressed="${tab === 'local'}">Solo / ein Gerät</button><button data-do="tab:online" aria-pressed="${tab === 'online'}">Online</button></div>`;
 const xToggle = () => `<label class="tog"><input type="checkbox" id="xon"${setup.x ? ' checked' : ''}><span><b>Mit Erweiterung Neuland</b><small>Armeen, Nebel und Festungen, Bezirke, Regierungsformen, bis zu 5 Clans. Ohne Haken läuft das Grundspiel.</small></span></label>`;
 const sageToggle = () => `<label class="tog"><input type="checkbox" id="son"${setup.sagen ? ' checked' : ''}><span><b>Mit Clan-Geschichten</b><small>Dreimal in der Partie erlebt jeder Clan ein Kapitel seiner eigenen Geschichte und entscheidet, wie es weitergeht.</small></span></label>`;
+const LEN_TEXT = { 1: 'Leichtere Ziele, etwa 8 Runden.', 2: 'Etwa 14 Runden.', 3: 'Schwerere Ziele, etwa 23 Runden.' };      // Mittelwerte aus Partien mit drei KI-Clans
+const lenSeg = () => `<div class="newrow"><span>Partielänge<small id="lentext">${LEN_TEXT[setup.len]}</small></span><div class="seg" role="group" aria-label="Partielänge">${Object.entries(E.LENGTHS).map(([n, t]) => `<button data-do="laenge:${n}" aria-pressed="${setup.len === +n}">${t}</button>`).join('')}</div></div>`;
 const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">${(setup.x ? [2, 3, 4, 5] : [2, 3, 4]).map(n => `<button data-do="count:${n}" aria-pressed="${n === setup.n}">${n}</button>`).join('')}</div>`;
 const uhrToggle = () => `<label class="tog"><input type="checkbox" id="uon"${setup.uhr ? ' checked' : ''}><span><b>Mit Zug-Countdown</b><small>Wer nicht rechtzeitig fertig wird, für den spielt die KI den Zug zu Ende. Ohne Haken wartet die Partie beliebig lange.</small></span></label>${setup.uhr ? `<div class="newrow"><span>Minuten je Zug</span><div class="seg" role="group" aria-label="Minuten je Zug">${EilandTische.FRISTEN.map(f => `<button data-do="frist:${f}" aria-pressed="${f === setup.frist}">${f / 60}</button>`).join('')}</div></div>` : ''}`;
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
@@ -10214,7 +10239,7 @@ function openSetup() {
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
   show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${lehreTop()}${gallery()}${tabsHtml()}
-${xToggle()}${sageToggle()}
+${xToggle()}${sageToggle()}${lenSeg()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
@@ -10231,7 +10256,7 @@ function gameCard(t, own) {
   const enterable = free && !own && net.be.canWrite;
   const label = here ? (lobby ? 'Zum Tisch' : 'Weiterspielen') : enterable ? (lobby ? 'Mitspielen' : 'Einsteigen') : lobby ? 'Ansehen' : 'Zuschauen';
   const info = lobby ? (free ? `${plural(free, 'Platz', 'Plätze')} frei` : 'voll besetzt, startet gleich') : `Runde ${t.round || 1}${free ? `, ${plural(free, 'Platz', 'Plätze')} frei` : ''}`;
-  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
+  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${E.lenOf(t) !== 2 ? `<span class="tag">${E.LENGTHS[t.len]}</span>` : ''}${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
 }
 function tablesHtml() {
   if (!net.tables) return '<p class="note">Spiele werden geladen …</p>';
@@ -10249,7 +10274,7 @@ function meHtml() {
   return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
-  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
+  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}${lenSeg()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
 function lobbyHtml() {
   const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
   const rows = m.seats.map((s, i) => {
@@ -10260,7 +10285,7 @@ function lobbyHtml() {
     return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b>${me ? ' <small>(du)</small>' : ''}${s.uid === m.host ? ' <small>leitet den Tisch</small>' : ''}</div>${pick}<small>${c.text}</small></div>`;
   }).join('');
   const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein Mitspieler oder eine KI' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
-  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}, ${m.frist ? 'Countdown: ' + fristText(m.frist) : 'ohne Countdown'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
+  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}, Partielänge ${E.LENGTHS[E.lenOf(m)].toLowerCase()}, ${m.frist ? 'Countdown: ' + fristText(m.frist) : 'ohne Countdown'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:12px">${start}<button class="btn big" data-do="leave">Zur Spieleliste</button>${seated ? '<button class="btn big" data-do="quit">Platz aufgeben</button>' : ''}${host && taken.length > 1 ? '<button class="btn big" data-do="dissolve">Tisch auflösen</button>' : ''}</div>`;
 }
 function openOnline() {
@@ -10431,7 +10456,7 @@ const tableOps = {
     });
   },
   logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
-  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0 })).code); }); },
+  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0, len: setup.len })).code); }); },
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
     if (!N.CODE.test(code) || !net.be) return;
@@ -10449,7 +10474,7 @@ const tableOps = {
     return guard(async () => {
       const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
       if (taken.length < 2) return;
-      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x, sagen: true });
+      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x, len: m.len, sagen: true });
       await net.be.act(net.code, { t: 'start', rev: m.rev, state: { s: N.pack(ng), rev: net.srev + 1, by: N.cid } });
     });
   },
@@ -10572,7 +10597,7 @@ function openWer(i) {
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  beginGame({ players, x: setup.x, sagen: setup.sagen }, setup.p.map(pl => pl.ki));
+  beginGame({ players, x: setup.x, len: setup.len, sagen: setup.sagen }, setup.p.map(pl => pl.ki));
 }
 /** Startet eine Partie an diesem Gerät. kis: KI-Stufe je Platz, tut: Stand der Einführung. */
 function beginGame(cfg, kis, tut) {
@@ -10622,6 +10647,11 @@ const DO = {
   flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
+  laenge(n) {
+    setup.len = +n;
+    document.querySelectorAll('#panel [data-do^="laenge:"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.do === 'laenge:' + n));
+    $('lentext').textContent = LEN_TEXT[setup.len];
+  },
   frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
   start: startGame, lehre,

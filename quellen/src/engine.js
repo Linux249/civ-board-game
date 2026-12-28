@@ -352,6 +352,7 @@ function newGame(cfg) {
     towns: [], nats: [], barbs: [], market: {}, disc: {}, victory: [], ev: 0, log: [], queue: [], res: null,
     winner: null, combatLog: null, eventLog: null, seq: 0,
   };
+  g.len = LENGTHS[cfg.len] ? cfg.len : 2;      // Partielänge: bestimmt nur, wie schwer die Siegziele sind
   if (cfg.sagen) { g.sagen = true; g.sageLog = null; }      // Clan-Geschichten nur auf Wunsch; ohne sie ändert sich kein Würfelwurf
   cfg.players.forEach((pc, i) => {
     const c = CLANS[pc.clan];
@@ -379,26 +380,40 @@ function newGame(cfg) {
 }
 
 // ---------- Siegkarten ----------
+/* z: Zielwert je Partielänge (kurz, normal, lang); text und f bekommen den Wert der laufenden Partie.
+   Die Schlüssel tragen noch die Zahlen der normalen Länge. */
+const LENGTHS = { 1: 'Kurz', 2: 'Normal', 3: 'Lang' };
+const lordOf = (g, pid) => g.towns.filter(y => y.lord === pid).length;
+const terrains = (g, pid) => { const n = {}; for (const k of friendlyKeys(g, pid)) if (g.hex[k].town == null) n[g.hex[k].t] = (n[g.hex[k].t] || 0) + 1; return Object.values(n); };
+/** Schritte bis zum zweiten Erreichen von Feld 24: 24 für die erste Runde auf der Scheibe, 9 für die zweite. */
+function techSteps(p) { const n = p.tops || (p.top ? 1 : 0); return !n ? p.tech : n > 1 ? 33 : p.tech === 24 ? 24 : 24 + p.tech - TECH_LOOP + 1; }
 const AGENDA = {
-  cities5: { text: '5 Städte besitzen', f: (g, p) => [cityKeys(g, p.id).length, 5] },
-  mature3: { text: '3 erschlossene Städte besitzen', f: (g, p) => [matureCount(g, p.id), 3] },
-  wonders2: { text: '2 Weltwunder besitzen', f: (g, p) => [wondersOf(g, p.id).length, 2] },
-  era3: { text: '1 Weltwunder der Neuzeit besitzen', f: (g, p) => [wondersOf(g, p.id).filter(w => WONDER[w].era === 3).length, 1] },
-  tech24: { text: 'Feld 24 der Wissensscheibe erreichen', f: (g, p) => [p.top ? 24 : p.tech, 24] },
-  nat2: { text: '2 Naturwunder halten', f: (g, p) => [g.nats.filter(y => y.holder === p.id).length, 2] },
-  towns2: { text: '2 Freie Orte erobert halten', f: (g, p) => [g.towns.filter(y => y.lord === p.id).length, 2] },
-  kills4: { text: '4 Plünderer vertreiben', f: (g, p) => [p.kills, 4] },
-  diplo3: { text: '3 Bündniskarten halten', f: (g, p) => [p.towns.length + p.pacts.length, 3] },
-  res3: { text: '3 verschiedene Rohstoffe im Vorrat', f: (g, p) => [Object.keys(RES).filter(r => p.res[r] > 0 || g.nats.some(y => y.holder === p.id && NATURALS[y.def].res === r)).length, 3] },
-  land18: { text: '18 eigene Felder', f: (g, p) => [friendlyKeys(g, p.id).length, 18] },
-  terr5: { text: 'Eigene Felder auf allen 5 Geländearten', f: (g, p) => [new Set(friendlyKeys(g, p.id).filter(k => g.hex[k].town == null).map(k => g.hex[k].t)).size, 5] },
-  forts2: { text: '2 Festungen halten', f: (g, p) => [fortKeys(g, p.id).length, 2] },
-  forttown: { text: '1 Festung und 1 eroberten Freien Ort halten', f: (g, p) => [Math.min(1, fortKeys(g, p.id).length) + Math.min(1, g.towns.filter(y => y.lord === p.id).length), 2] },
-  explore3: { text: '3 Gebiete im Nebel entdecken', f: (g, p) => [p.explored || 0, 3] },
-  newland6: { text: '6 eigene Felder im Neuland', f: (g, p) => [friendlyKeys(g, p.id).filter(k => g.hex[k].reg != null).length, 6] },
-  dist4: { text: '4 Bezirke besitzen', f: (g, p) => [districtKeys(g, p.id).length, 4] },
-  rich2: { text: '2 Bezirke mit vollem Ertrag (3 Handelsmarker)', f: (g, p) => [districtKeys(g, p.id).filter(k => districtYield(g, k, g.hex[k].dist) >= 3).length, 2] },
+  cities5: { z: [4, 5, 7], text: z => `${z} Städte besitzen`, f: (g, p) => cityKeys(g, p.id).length },
+  mature3: { z: [2, 3, 4], text: z => `${z} erschlossene Städte besitzen`, f: (g, p) => matureCount(g, p.id) },
+  wonders2: { z: [2, 2, 3], text: z => `${z} Weltwunder besitzen`, f: (g, p) => wondersOf(g, p.id).length },
+  // lang: Die Stadt lässt sich immer noch erschließen, auch wenn kein Weltwunder mehr zu haben ist
+  era3: { z: [1, 1, 1], text: (z, len) => ['', '1 Weltwunder der Blütezeit oder Neuzeit besitzen', '1 Weltwunder der Neuzeit besitzen', '1 Weltwunder der Neuzeit in einer erschlossenen Stadt'][len],
+    f: (g, p, z, len) => cityKeys(g, p.id).filter(k => { const w = g.hex[k].city.w; return w && WONDER[w].era >= (len === 1 ? 2 : 3) && (len < 3 || isMature(g, k)); }).length },
+  tech24: { z: [15, 24, 33], text: z => (z === 33 ? 'Feld 24 der Wissensscheibe zweimal erreichen' : `Feld ${z} der Wissensscheibe erreichen`), f: (g, p) => techSteps(p) },
+  nat2: { z: [1, 2, 3], text: z => `${z} Naturwunder halten`, f: (g, p) => g.nats.filter(y => y.holder === p.id).length },
+  towns2: { z: [2, 2, 3], text: z => `${z} Freie Orte erobert halten`, f: (g, p) => lordOf(g, p.id) },
+  kills4: { z: [3, 4, 6], text: z => `${z} Plünderer vertreiben`, f: (g, p) => p.kills },
+  diplo3: { z: [2, 3, 4], text: z => `${z} Bündniskarten halten`, f: (g, p) => p.towns.length + p.pacts.length },
+  res3: { z: [2, 3, 4], text: z => `${z} verschiedene Rohstoffe im Vorrat`, f: (g, p) => Object.keys(RES).filter(r => p.res[r] > 0 || g.nats.some(y => y.holder === p.id && NATURALS[y.def].res === r)).length },
+  land18: { z: [14, 18, 28], text: z => `${z} eigene Felder`, f: (g, p) => friendlyKeys(g, p.id).length },
+  terr5: { z: [4, 5, 10], text: z => (z === 10 ? 'Je 2 eigene Felder auf allen 5 Geländearten' : z === 5 ? 'Eigene Felder auf allen 5 Geländearten' : `Eigene Felder auf ${z} verschiedenen Geländearten`),
+    f: (g, p, z) => terrains(g, p.id).reduce((n, x) => n + Math.min(x, z === 10 ? 2 : 1), 0) },
+  forts2: { z: [1, 2, 3], text: z => `${z} ${z === 1 ? 'Festung' : 'Festungen'} halten`, f: (g, p) => fortKeys(g, p.id).length },
+  forttown: { z: [1, 2, 3], text: z => ['', '1 eroberten Freien Ort halten', '1 Festung und 1 eroberten Freien Ort halten', '2 Festungen und 1 eroberten Freien Ort halten'][z],
+    f: (g, p, z) => Math.min(z - 1, fortKeys(g, p.id).length) + Math.min(1, lordOf(g, p.id)) },
+  explore3: { z: [2, 3, 4], text: z => `${z} Gebiete im Nebel entdecken`, f: (g, p) => p.explored || 0 },
+  newland6: { z: [4, 6, 10], text: z => `${z} eigene Felder im Neuland`, f: (g, p) => friendlyKeys(g, p.id).filter(k => g.hex[k].reg != null).length },
+  dist4: { z: [3, 4, 5], text: z => `${z} Bezirke besitzen`, f: (g, p) => districtKeys(g, p.id).length },
+  rich2: { z: [1, 2, 3], text: z => `${z} ${z === 1 ? 'Bezirk' : 'Bezirke'} mit vollem Ertrag (3 Handelsmarker)`, f: (g, p) => districtKeys(g, p.id).filter(k => districtYield(g, k, g.hex[k].dist) >= 3).length },
 };
+const lenOf = g => (LENGTHS[g.len] ? g.len : 2);      // ältere Partien haben keine Länge und spielen normal
+const goalOf = (g, id) => AGENDA[id].z[lenOf(g) - 1];
+const agendaText = (g, id) => AGENDA[id].text(goalOf(g, id), lenOf(g));
 const VICTORY = [
   { name: 'Blühendes Reich', ag: ['cities5', 'mature3'] },
   { name: 'Ruhm der Baumeister', ag: ['wonders2', 'era3'] },
@@ -410,18 +425,18 @@ const VICTORY = [
   { name: 'Ruf der Ferne', ag: ['explore3', 'newland6'], x: true },
   { name: 'Stadt und Land', ag: ['dist4', 'rich2'], x: true },
 ];
-function agendaProgress(g, pid, agId) { const [have, need] = AGENDA[agId].f(g, P(g, pid)); return { have: Math.min(have, need), need, ok: have >= need }; }
+function agendaProgress(g, pid, agId) { const need = goalOf(g, agId), have = AGENDA[agId].f(g, P(g, pid), need, lenOf(g)); return { have: Math.min(have, need), need, ok: have >= need }; }
 
 function checkAgendas(g) {
   const need = g.need || 3;
   for (const p of g.players) g.victory.forEach((vi, i) => {
     const v = VICTORY[vi], hit = v.ag.find(a => agendaProgress(g, p.id, a).ok);
     if (v.keep) {
-      if (!!hit !== p.done[i]) log(g, p.id, hit ? `erfüllt „${v.name}“: ${AGENDA[hit].text}.` : `erfüllt „${v.name}“ nicht mehr.`);
+      if (!!hit !== p.done[i]) log(g, p.id, hit ? `erfüllt „${v.name}“: ${agendaText(g, hit)}.` : `erfüllt „${v.name}“ nicht mehr.`);
       p.done[i] = !!hit; return;
     }
     if (p.done[i] || !hit) return;
-    p.done[i] = true; log(g, p.id, `erfüllt „${v.name}“: ${AGENDA[hit].text}.`);
+    p.done[i] = true; log(g, p.id, `erfüllt „${v.name}“: ${agendaText(g, hit)}.`);
   });
   const count = p => p.done.filter(Boolean).length;
   const fin = g.players.filter(p => count(p) >= need);
@@ -559,7 +574,7 @@ function advance(g, pid, n) {
   const p = P(g, pid);
   for (let i = 0; i < n; i++) {
     p.tech = p.tech >= 24 ? TECH_LOOP : p.tech + 1;
-    if (p.tech === 24) p.top = true;
+    if (p.tech === 24) { p.tops = (p.tops || (p.top ? 1 : 0)) + 1; p.top = true; }
     if (TECH[p.tech]) g.queue.push({ k: 'upgrade', pid, level: TECH[p.tech] });
   }
 }
@@ -1124,7 +1139,7 @@ function legal(g) {
 
 return {
   DIRS, DIR_NAME, TYPES, X_TYPES, SLOTS_X, TYPE_NAME, TERRAIN, SLOT_TERRAIN, ROMAN, CARDS, CLANS, CATS, RES, CAT_RES, ERA_NAME,
-  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
+  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,

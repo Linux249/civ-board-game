@@ -6,7 +6,7 @@
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm() (Bestenliste, nur beim Server) }
+                    create({x, n, frist, len}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm() (Bestenliste, nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -77,7 +77,7 @@ function unpack(s) {
     for (const r of Object.keys(E.RES)) res[r] = int(p.res && p.res[r], 0, 99, 0);
     const fit = (a, len) => Array.from({ length: len }, (_, j) => hk(arr(a)[j]));
     const q = { id: i, name: str(p.name, 24) || E.CLANS[clan].name, clan, row: rowOk ? p.row.slice() : types.slice(), lvl, tok,
-      tech: int(p.tech, 0, 24, 0), top: p.top === true, res, natUsed: arr(p.natUsed).filter(v => int(v, 0, nats.length - 1, null) != null),
+      tech: int(p.tech, 0, 24, 0), top: p.top === true, ...(p.tops ? { tops: int(p.tops, 1, 99, 1) } : {}), res, natUsed: arr(p.natUsed).filter(v => int(v, 0, nats.length - 1, null) != null),
       car: fit(p.car, E.CARDS.handel[lvl.handel - 1].n), towns: [...new Set(arr(p.towns).filter(v => int(v, 0, towns.length - 1, null) != null))],
       pacts: [...new Set(arr(p.pacts).filter(v => pid(v) != null && v !== i))], kills: int(p.kills, 0, 999, 0),
       done: Array.from({ length: x ? 5 : 3 }, (_, j) => arr(p.done)[j] === true) };
@@ -119,7 +119,7 @@ function unpack(s) {
   const phase = ['choose', 'resolve', 'token', 'upgrade', 'gov', 'sage', 'confirm', 'over'].includes(o.phase) ? o.phase : fail('Phase');
   const ev = o.eventLog, cl = o.combatLog;
   const g = {
-    v: 1, x, types: types.slice(), need: x ? 4 : 3, rng: Number.isInteger(o.rng) ? o.rng : 1, round: int(o.round, 1, 9999, 1), turn: int(o.turn, 0, n - 1, 0), phase,
+    v: 1, x, len: E.lenOf(o), types: types.slice(), need: x ? 4 : 3, rng: Number.isInteger(o.rng) ? o.rng : 1, round: int(o.round, 1, 9999, 1), turn: int(o.turn, 0, n - 1, 0), phase,
     cont: ['resolve', 'confirm', 'afterEvent'].includes(o.cont) ? o.cont : null, locked: o.locked === true, players, hex, R: int(o.R, 1, 9, 5),
     towns, nats, barbs, market, disc, victory, ev: int(o.ev, 0, 99999, 0),
     log: arr(o.log).slice(-80).map(l => ({ r: int(l && l.r, 0, 9999, 0), p: pid(l && l.p), t: str(l && l.t, 400) })),
@@ -166,7 +166,7 @@ function cleanMeta(m) {
     return ki ? Object.assign(seat, { ki }) : seat;
   });
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
-    frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
+    len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
