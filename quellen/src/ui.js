@@ -324,7 +324,7 @@ function hexAction(k) {
     if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || r.left <= 0 || E.districtRoom(g, me.id) <= 0) return null;
     if (h.owner != null || h.nat != null) return Nn(h.nat != null ? 'Auf Naturwundern geht kein Bezirk' : 'Bezirke brauchen ein freies Feld');
     if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
-    return Nn(E.diff(g, me.id, k, true) > r.slot ? `Zu schwierig, du kommst bis ${terrName(r.slot)}` : 'Liegt nicht neben deinem Gebiet');
+    return Nn(E.diff(g, me.id, k, true) > r.slot ? `Zu schwierig, du kommst bis ${terrName(r.slot)}` : 'Liegt nicht neben deiner Stadt');
   }
   if (r.type === 'wehr' && ok) {
     if (r.mode === 'reinforce') return Y('fest', 'Feld befestigen');
@@ -594,7 +594,7 @@ function renderDock() {
     } else if (r.type === 'land') {
       if (!r.mode) { say = 'Landbau: Bezirk anlegen oder Marker befestigen?'; B(`${v('bezirk')}Bezirk anlegen <small>(${r.n})</small>`, 'mode:district', 'pri'); B(`${v('fest')}Befestigen <small>(${r.rein} Marker)</small>`, 'mode:reinforce', 'pri'); B('Nichts tun', 'done'); }
       else if (r.mode === 'district') {
-        say = `Landbau: Tippe ein freies Feld neben deinen Städten oder Markern an, noch ${plural(r.left, 'Bezirk', 'Bezirke')}. <small>Gelände bis ${terrName(r.slot)}. Jede Art baust du nur einmal, insgesamt höchstens doppelt so viele wie Städte.${none ? ' Gerade passt kein Feld.' : ''}</small>`;
+        say = `Landbau: Tippe ein freies Feld neben einer deiner Städte an, noch ${plural(r.left, 'Bezirk', 'Bezirke')}. <small>Gelände bis ${terrName(r.slot)}. Jede Art baust du nur einmal, insgesamt höchstens doppelt so viele wie Städte.${none ? ' Gerade passt kein Feld.' : ''}</small>`;
         if (!r.did) B(v('fest') + 'Lieber befestigen', 'mode:reinforce'); B('Fertig', 'done');
       } else { reinforce('Landbau'); if (!r.did && !r.spent) B(v('bezirk') + 'Lieber Bezirk', 'mode:district'); B('Fertig', 'done'); }
     }
@@ -784,7 +784,7 @@ const cardText = type => ({
   bau: 'Gründe eine Stadt oder errichte ein Weltwunder. Für ein Wunder zählt: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.',
   wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Mit ihrem letzten Schritt kann sie den Nebel lüften. Das bringt 1 Handelsmarker.'
     : 'Greife Plünderer, fremde Marker, Städte oder Freie Orte an, oder befestige eigene Marker. Befestigte Marker schützen sich und ihre Nachbarn.',
-  land: 'Lege einen Bezirk auf ein freies Feld neben deinen Städten oder Markern, oder befestige eigene Marker. Das Feld gehört dann dir. Jede Art baust du nur einmal. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
+  land: 'Lege einen Bezirk auf ein freies Feld neben einer deiner Städte, oder befestige eigene Marker. Das Feld gehört dann dir. Jede Art baust du nur einmal. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
 }[type]);
 function openCard(type) {
   const pid = viewPid(), p = g.players[pid], lvl = p.lvl[type], raw = E.rawSlot(g, p, type), slot = E.slotOf(g, p, type), c = E.cardDef(g, p, type), cap = E.tokenCap(g, pid), i = p.row.indexOf(type), n = p.row.length;
@@ -1123,7 +1123,7 @@ const SHEETS = {
 <li><b>Armeen:</b> Wehr bewegt Armeen statt aus der Ferne anzugreifen. Eine Armee zieht so viele Felder, wie der Platz zeigt, und startet in einer deiner Städte. Betritt sie ein gegnerisches Feld, wird gekämpft. Siegt sie, rückt sie ein; verliert sie, sammelt sie sich im Lager. Eine Armee gibt ihrem Feld +2 Schutz, und Plünderer meiden sie. Im Kampf darfst du für 1 Handelsmarker einmal neu würfeln.</li>
 <li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Armeen und Händler können ihn lüften. Das kostet einen Schritt und ist immer der letzte: Wer 3 Felder weit kommt, zieht bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen und bringt 1 Handelsmarker. Vom Wasser aus geht es nicht.</li>
 <li><b>Festungen:</b> Sie liegen im Neuland und verteidigen sich mit 6. Wer eine einnimmt, besetzt sie als Stadt. Neben Festungen entstehen keine Städte, auf ihnen keine Marker.</li>
-<li><b>Bezirke:</b> Sie werden wie Marker auf freie Felder neben eigene Städte oder Marker gelegt, und das Feld gehört dann dir. Jeder Clan baut jede Art nur einmal, insgesamt höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
+<li><b>Bezirke:</b> Sie kommen auf freie Felder direkt neben eigene Städte, nicht neben Marker. Das Feld gehört dann dir. Jeder Clan baut jede Art nur einmal, insgesamt höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
 <li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>
 <li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag.</li></ul></div>`);
   },

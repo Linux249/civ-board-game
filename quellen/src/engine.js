@@ -475,8 +475,8 @@ function okAttack(g, pid, k) {
   const target = barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid) || (h.town != null && g.towns[h.town].lord !== pid);
   return !!target && nearFriendly(g, pid, k, r.range);
 }
-/** Bezirke werden wie Marker gelegt, nur nicht auf Naturwunder. */
-function okDistrict(g, pid, k, r) { return g.hex[k].nat == null && okCulture(g, pid, k, { reach: r.slot }); }
+/** Bezirke kommen wie Marker auf freie Felder, aber nur direkt neben eigene Städte und nicht auf Naturwunder. */
+function okDistrict(g, pid, k, r) { return g.hex[k].nat == null && okCulture(g, pid, k, { reach: r.slot }) && neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid); }
 /** Bezirksarten, die der Clan noch nicht hat: Jede darf er nur einmal bauen. */
 function districtsLeft(g, pid) { const have = new Set(districtKeys(g, pid).map(k => g.hex[k].dist)); return Object.keys(DISTRICTS).filter(d => !have.has(d)); }
 const districtRoom = (g, pid) => Math.min(districtsLeft(g, pid).length, 2 * cityKeys(g, pid).length - districtKeys(g, pid).length);
