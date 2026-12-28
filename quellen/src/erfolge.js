@@ -3,7 +3,8 @@
    (Online-Partien); build.py setzt sie dort vor tische.js.
 
    Bilanz einer Person: { id, name, at, p: Partien, s: Siege, g: dabei besiegte Gegner, k: erfüllte Siegkarten,
-     serie, lang: längste Siegesserie, clans: { clan: [Partien, Siege] }, max: { erfolg: Bestwert }, erf: { erfolg: Zeitpunkt } }
+     serie, lang: längste Siegesserie, clans: { clan: [Partien, Siege] }, max: { erfolg: Bestwert }, erf: { erfolg: Zeitpunkt },
+     teil: { 'JJJJ-MM': { länge: [p, s, g, k] } }, dieselben Zahlen je Monat und Partielänge (1 kurz, 2 normal, 3 lang, 0 unbekannt) }
    Der Ruhm wird immer aus der Bilanz berechnet und nie gespeichert, die Formel lässt sich also später ändern. */
 const EilandRuhm = (() => {
 'use strict';
@@ -42,18 +43,54 @@ const NACH = Object.fromEntries(ERFOLGE.map(e => [e.id, e]));
 const zahl = (v, hi = 1e6) => (Number.isInteger(v) && v >= 0 ? Math.min(v, hi) : 0);
 const zeit = v => (Number.isFinite(v) && v > 0 ? v : 0);
 const obj = v => (v && typeof v === 'object' ? v : {});
+
+// ---------- Monate und Partielängen ----------
+const FELDER = ['p', 's', 'g', 'k'], MONAT = /^20\d\d-(0[1-9]|1[0-2])$/;
+const uhrzeit = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit' });
+/** Der Monat zu einem Zeitpunkt, für alle nach deutscher Zeit: 'JJJJ-MM'. */
+function monat(at) { const t = Object.fromEntries(uhrzeit.formatToParts(at).map(x => [x.type, x.value])); return `${t.year}-${t.month}`; }
+/* Bis hierher gab es nur Partien normaler Länge. Und alle Bilanzen ohne „teil“ begannen im Dezember 2026. */
+const LAENGEN_AB = Date.parse('2026-12-28T20:11:46Z'), ERSTER = '2026-12';
+/** Ordnet eine Bilanz ohne „teil“ ein, so weit es sicher ist; andere: schon bekannte Anteile [länge, [p, s, g, k]], der Rest ist dann normal. */
+function altesTeil(o, andere) {
+  const sum = FELDER.map(k => zahl(o[k])), at = zeit(o.at);
+  if (!sum[0] || monat(at) !== ERSTER) return {};
+  const m = {};
+  for (const [len, w] of andere || []) { const a = m[len] || (m[len] = [0, 0, 0, 0]); w.forEach((x, i) => { x = Math.min(x, sum[i]); a[i] += x; sum[i] -= x; }); }
+  if (sum[0]) m[andere || at < LAENGEN_AB ? 2 : 0] = sum;
+  return { [ERSTER]: m };
+}
+function teile(o) {
+  if (!o.teil) return altesTeil(o);
+  const t = {};
+  for (const m of Object.keys(obj(o.teil)).filter(k => MONAT.test(k)).sort().slice(-240)) for (const len of [0, 1, 2, 3]) {
+    const w = obj(o.teil[m])[len];
+    if (Array.isArray(w) && zahl(w[0])) (t[m] || (t[m] = {}))[len] = FELDER.map((_, i) => zahl(w[i]));
+  }
+  return t;
+}
+/** Die Zahlen { p, s, g, k } für einen Monat und eine Länge; ohne Angabe über alle. */
+function sicht(b, mon, len) {
+  if (!mon && !len) return { p: b.p, s: b.s, g: b.g, k: b.k };
+  const r = { p: 0, s: 0, g: 0, k: 0 };
+  for (const m of mon ? [mon] : Object.keys(b.teil)) for (const l of len ? [len] : [0, 1, 2, 3]) { const w = obj(b.teil[m])[l]; if (w) FELDER.forEach((k, i) => { r[k] += w[i]; }); }
+  return r;
+}
+/** Alle Monate, in denen jemand gespielt hat, dazu der laufende; der neueste zuerst. */
+const monate = (list, now) => [...new Set([monat(now), ...list.flatMap(b => Object.keys(b.teil))])].sort().reverse();
 /** Bringt eine Bilanz aus Speicher oder Netz in eine verlässliche Form; eine fehlende ergibt eine leere. */
 function bilanz(o, id, name) {
   o = obj(o);
-  const b = { id: String(id != null ? id : o.id || '').slice(0, 80), name: String(name != null ? name : o.name || '').slice(0, 18), at: zeit(o.at), clans: {}, max: {}, erf: {} };
+  const b = { id: String(id != null ? id : o.id || '').slice(0, 80), name: String(name != null ? name : o.name || '').slice(0, 18), at: zeit(o.at), clans: {}, max: {}, erf: {}, teil: teile(o) };
   for (const k of ['p', 's', 'g', 'k', 'serie', 'lang']) b[k] = zahl(o[k]);
   for (const c of CLANS) { const v = obj(o.clans)[c]; if (Array.isArray(v)) b.clans[c] = [zahl(v[0]), zahl(v[1])]; }
   for (const e of ERFOLGE) { const m = zahl(obj(o.max)[e.id]), t = zeit(obj(o.erf)[e.id]); if (m) b.max[e.id] = m; if (t) b.erf[e.id] = t; }
   return b;
 }
-/** 3 Ruhm je besiegtem Gegner, dazu 1 je erfüllter Siegkarte. */
+/** 3 Ruhm je besiegtem Gegner, dazu 1 je erfüllter Siegkarte. Gilt für eine Bilanz wie für eine sicht(). */
 const ruhm = b => 3 * b.g + b.k;
-const ordnen = list => list.sort((a, b) => ruhm(b) - ruhm(a) || b.s - a.s || a.p - b.p || a.at - b.at);
+/** Rangliste für einen Monat und eine Länge: nur wer dort gespielt hat, die Besten zuerst. */
+const ordnen = (list, mon, len) => list.map(b => [b, sicht(b, mon, len)]).filter(([, x]) => x.p > 0 || (!mon && !len)).sort(([a, x], [b, y]) => ruhm(y) - ruhm(x) || y.s - x.s || x.p - y.p || a.at - b.at).map(([b]) => b);
 
 /** Ist das ein lesbarer Endstand? */
 function zuEnde(g) {
@@ -65,7 +102,7 @@ function fakten(g, i, gegner) {
   const st = obj(g.stat), q = obj(Array.isArray(st.p) && st.p[i]), rows = (Array.isArray(st.rows) ? st.rows : []).filter(r => r && Array.isArray(r.v) && Array.isArray(r.v[i]));
   const last = rows.length ? rows[rows.length - 1].v[i] : [], mid = rows.length > 3 ? rows[rows.length >> 1].v : null, wuerfe = zahl(q.rolls);
   return {
-    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, kurz: g.len === 1, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
+    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, kurz: g.len === 1, len: [1, 2, 3].includes(g.len) ? g.len : 2, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
     knapp: g.players.some((o, j) => j !== i && karten(o) >= need - 1),
     hinten: !!mid && mid.some((v, j) => j !== i && Array.isArray(v) && zahl(v[VERLAUF.sieg]) > zahl(mid[i][VERLAUF.sieg])),
     chronik: rows.length > 0 && st.from === 1, angriffe: zahl(q.won) + zahl(q.lost), gewonnen: zahl(q.won, 9999), abgewehrt: zahl(q.held, 9999),
@@ -76,6 +113,8 @@ function fakten(g, i, gegner) {
 /** Trägt eine Partie in die Bilanz ein. Liefert den Ruhm dieser Partie und die neuen Erfolge. */
 function verbuche(b, f, now, geraet) {
   const vorher = ruhm(b), c = b.clans[f.clan] || (b.clans[f.clan] = [0, 0]), neu = [];
+  const mon = monat(now), t = b.teil[mon] || (b.teil[mon] = {}), w = t[f.len] || (t[f.len] = [0, 0, 0, 0]);
+  [1, ja(f.sieg), f.sieg ? f.gegner : 0, f.karten].forEach((x, i) => { w[i] += x; });
   b.at = now; b.p++; b.k += f.karten; c[0]++;
   if (f.sieg) { b.s++; b.g += f.gegner; c[1]++; b.serie++; b.lang = Math.max(b.lang, b.serie); } else b.serie = 0;
   for (const e of ERFOLGE) {
@@ -89,6 +128,6 @@ function verbuche(b, f, now, geraet) {
 /** Prüft ein Ergebnis je Platz, wie es am Tisch hängt: [{ seat, plus, neu }]. */
 const ergebnis = a => (Array.isArray(a) ? a : []).slice(0, 5).filter(r => r && Number.isInteger(r.seat) && r.seat >= 0 && r.seat < 5).map(r => ({ seat: r.seat, plus: zahl(r.plus, 999), neu: (Array.isArray(r.neu) ? r.neu : []).filter(id => typeof id === 'string' && Object.hasOwn(NACH, id)).slice(0, ERFOLGE.length) }));
 
-return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis };
+return { ERFOLGE, NACH, MONAT, bilanz, altesTeil, ruhm, sicht, monat, monate, ordnen, zuEnde, fakten, verbuche, ergebnis };
 })();
 if (typeof module !== 'undefined') module.exports = EilandRuhm;

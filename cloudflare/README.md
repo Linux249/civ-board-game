@@ -27,6 +27,8 @@ npx wrangler dev          # http://localhost:8787, läuft in der Cloudflare-Lauf
 | --- | --- |
 | `public/index.html` | die Seite: Spiel, Regeln und Oberfläche in einer Datei |
 | `src/worker.js` | Worker und Durable Object `Tables` |
+| `src/push.js` | Push-Nachrichten (erzeugt aus `quellen/src/push.js`); den Schlüssel dafür legt das Durable Object selbst an |
+| `public/sw.js`, Manifest, Icons | Anzeige der Nachrichten und Installation auf dem Home-Bildschirm (aus `quellen/app/`) |
 | `src/tische.js` | Regeln für Namen und Tische (erzeugt aus `quellen/src/tische.js`) |
 | `wrangler.jsonc` | Konfiguration: statische Dateien, Bindung `TABLES`, SQLite-Ablage |
 

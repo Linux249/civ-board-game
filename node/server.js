@@ -7,7 +7,7 @@
      POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
-     GET    /api/ruhm                   Bestenliste: { n, top, ich }
+     GET    /api/ruhm[/MONAT[/LÄNGE]]   Bestenliste: { n, top, ich, monate }; MONAT: JJJJ-MM oder alle, LÄNGE: 1 bis 3
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n, frist, len }: Tisch eröffnen; len: Partielänge 1 bis 3; frist: Sekunden je Zug, 0 ohne Countdown
@@ -91,7 +91,7 @@ const db = {
   ruhm: id => (ruhm.has(id) ? ruhm.get(id).b : null),
   ruhmByToken(t) { for (const r of ruhm.values()) if (r.token === t) return r.b; return null; },
   ruhmAlle: () => [...ruhm.values()].map(r => r.b),
-  saveRuhm(b, token) { ruhm.set(b.id, { b, token }); ruhmDirty = true; },
+  saveRuhm(b, token) { ruhm.set(b.id, { b, token: token === undefined && ruhm.has(b.id) ? ruhm.get(b.id).token : token }); ruhmDirty = true; },
   dropRuhm(id) { if (ruhm.delete(id)) ruhmDirty = true; },
   geheim: k => push.geheim[k] || null, setzeGeheim(k, v) { push.geheim[k] = v; pushDirty = true; },
   abos: uid => Object.values(push.abos).filter(a => a.uid === uid), saveAbo(a) { push.abos[a.endpoint] = a; pushDirty = true; }, dropAbo(e) { delete push.abos[e]; pushDirty = true; },
