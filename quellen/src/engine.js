@@ -382,7 +382,7 @@ function newGame(cfg) {
 const AGENDA = {
   cities5: { text: '5 Städte besitzen', f: (g, p) => [cityKeys(g, p.id).length, 5] },
   mature3: { text: '3 erschlossene Städte besitzen', f: (g, p) => [matureCount(g, p.id), 3] },
-  wonders3: { text: '3 Weltwunder besitzen', f: (g, p) => [wondersOf(g, p.id).length, 3] },
+  wonders2: { text: '2 Weltwunder besitzen', f: (g, p) => [wondersOf(g, p.id).length, 2] },
   era3: { text: '1 Weltwunder der Neuzeit besitzen', f: (g, p) => [wondersOf(g, p.id).filter(w => WONDER[w].era === 3).length, 1] },
   tech24: { text: 'Feld 24 der Wissensscheibe erreichen', f: (g, p) => [p.top ? 24 : p.tech, 24] },
   nat2: { text: '2 Naturwunder halten', f: (g, p) => [g.nats.filter(y => y.holder === p.id).length, 2] },
@@ -401,7 +401,7 @@ const AGENDA = {
 };
 const VICTORY = [
   { name: 'Blühendes Reich', ag: ['cities5', 'mature3'] },
-  { name: 'Ruhm der Baumeister', ag: ['wonders3', 'era3'] },
+  { name: 'Ruhm der Baumeister', ag: ['wonders2', 'era3'] },
   { name: 'Licht der Erkenntnis', ag: ['tech24', 'nat2'] },
   { name: 'Eiserne Hand', ag: ['towns2', 'kills4'] },
   { name: 'Weites Netz', ag: ['diplo3', 'res3'] },

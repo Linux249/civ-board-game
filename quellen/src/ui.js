@@ -1052,7 +1052,7 @@ function openOver() {
   const n = g.players[g.winner].done.filter(Boolean).length;
   show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
 }
-const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders3: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', rich2: 'bezirk' };
+const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders2: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', rich2: 'bezirk' };
 /** Spielstand: Rangliste, nächste Ereignisse und Wege zu den Einzelheiten. */
 function openStand() {
   if (preview) return;

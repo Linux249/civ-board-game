@@ -68,7 +68,7 @@ function ripe(g, k) {
 const PROG = {
   cities5: (g, p, a) => a.cities.length / 5,
   mature3: (g, p, a) => a.ripe.slice(0, 3).reduce((x, y) => x + (y === 1 ? 1 : y * 0.7), 0) / 3,
-  wonders3: (g, p, a) => a.wonders.length / 3,
+  wonders2: (g, p, a) => a.wonders.length / 2,
   era3: (g, p, a) => (a.wonders.some(w => E.WONDER[w].era === 3) ? 1 : 0.25 * Math.max(...E.CATS.map(c => (g.market[c].length ? 3 - g.market[c].length : 0))) + 0.08 * (p.lvl.bau - 1)),
   tech24: (g, p) => (p.top ? 1 : p.tech / 24),
   nat2: (g, p, a) => a.nats / 2,
@@ -114,7 +114,7 @@ function weights(g, p) {
   if (has('tech24')) o.wissen += p.top ? 0 : 0.45;
   if (has('diplo3')) o.handel += 0.35;
   if (has('explore3')) o.handel += 0.2;
-  if (has('wonders3', 'era3')) o.bau += 0.45;
+  if (has('wonders2', 'era3')) o.bau += 0.45;
   if (has('cities5')) o.bau += 0.2;
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
   if (has('dist4', 'rich2')) o.land += 0.5;
