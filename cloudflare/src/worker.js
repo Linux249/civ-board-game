@@ -8,7 +8,7 @@
      POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
-     GET    /api/ruhm                   Bestenliste: { n, top, ich }
+     GET    /api/ruhm[/MONAT[/LÄNGE]]   Bestenliste: { n, top, ich, monate }; MONAT: JJJJ-MM oder alle, LÄNGE: 1 bis 3
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n, frist, len }: Tisch eröffnen; len: Partielänge 1 bis 3; frist: Sekunden je Zug, 0 ohne Countdown
@@ -60,7 +60,7 @@ export class Tables extends DurableObject {
       ruhm: id => bilanz(one('SELECT daten FROM ruhm WHERE id = ?', id)),
       ruhmByToken: t => bilanz(one('SELECT daten FROM ruhm WHERE token = ?', t)),
       ruhmAlle: () => all('SELECT daten FROM ruhm').map(bilanz),
-      saveRuhm: (b, token) => { all('INSERT OR REPLACE INTO ruhm (id, token, daten) VALUES (?, ?, ?)', b.id, token, JSON.stringify(b)); },
+      saveRuhm: (b, token) => { if (token === undefined) all('UPDATE ruhm SET daten = ? WHERE id = ?', JSON.stringify(b), b.id); else all('INSERT OR REPLACE INTO ruhm (id, token, daten) VALUES (?, ?, ?)', b.id, token, JSON.stringify(b)); },
       dropRuhm: id => { all('DELETE FROM ruhm WHERE id = ?', id); },
     };
   }

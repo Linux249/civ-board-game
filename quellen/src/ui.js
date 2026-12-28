@@ -1094,7 +1094,7 @@ const SHEETS = {
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
   stats: openStats, sage: openSage,
-  ruhm() { halle.ort = null; openHalle(); },
+  ruhm() { halle.ort = halle.mon = null; halle.len = 0; openHalle(); },
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
@@ -1465,7 +1465,7 @@ const DO = {
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
   lore(a) { const [from, k] = a.split('.'); openClan(k, from); },
   metric(m) { metric = m; const y = $('panel').scrollTop; SHEETS.stats(); $('panel').scrollTop = y; },
-  ruhm(ort) { openHalle(ort === 'zurueck' ? halle.ort : ort); }, wer(i) { openWer(+i); },
+  ruhm(ort) { if (ort === 'zurueck') zeigeHalle(); else openHalle(ort); }, rmonat(m) { filterHalle({ mon: m || null }); }, rlen(n) { filterHalle({ len: +n }); }, wer(i) { openWer(+i); },
   back() { hide(); },
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;

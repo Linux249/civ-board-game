@@ -655,6 +655,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #sheet[data-uhr]::before{content:attr(data-uhr);position:absolute;z-index:1;top:8px;left:50%;transform:translateX(-50%);background:var(--deep);border-radius:10px;padding:6px 12px;font:800 18px/1 var(--body);font-variant-numeric:tabular-nums}
 #sheet[data-uhr].knapp::before{background:var(--blood);color:var(--deep)}
 .newrow>span small{display:block;color:var(--mist);font-size:13px;font-weight:500}
+.rfilter{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.rfilter .seg{flex:1 1 auto;grid-auto-columns:auto}
+.rfilter .seg button{padding:7px 10px;font-size:14.5px}
+.rmonat{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
+.rmonat b{font:700 22px/1.1 var(--display);min-width:170px;text-align:center}
+.rmonat .btn{font-size:22px;min-width:44px;padding:6px 12px 8px}
 
 </style>
 </head>
@@ -2947,7 +2953,8 @@ return { start, sieh, merke, schalte, dialog, zeige, wahl, KLANG, WEISEN, bild, 
    (Online-Partien); build.py setzt sie dort vor tische.js.
 
    Bilanz einer Person: { id, name, at, p: Partien, s: Siege, g: dabei besiegte Gegner, k: erfüllte Siegkarten,
-     serie, lang: längste Siegesserie, clans: { clan: [Partien, Siege] }, max: { erfolg: Bestwert }, erf: { erfolg: Zeitpunkt } }
+     serie, lang: längste Siegesserie, clans: { clan: [Partien, Siege] }, max: { erfolg: Bestwert }, erf: { erfolg: Zeitpunkt },
+     teil: { 'JJJJ-MM': { länge: [p, s, g, k] } }, dieselben Zahlen je Monat und Partielänge (1 kurz, 2 normal, 3 lang, 0 unbekannt) }
    Der Ruhm wird immer aus der Bilanz berechnet und nie gespeichert, die Formel lässt sich also später ändern. */
 const EilandRuhm = (() => {
 'use strict';
@@ -2986,18 +2993,54 @@ const NACH = Object.fromEntries(ERFOLGE.map(e => [e.id, e]));
 const zahl = (v, hi = 1e6) => (Number.isInteger(v) && v >= 0 ? Math.min(v, hi) : 0);
 const zeit = v => (Number.isFinite(v) && v > 0 ? v : 0);
 const obj = v => (v && typeof v === 'object' ? v : {});
+
+// ---------- Monate und Partielängen ----------
+const FELDER = ['p', 's', 'g', 'k'], MONAT = /^20\d\d-(0[1-9]|1[0-2])$/;
+const uhrzeit = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit' });
+/** Der Monat zu einem Zeitpunkt, für alle nach deutscher Zeit: 'JJJJ-MM'. */
+function monat(at) { const t = Object.fromEntries(uhrzeit.formatToParts(at).map(x => [x.type, x.value])); return `${t.year}-${t.month}`; }
+/* Bis hierher gab es nur Partien normaler Länge. Und alle Bilanzen ohne „teil“ begannen im Dezember 2026. */
+const LAENGEN_AB = Date.parse('2026-12-28T20:11:46Z'), ERSTER = '2026-12';
+/** Ordnet eine Bilanz ohne „teil“ ein, so weit es sicher ist; andere: schon bekannte Anteile [länge, [p, s, g, k]], der Rest ist dann normal. */
+function altesTeil(o, andere) {
+  const sum = FELDER.map(k => zahl(o[k])), at = zeit(o.at);
+  if (!sum[0] || monat(at) !== ERSTER) return {};
+  const m = {};
+  for (const [len, w] of andere || []) { const a = m[len] || (m[len] = [0, 0, 0, 0]); w.forEach((x, i) => { x = Math.min(x, sum[i]); a[i] += x; sum[i] -= x; }); }
+  if (sum[0]) m[andere || at < LAENGEN_AB ? 2 : 0] = sum;
+  return { [ERSTER]: m };
+}
+function teile(o) {
+  if (!o.teil) return altesTeil(o);
+  const t = {};
+  for (const m of Object.keys(obj(o.teil)).filter(k => MONAT.test(k)).sort().slice(-240)) for (const len of [0, 1, 2, 3]) {
+    const w = obj(o.teil[m])[len];
+    if (Array.isArray(w) && zahl(w[0])) (t[m] || (t[m] = {}))[len] = FELDER.map((_, i) => zahl(w[i]));
+  }
+  return t;
+}
+/** Die Zahlen { p, s, g, k } für einen Monat und eine Länge; ohne Angabe über alle. */
+function sicht(b, mon, len) {
+  if (!mon && !len) return { p: b.p, s: b.s, g: b.g, k: b.k };
+  const r = { p: 0, s: 0, g: 0, k: 0 };
+  for (const m of mon ? [mon] : Object.keys(b.teil)) for (const l of len ? [len] : [0, 1, 2, 3]) { const w = obj(b.teil[m])[l]; if (w) FELDER.forEach((k, i) => { r[k] += w[i]; }); }
+  return r;
+}
+/** Alle Monate, in denen jemand gespielt hat, dazu der laufende; der neueste zuerst. */
+const monate = (list, now) => [...new Set([monat(now), ...list.flatMap(b => Object.keys(b.teil))])].sort().reverse();
 /** Bringt eine Bilanz aus Speicher oder Netz in eine verlässliche Form; eine fehlende ergibt eine leere. */
 function bilanz(o, id, name) {
   o = obj(o);
-  const b = { id: String(id != null ? id : o.id || '').slice(0, 80), name: String(name != null ? name : o.name || '').slice(0, 18), at: zeit(o.at), clans: {}, max: {}, erf: {} };
+  const b = { id: String(id != null ? id : o.id || '').slice(0, 80), name: String(name != null ? name : o.name || '').slice(0, 18), at: zeit(o.at), clans: {}, max: {}, erf: {}, teil: teile(o) };
   for (const k of ['p', 's', 'g', 'k', 'serie', 'lang']) b[k] = zahl(o[k]);
   for (const c of CLANS) { const v = obj(o.clans)[c]; if (Array.isArray(v)) b.clans[c] = [zahl(v[0]), zahl(v[1])]; }
   for (const e of ERFOLGE) { const m = zahl(obj(o.max)[e.id]), t = zeit(obj(o.erf)[e.id]); if (m) b.max[e.id] = m; if (t) b.erf[e.id] = t; }
   return b;
 }
-/** 3 Ruhm je besiegtem Gegner, dazu 1 je erfüllter Siegkarte. */
+/** 3 Ruhm je besiegtem Gegner, dazu 1 je erfüllter Siegkarte. Gilt für eine Bilanz wie für eine sicht(). */
 const ruhm = b => 3 * b.g + b.k;
-const ordnen = list => list.sort((a, b) => ruhm(b) - ruhm(a) || b.s - a.s || a.p - b.p || a.at - b.at);
+/** Rangliste für einen Monat und eine Länge: nur wer dort gespielt hat, die Besten zuerst. */
+const ordnen = (list, mon, len) => list.map(b => [b, sicht(b, mon, len)]).filter(([, x]) => x.p > 0 || (!mon && !len)).sort(([a, x], [b, y]) => ruhm(y) - ruhm(x) || y.s - x.s || x.p - y.p || a.at - b.at).map(([b]) => b);
 
 /** Ist das ein lesbarer Endstand? */
 function zuEnde(g) {
@@ -3009,7 +3052,7 @@ function fakten(g, i, gegner) {
   const st = obj(g.stat), q = obj(Array.isArray(st.p) && st.p[i]), rows = (Array.isArray(st.rows) ? st.rows : []).filter(r => r && Array.isArray(r.v) && Array.isArray(r.v[i]));
   const last = rows.length ? rows[rows.length - 1].v[i] : [], mid = rows.length > 3 ? rows[rows.length >> 1].v : null, wuerfe = zahl(q.rolls);
   return {
-    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, kurz: g.len === 1, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
+    clan: CLANS.includes(p.clan) ? p.clan : CLANS[0], sieg: g.winner === i, gegner, x: g.x === true, kurz: g.len === 1, len: [1, 2, 3].includes(g.len) ? g.len : 2, runden: zahl(g.round, 9999), karten: karten(p), schwer: false, lehre: false,      // die letzten beiden trägt nur die Seite nach
     knapp: g.players.some((o, j) => j !== i && karten(o) >= need - 1),
     hinten: !!mid && mid.some((v, j) => j !== i && Array.isArray(v) && zahl(v[VERLAUF.sieg]) > zahl(mid[i][VERLAUF.sieg])),
     chronik: rows.length > 0 && st.from === 1, angriffe: zahl(q.won) + zahl(q.lost), gewonnen: zahl(q.won, 9999), abgewehrt: zahl(q.held, 9999),
@@ -3020,6 +3063,8 @@ function fakten(g, i, gegner) {
 /** Trägt eine Partie in die Bilanz ein. Liefert den Ruhm dieser Partie und die neuen Erfolge. */
 function verbuche(b, f, now, geraet) {
   const vorher = ruhm(b), c = b.clans[f.clan] || (b.clans[f.clan] = [0, 0]), neu = [];
+  const mon = monat(now), t = b.teil[mon] || (b.teil[mon] = {}), w = t[f.len] || (t[f.len] = [0, 0, 0, 0]);
+  [1, ja(f.sieg), f.sieg ? f.gegner : 0, f.karten].forEach((x, i) => { w[i] += x; });
   b.at = now; b.p++; b.k += f.karten; c[0]++;
   if (f.sieg) { b.s++; b.g += f.gegner; c[1]++; b.serie++; b.lang = Math.max(b.lang, b.serie); } else b.serie = 0;
   for (const e of ERFOLGE) {
@@ -3033,7 +3078,7 @@ function verbuche(b, f, now, geraet) {
 /** Prüft ein Ergebnis je Platz, wie es am Tisch hängt: [{ seat, plus, neu }]. */
 const ergebnis = a => (Array.isArray(a) ? a : []).slice(0, 5).filter(r => r && Number.isInteger(r.seat) && r.seat >= 0 && r.seat < 5).map(r => ({ seat: r.seat, plus: zahl(r.plus, 999), neu: (Array.isArray(r.neu) ? r.neu : []).filter(id => typeof id === 'string' && Object.hasOwn(NACH, id)).slice(0, ERFOLGE.length) }));
 
-return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis };
+return { ERFOLGE, NACH, MONAT, bilanz, altesTeil, ruhm, sicht, monat, monate, ordnen, zuEnde, fakten, verbuche, ergebnis };
 })();
 /* Eiland – Tischregeln: Anmeldung mit Benutzername und Passwort, Plätze, eine Partie pro Person.
    Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
@@ -3260,6 +3305,7 @@ function werten(db, meta, text, now) {
   if (!R.zuEnde(g) || g.players.length !== meta.seats.length) return null;
   const leute = [...new Set(meta.seats.filter(s => s && s.uid !== FREI && !s.ki).map(s => s.uid))];
   if (leute.length < 2) return null;
+  if ([1, 2, 3].includes(meta.len)) g.len = meta.len;      // die Länge legt der Tisch fest
   return leute.map(uid => {
     const w = meta.seats[g.winner], seat = w && w.uid === uid ? g.winner : meta.seats.findIndex(s => s && s.uid === uid);      // wer mehrere Plätze führt, zählt einmal
     const old = db.ruhm(uid), u = db.user(uid), b = R.bilanz(old, uid, meta.seats[seat].name);
@@ -3269,10 +3315,26 @@ function werten(db, meta, text, now) {
     return { seat, plus: r.plus, neu: r.neu };
   });
 }
-/** Die Besten und, wenn angemeldet, der eigene Platz. */
-function bestenliste(db, uid) {
-  const all = R.ordnen(db.ruhmAlle().map(b => R.bilanz(b))), i = all.findIndex(b => b.id === uid);
-  return { n: all.length, top: all.slice(0, TOP), ich: i < 0 ? null : { platz: i + 1, b: all[i] } };
+/** Die Besten eines Monats und einer Länge (ohne Angabe über alles) und, wenn angemeldet, der eigene Platz; platz 0: hier noch ohne Partie. */
+function bestenliste(db, uid, mon, len, now) {
+  const alle = db.ruhmAlle().map(b => R.bilanz(b)), list = R.ordnen(alle, mon, len), ich = alle.find(b => b.id === uid);
+  return { n: list.length, top: list.slice(0, TOP), ich: ich ? { platz: list.indexOf(ich) + 1, b: ich } : null, monate: R.monate(alle, now) };
+}
+/** Bilanzen aus der Zeit vor den Ranglisten je Monat und Länge: Welche Partien kurz oder lang waren, steht noch an den beendeten Tischen.
+    Läuft einmal, bevor diese Tische ablaufen. */
+const nachgetragen = new WeakSet();
+function nachtragen(db) {
+  if (nachgetragen.has(db)) return;
+  nachgetragen.add(db);
+  const alte = db.ruhmAlle().filter(b => !b.teil);
+  if (!alte.length) return;
+  const andere = {};
+  for (const m of db.metas()) if (m.status === 'over' && (m.len === 1 || m.len === 3) && Array.isArray(m.ruhm)) {
+    let g = null; try { g = JSON.parse(db.table(m.code).state.s); } catch (_) {}
+    if (!R.zuEnde(g) || g.players.length !== m.seats.length) continue;
+    for (const r of m.ruhm) { const s = m.seats[r.seat], k = R.fakten(g, r.seat, 0).karten, sieg = g.winner === r.seat; if (s) (andere[s.uid] || (andere[s.uid] = [])).push([m.len, [1, sieg ? 1 : 0, sieg ? Math.max(0, Math.round((r.plus - k) / 3)) : 0, k]]); }
+  }
+  for (const b of alte) db.saveRuhm(Object.assign(b, { teil: R.altesTeil(b, andere[b.id] || []) }));
 }
 /** Neues Konto unter einem früheren Namen: Die Bilanz zieht mit, wenn der alte Schlüssel beweist, dass es dieselbe Person ist. */
 function umziehen(db, b, u) {
@@ -3283,7 +3345,7 @@ function umziehen(db, b, u) {
 // ---------- Anfragen an den Server ----------
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
    db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
-         ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token), dropRuhm(id) }
+         ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token) (ohne token bleibt der alte), dropRuhm(id) }
    Nur das Passwort wird vorab gerechnet. route() läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
 async function handle(db, req) {
@@ -3291,6 +3353,7 @@ async function handle(db, req) {
   catch (e) { if (!e || !e.code) throw e; return { status: HTTP[e.code] || 400, body: Object.assign({ error: e.code, text: e.message }, e.extra) }; }
 }
 function route(db, { method, parts, body, token, now, probe }) {
+  try { nachtragen(db); } catch (e) { console.error('Bestenliste nicht nachgetragen:', e); }
   const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
   if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
   const user = () => found || fail('anmelden', 'Bitte melde dich an.');
@@ -3338,7 +3401,12 @@ function route(db, { method, parts, body, token, now, probe }) {
     }
     return { status: 405, body: { error: 'methode' } };
   }
-  if (parts[0] === 'ruhm') return method === 'GET' ? { status: 200, body: bestenliste(db, found && found.id) } : { status: 405, body: { error: 'methode' } };
+  if (parts[0] === 'ruhm') {      // ruhm[/JJJJ-MM oder alle[/länge]]
+    if (method !== 'GET') return { status: 405, body: { error: 'methode' } };
+    const mon = parts[1] && parts[1] !== 'alle' ? parts[1] : null, len = +parts[2] || 0;
+    if ((mon && !R.MONAT.test(mon)) || ![0, 1, 2, 3].includes(len)) fail('eingabe', 'Diese Rangliste gibt es nicht.');
+    return { status: 200, body: bestenliste(db, found && found.id, mon, len, now) };
+  }
   if (parts[0] !== 'tables') return { status: 404, body: { error: 'unbekannt' } };
 
   const code = parts[1];
@@ -3392,7 +3460,7 @@ return { CODE, CLANS, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey,
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm() (Bestenliste, nur beim Server) }
+                    create({x, n, frist, len}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -3701,7 +3769,7 @@ async function serverBackend() {
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
-    ruhm() { return req('GET', '/ruhm'); },
+    ruhm(mon, len) { return req('GET', `/ruhm/${mon || 'alle'}/${len || 0}`); },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
     async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); return true; } catch (e) { if (e.code !== 'stand') throw e; return false; } },
@@ -10162,7 +10230,7 @@ const SHEETS = {
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
   stats: openStats, sage: openSage,
-  ruhm() { halle.ort = null; openHalle(); },
+  ruhm() { halle.ort = halle.mon = null; halle.len = 0; openHalle(); },
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
@@ -10495,10 +10563,10 @@ async function settle() {
 }
 // ---------- Ruhmeshalle: Bestenliste und Erfolge ----------
 /* build.py setzt diese Datei in ui.js ein, sie benutzt also dessen Helfer. Gezählt wird in erfolge.js.
-   Partien an diesem Gerät stehen im Browser (HALLE), Online-Partien auf dem Server (net.be.ruhm()). */
+   Partien an diesem Gerät stehen im Browser (HALLE), Online-Partien auf dem Server (net.be.ruhm(monat, länge)). */
 const R = EilandRuhm, HALLE = 'eiland.ruhm.v1', HALLE_MAX = 40;
-const halle = { ort: null, netz: null, fehler: false, lauf: 0 };
-const geraet = () => { try { const o = JSON.parse(store.get(HALLE) || '[]'); return R.ordnen((Array.isArray(o) ? o : []).map(b => R.bilanz(b)).filter(b => b.id)); } catch (_) { return []; } };
+const halle = { ort: null, netz: null, fehler: false, lauf: 0, mon: null, len: 0, monate: null };      // mon, len: gewählte Rangliste, leer für alle
+const geraet = () => { try { const o = JSON.parse(store.get(HALLE) || '[]'); return (Array.isArray(o) ? o : []).map(b => R.bilanz(b)).filter(b => b.id); } catch (_) { return []; } };
 /** Name in der Liste dieses Geräts. Wer allein ohne Namen gegen die KI spielt, steht unter seinem Online-Namen oder als „Du“. */
 const listenName = (p, allein) => (p.name !== E.CLANS[p.clan].name ? p.name : allein ? store.get('eiland.name') || 'Du' : p.name);
 /** Trägt eine beendete Partie an diesem Gerät ein, genau einmal. */
@@ -10541,56 +10609,77 @@ function ertragHtml() {
 function zeigeErtrag() { const el = $('ertrag'); if (el && modal === 'over' && !el.innerHTML) el.innerHTML = ertragHtml(); }
 
 const liebling = b => Object.keys(b.clans).sort((x, y) => b.clans[y][0] - b.clans[x][0])[0] || 'morgenflut';
+const hierVon = b => R.sicht(b, halle.mon, halle.len);      // Zahlen der gewählten Rangliste
 const siege = b => `${plural(b.s, 'Sieg', 'Siege')} in ${plural(b.p, 'Partie', 'Partien')}`;
 function rangHtml(list, ich) {
-  const podest = list.slice(0, 3).map((b, i) => `<button class="pod p${i + 1}${b.id === ich ? ' ich' : ''}" style="--c:${E.CLANS[liebling(b)].color}" data-do="wer:${i}">${crest(liebling(b), 'xl')}<b>${esc(b.name)}</b><small>${siege(b)}</small><span class="sockel"><i>${i + 1}</i>${R.ruhm(b)} Ruhm</span></button>`).join('');
-  const rest = list.slice(3).map((b, i) => `<li><button class="rang${b.id === ich ? ' ich' : ''}" data-do="wer:${i + 3}"><i>${i + 4}</i>${crest(liebling(b), 'sm')}<b>${esc(b.name)}</b><small>${siege(b)}</small><span>${R.ruhm(b)}</span></button></li>`).join('');
+  const podest = list.slice(0, 3).map((b, i) => { const x = hierVon(b); return `<button class="pod p${i + 1}${b.id === ich ? ' ich' : ''}" style="--c:${E.CLANS[liebling(b)].color}" data-do="wer:${i}">${crest(liebling(b), 'xl')}<b>${esc(b.name)}</b><small>${siege(x)}</small><span class="sockel"><i>${i + 1}</i>${R.ruhm(x)} Ruhm</span></button>`; }).join('');
+  const rest = list.slice(3).map((b, i) => { const x = hierVon(b); return `<li><button class="rang${b.id === ich ? ' ich' : ''}" data-do="wer:${i + 3}"><i>${i + 4}</i>${crest(liebling(b), 'sm')}<b>${esc(b.name)}</b><small>${siege(x)}</small><span>${R.ruhm(x)}</span></button></li>`; }).join('');
   return `<div class="podest">${podest}</div>${rest ? `<ol class="raenge">${rest}</ol>` : ''}`;
 }
-/** Zieht die aktuelle Liste. Netz und Gerät sehen danach gleich aus: { list, ich: Bilanz, platz, n }. */
+/** Zieht die aktuelle Liste. Netz und Gerät sehen danach gleich aus: { list, ich: Bilanz, platz, n }; dazu ohne: Partien, deren Länge niemand mehr weiß. */
 function stand() {
-  if (halle.ort === 'geraet') { const list = geraet(), name = (store.get('eiland.name') || 'Du').toLowerCase(); return { list, ich: list.find(b => b.id === name) || (list.length === 1 ? list[0] : null), n: list.length }; }
+  if (halle.ort === 'geraet') {
+    const alle = geraet(), name = (store.get('eiland.name') || 'Du').toLowerCase(), list = R.ordnen(alle, halle.mon, halle.len), ich = alle.find(b => b.id === name) || (alle.length === 1 ? alle[0] : null);
+    halle.monate = R.monate(alle, Date.now());
+    return { list, ich, platz: list.indexOf(ich) + 1, n: list.length, ohne: alle.reduce((n, b) => n + Object.keys(b.teil).reduce((k, m) => k + ((!halle.mon || m === halle.mon) && b.teil[m][0] ? b.teil[m][0][0] : 0), 0), 0) };
+  }
   return halle.netz;
 }
 function openHalle(ort) {
   if (ort) halle.ort = ort;
   if (!halle.ort) halle.ort = net.code || (preview && tab === 'online') ? 'online' : 'geraet';
-  if (!ort || ort === 'online') { halle.netz = null; halle.fehler = false; if (halle.ort === 'online') ladeHalle(++halle.lauf); }
-  zeigeHalle();
+  ladeWenn(); zeigeHalle();
+}
+function ladeWenn() { halle.lauf++; if (halle.ort === 'online') { halle.netz = null; halle.fehler = false; ladeHalle(halle.lauf); } }
+/** Andere Rangliste: Monat, Länge oder beides. */
+function filterHalle(f) { Object.assign(halle, f); ladeWenn(); zeigeHalle(); }
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const monatName = m => `${MONATE[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+const listenTitel = () => [halle.mon && monatName(halle.mon), halle.len && `${E.LENGTHS[halle.len].toLowerCase()}e Partien`].filter(Boolean).join(', ');
+/** Wähler für Zeitraum und Länge. Mit Pfeilen geht es durch die Monate, in denen gespielt wurde. */
+function filterHtml() {
+  const ms = halle.monate || [R.monat(Date.now())], m = halle.mon, i = m ? ms.indexOf(m) : -1, alt = i >= 0 && ms[i + 1], neu = i > 0 && ms[i - 1];
+  const pfeil = (z, text, name) => `<button class="btn" ${z ? `data-do="rmonat:${z}"` : 'disabled'} aria-label="${name}" title="${name}">${text}</button>`;
+  return `<div class="rfilter"><div class="seg" role="group" aria-label="Zeitraum"><button data-do="rmonat:" aria-pressed="${!m}">Gesamt</button><button data-do="rmonat:${m || ms[0]}" aria-pressed="${!!m}">Je Monat</button></div>
+<div class="seg" role="group" aria-label="Partielänge">${[[0, 'Alle Längen'], ...Object.entries(E.LENGTHS)].map(([n, t]) => `<button data-do="rlen:${n}" aria-pressed="${+n === halle.len}">${t}</button>`).join('')}</div></div>
+${m ? `<div class="rmonat">${pfeil(alt, '‹', 'Früherer Monat')}<b>${monatName(m)}</b>${pfeil(neu, '›', 'Späterer Monat')}</div>` : ''}`;
 }
 async function ladeHalle(lauf) {
   netStart();
   for (let i = 0; i < 40 && net.st !== 'ready' && net.st !== 'none'; i++) await new Promise(r => setTimeout(r, 250));
   let d = null;
-  try { if (net.be && net.be.ruhm) d = await net.be.ruhm(); } catch (_) {}
+  try { if (net.be && net.be.ruhm) d = await net.be.ruhm(halle.mon, halle.len); } catch (_) {}
   if (lauf !== halle.lauf) return;
-  if (d && Array.isArray(d.top)) { const m = d.ich && d.ich.b ? d.ich : null; halle.netz = { list: d.top.slice(0, 50).map(b => R.bilanz(b)), ich: m && R.bilanz(m.b), platz: m && m.platz | 0, n: d.n | 0 }; }
+  if (d && Array.isArray(d.top)) { const m = d.ich && d.ich.b ? d.ich : null; halle.netz = { list: d.top.slice(0, 50).map(b => R.bilanz(b)), ich: m && R.bilanz(m.b), platz: m && m.platz | 0, n: d.n | 0 }; const ms = (Array.isArray(d.monate) ? d.monate : []).filter(x => R.MONAT.test(x)); if (ms.length) halle.monate = ms; }
   else halle.fehler = true;
   if ($('halle') && halle.ort === 'online') zeigeHalle();
 }
 function zeigeHalle() {
-  const hier = halle.ort === 'geraet', s = stand();
+  const hier = halle.ort === 'geraet', s = stand(), eng = halle.mon || halle.len;
   let body;
   if (!s) body = `<p class="note">${halle.fehler ? 'Die gemeinsame Bestenliste ist hier gerade nicht erreichbar.' : 'Bestenliste wird geladen …'}</p>`;
   else {
     const ich = s.ich;
-    body = (s.list.length ? rangHtml(s.list, ich && ich.id) : `<p class="note">${hier ? 'Hier ist noch keine Partie zu Ende gegangen. Der erste Platz ist frei.' : 'Noch steht niemand in der gemeinsamen Liste. Der erste Platz ist frei.'}</p>`)
-      + (ich && s.platz > s.list.length ? `<p class="note">Du stehst auf Platz ${s.platz} von ${s.n} mit ${R.ruhm(ich)} Ruhm.</p>` : '')
+    body = (s.list.length ? rangHtml(s.list, ich && ich.id) : `<p class="note">${eng ? `Noch keine Wertung für ${listenTitel()}. Der erste Platz ist frei.` : hier ? 'Hier ist noch keine Partie zu Ende gegangen. Der erste Platz ist frei.' : 'Noch steht niemand in der gemeinsamen Liste. Der erste Platz ist frei.'}</p>`)
+      + (ich && s.platz > s.list.length ? `<p class="note">Du stehst auf Platz ${s.platz} von ${s.n} mit ${R.ruhm(hierVon(ich))} Ruhm.</p>` : ich && eng && !s.platz && s.list.length ? '<p class="note">Du hast in dieser Rangliste noch keine Partie.</p>' : '')
+      + (s.ohne && halle.len ? `<p class="note">${plural(s.ohne, 'ältere Partie', 'ältere Partien')} ohne bekannte Länge ${s.ohne === 1 ? 'zählt' : 'zählen'} nur unter „Alle Längen“.</p>` : '')
       + `<p class="note">${hier ? 'Es zählen alle Partien, die an diesem Gerät zu Ende gespielt wurden, auch gegen die KI.' : 'Es zählen Online-Partien, an denen am Ende mindestens zwei Personen sitzen.'} Jede erfüllte Siegkarte bringt 1 Ruhm, ein Sieg dazu 3 je Gegner.</p>`
       + `<div class="deine">${ich || !s.list.length || !hier ? erfolgeHtml(ich || R.bilanz(null), hier) : '<p class="note">Tippe auf einen Namen, um die Erfolge zu sehen.</p>'}</div>`;
   }
   const y = $('halle') ? $('panel').scrollTop : 0;
   show(`<div class="evhead" id="halle">${icon('u-pokal')}<div style="flex:1"><h2>Ruhmeshalle</h2><p>Die Besten der Insel und deine Erfolge</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
-<div class="seg tabs" role="group" aria-label="Welche Liste"><button data-do="ruhm:online" aria-pressed="${!hier}">Online</button><button data-do="ruhm:geraet" aria-pressed="${hier}">An diesem Gerät</button></div>${body}`, null, 'wide');
+<div class="seg tabs" role="group" aria-label="Welche Liste"><button data-do="ruhm:online" aria-pressed="${!hier}">Online</button><button data-do="ruhm:geraet" aria-pressed="${hier}">An diesem Gerät</button></div>${filterHtml()}${body}`, null, 'wide');
   $('panel').scrollTop = y;
 }
 /** Eine Person aus der Liste: Bilanz und Erfolge. */
 function openWer(i) {
-  const s = stand(), b = s && s.list[i], hier = halle.ort === 'geraet';
+  const s = stand(), b = s && s.list[i], hier = halle.ort === 'geraet', eng = halle.mon || halle.len;
   if (!b) return;
+  const x = hierVon(b);
   const feld = (ic, wert, name) => `<div>${v(ic)}<b>${wert}</b><small>${name}</small></div>`;
-  show(`<div class="sh">${crest(liebling(b), 'xl')}<div style="flex:1;min-width:0"><h2>${esc(b.name)}</h2><p class="sub">Platz ${i + 1}, spielt am liebsten ${E.CLANS[liebling(b)].name}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
-<div class="werte">${feld('sieg', R.ruhm(b), 'Ruhm')}${feld('krone', b.s, b.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', b.p, b.p === 1 ? 'Partie' : 'Partien')}${feld('welle', b.lang, 'Siege in Folge')}</div>${erfolgeHtml(b, hier)}
+  show(`<div class="sh">${crest(liebling(b), 'xl')}<div style="flex:1;min-width:0"><h2>${esc(b.name)}</h2><p class="sub">Platz ${i + 1}${eng ? ` (${listenTitel()})` : ''}, spielt am liebsten ${E.CLANS[liebling(b)].name}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<div class="werte">${feld('krone', R.ruhm(x), 'Ruhm')}${feld('stufe', x.s, x.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', x.p, x.p === 1 ? 'Partie' : 'Partien')}${eng ? feld('sieg', x.k, x.k === 1 ? 'Siegkarte' : 'Siegkarten') : feld('welle', b.lang, 'Siege in Folge')}</div>
+<p class="note">${halle.mon ? monatName(halle.mon) : 'Insgesamt'}: ${Object.entries(E.LENGTHS).map(([n, t]) => `${t.toLowerCase()} ${R.ruhm(R.sicht(b, halle.mon, +n))}`).join(', ')} Ruhm.</p>${erfolgeHtml(b, hier)}
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="ruhm:zurueck">Zurück zur Bestenliste</button></div>`, null, 'wide');
 }
 
@@ -10633,7 +10722,7 @@ const DO = {
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
   lore(a) { const [from, k] = a.split('.'); openClan(k, from); },
   metric(m) { metric = m; const y = $('panel').scrollTop; SHEETS.stats(); $('panel').scrollTop = y; },
-  ruhm(ort) { openHalle(ort === 'zurueck' ? halle.ort : ort); }, wer(i) { openWer(+i); },
+  ruhm(ort) { if (ort === 'zurueck') zeigeHalle(); else openHalle(ort); }, rmonat(m) { filterHalle({ mon: m || null }); }, rlen(n) { filterHalle({ len: +n }); }, wer(i) { openWer(+i); },
   back() { hide(); },
   next() {
     if (modal === 'combatEnd') seen.combat = g.combatLog.id;

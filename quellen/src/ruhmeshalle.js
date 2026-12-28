@@ -1,9 +1,9 @@
 // ---------- Ruhmeshalle: Bestenliste und Erfolge ----------
 /* build.py setzt diese Datei in ui.js ein, sie benutzt also dessen Helfer. Gezählt wird in erfolge.js.
-   Partien an diesem Gerät stehen im Browser (HALLE), Online-Partien auf dem Server (net.be.ruhm()). */
+   Partien an diesem Gerät stehen im Browser (HALLE), Online-Partien auf dem Server (net.be.ruhm(monat, länge)). */
 const R = EilandRuhm, HALLE = 'eiland.ruhm.v1', HALLE_MAX = 40;
-const halle = { ort: null, netz: null, fehler: false, lauf: 0 };
-const geraet = () => { try { const o = JSON.parse(store.get(HALLE) || '[]'); return R.ordnen((Array.isArray(o) ? o : []).map(b => R.bilanz(b)).filter(b => b.id)); } catch (_) { return []; } };
+const halle = { ort: null, netz: null, fehler: false, lauf: 0, mon: null, len: 0, monate: null };      // mon, len: gewählte Rangliste, leer für alle
+const geraet = () => { try { const o = JSON.parse(store.get(HALLE) || '[]'); return (Array.isArray(o) ? o : []).map(b => R.bilanz(b)).filter(b => b.id); } catch (_) { return []; } };
 /** Name in der Liste dieses Geräts. Wer allein ohne Namen gegen die KI spielt, steht unter seinem Online-Namen oder als „Du“. */
 const listenName = (p, allein) => (p.name !== E.CLANS[p.clan].name ? p.name : allein ? store.get('eiland.name') || 'Du' : p.name);
 /** Trägt eine beendete Partie an diesem Gerät ein, genau einmal. */
@@ -46,55 +46,76 @@ function ertragHtml() {
 function zeigeErtrag() { const el = $('ertrag'); if (el && modal === 'over' && !el.innerHTML) el.innerHTML = ertragHtml(); }
 
 const liebling = b => Object.keys(b.clans).sort((x, y) => b.clans[y][0] - b.clans[x][0])[0] || 'morgenflut';
+const hierVon = b => R.sicht(b, halle.mon, halle.len);      // Zahlen der gewählten Rangliste
 const siege = b => `${plural(b.s, 'Sieg', 'Siege')} in ${plural(b.p, 'Partie', 'Partien')}`;
 function rangHtml(list, ich) {
-  const podest = list.slice(0, 3).map((b, i) => `<button class="pod p${i + 1}${b.id === ich ? ' ich' : ''}" style="--c:${E.CLANS[liebling(b)].color}" data-do="wer:${i}">${crest(liebling(b), 'xl')}<b>${esc(b.name)}</b><small>${siege(b)}</small><span class="sockel"><i>${i + 1}</i>${R.ruhm(b)} Ruhm</span></button>`).join('');
-  const rest = list.slice(3).map((b, i) => `<li><button class="rang${b.id === ich ? ' ich' : ''}" data-do="wer:${i + 3}"><i>${i + 4}</i>${crest(liebling(b), 'sm')}<b>${esc(b.name)}</b><small>${siege(b)}</small><span>${R.ruhm(b)}</span></button></li>`).join('');
+  const podest = list.slice(0, 3).map((b, i) => { const x = hierVon(b); return `<button class="pod p${i + 1}${b.id === ich ? ' ich' : ''}" style="--c:${E.CLANS[liebling(b)].color}" data-do="wer:${i}">${crest(liebling(b), 'xl')}<b>${esc(b.name)}</b><small>${siege(x)}</small><span class="sockel"><i>${i + 1}</i>${R.ruhm(x)} Ruhm</span></button>`; }).join('');
+  const rest = list.slice(3).map((b, i) => { const x = hierVon(b); return `<li><button class="rang${b.id === ich ? ' ich' : ''}" data-do="wer:${i + 3}"><i>${i + 4}</i>${crest(liebling(b), 'sm')}<b>${esc(b.name)}</b><small>${siege(x)}</small><span>${R.ruhm(x)}</span></button></li>`; }).join('');
   return `<div class="podest">${podest}</div>${rest ? `<ol class="raenge">${rest}</ol>` : ''}`;
 }
-/** Zieht die aktuelle Liste. Netz und Gerät sehen danach gleich aus: { list, ich: Bilanz, platz, n }. */
+/** Zieht die aktuelle Liste. Netz und Gerät sehen danach gleich aus: { list, ich: Bilanz, platz, n }; dazu ohne: Partien, deren Länge niemand mehr weiß. */
 function stand() {
-  if (halle.ort === 'geraet') { const list = geraet(), name = (store.get('eiland.name') || 'Du').toLowerCase(); return { list, ich: list.find(b => b.id === name) || (list.length === 1 ? list[0] : null), n: list.length }; }
+  if (halle.ort === 'geraet') {
+    const alle = geraet(), name = (store.get('eiland.name') || 'Du').toLowerCase(), list = R.ordnen(alle, halle.mon, halle.len), ich = alle.find(b => b.id === name) || (alle.length === 1 ? alle[0] : null);
+    halle.monate = R.monate(alle, Date.now());
+    return { list, ich, platz: list.indexOf(ich) + 1, n: list.length, ohne: alle.reduce((n, b) => n + Object.keys(b.teil).reduce((k, m) => k + ((!halle.mon || m === halle.mon) && b.teil[m][0] ? b.teil[m][0][0] : 0), 0), 0) };
+  }
   return halle.netz;
 }
 function openHalle(ort) {
   if (ort) halle.ort = ort;
   if (!halle.ort) halle.ort = net.code || (preview && tab === 'online') ? 'online' : 'geraet';
-  if (!ort || ort === 'online') { halle.netz = null; halle.fehler = false; if (halle.ort === 'online') ladeHalle(++halle.lauf); }
-  zeigeHalle();
+  ladeWenn(); zeigeHalle();
+}
+function ladeWenn() { halle.lauf++; if (halle.ort === 'online') { halle.netz = null; halle.fehler = false; ladeHalle(halle.lauf); } }
+/** Andere Rangliste: Monat, Länge oder beides. */
+function filterHalle(f) { Object.assign(halle, f); ladeWenn(); zeigeHalle(); }
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const monatName = m => `${MONATE[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+const listenTitel = () => [halle.mon && monatName(halle.mon), halle.len && `${E.LENGTHS[halle.len].toLowerCase()}e Partien`].filter(Boolean).join(', ');
+/** Wähler für Zeitraum und Länge. Mit Pfeilen geht es durch die Monate, in denen gespielt wurde. */
+function filterHtml() {
+  const ms = halle.monate || [R.monat(Date.now())], m = halle.mon, i = m ? ms.indexOf(m) : -1, alt = i >= 0 && ms[i + 1], neu = i > 0 && ms[i - 1];
+  const pfeil = (z, text, name) => `<button class="btn" ${z ? `data-do="rmonat:${z}"` : 'disabled'} aria-label="${name}" title="${name}">${text}</button>`;
+  return `<div class="rfilter"><div class="seg" role="group" aria-label="Zeitraum"><button data-do="rmonat:" aria-pressed="${!m}">Gesamt</button><button data-do="rmonat:${m || ms[0]}" aria-pressed="${!!m}">Je Monat</button></div>
+<div class="seg" role="group" aria-label="Partielänge">${[[0, 'Alle Längen'], ...Object.entries(E.LENGTHS)].map(([n, t]) => `<button data-do="rlen:${n}" aria-pressed="${+n === halle.len}">${t}</button>`).join('')}</div></div>
+${m ? `<div class="rmonat">${pfeil(alt, '‹', 'Früherer Monat')}<b>${monatName(m)}</b>${pfeil(neu, '›', 'Späterer Monat')}</div>` : ''}`;
 }
 async function ladeHalle(lauf) {
   netStart();
   for (let i = 0; i < 40 && net.st !== 'ready' && net.st !== 'none'; i++) await new Promise(r => setTimeout(r, 250));
   let d = null;
-  try { if (net.be && net.be.ruhm) d = await net.be.ruhm(); } catch (_) {}
+  try { if (net.be && net.be.ruhm) d = await net.be.ruhm(halle.mon, halle.len); } catch (_) {}
   if (lauf !== halle.lauf) return;
-  if (d && Array.isArray(d.top)) { const m = d.ich && d.ich.b ? d.ich : null; halle.netz = { list: d.top.slice(0, 50).map(b => R.bilanz(b)), ich: m && R.bilanz(m.b), platz: m && m.platz | 0, n: d.n | 0 }; }
+  if (d && Array.isArray(d.top)) { const m = d.ich && d.ich.b ? d.ich : null; halle.netz = { list: d.top.slice(0, 50).map(b => R.bilanz(b)), ich: m && R.bilanz(m.b), platz: m && m.platz | 0, n: d.n | 0 }; const ms = (Array.isArray(d.monate) ? d.monate : []).filter(x => R.MONAT.test(x)); if (ms.length) halle.monate = ms; }
   else halle.fehler = true;
   if ($('halle') && halle.ort === 'online') zeigeHalle();
 }
 function zeigeHalle() {
-  const hier = halle.ort === 'geraet', s = stand();
+  const hier = halle.ort === 'geraet', s = stand(), eng = halle.mon || halle.len;
   let body;
   if (!s) body = `<p class="note">${halle.fehler ? 'Die gemeinsame Bestenliste ist hier gerade nicht erreichbar.' : 'Bestenliste wird geladen …'}</p>`;
   else {
     const ich = s.ich;
-    body = (s.list.length ? rangHtml(s.list, ich && ich.id) : `<p class="note">${hier ? 'Hier ist noch keine Partie zu Ende gegangen. Der erste Platz ist frei.' : 'Noch steht niemand in der gemeinsamen Liste. Der erste Platz ist frei.'}</p>`)
-      + (ich && s.platz > s.list.length ? `<p class="note">Du stehst auf Platz ${s.platz} von ${s.n} mit ${R.ruhm(ich)} Ruhm.</p>` : '')
+    body = (s.list.length ? rangHtml(s.list, ich && ich.id) : `<p class="note">${eng ? `Noch keine Wertung für ${listenTitel()}. Der erste Platz ist frei.` : hier ? 'Hier ist noch keine Partie zu Ende gegangen. Der erste Platz ist frei.' : 'Noch steht niemand in der gemeinsamen Liste. Der erste Platz ist frei.'}</p>`)
+      + (ich && s.platz > s.list.length ? `<p class="note">Du stehst auf Platz ${s.platz} von ${s.n} mit ${R.ruhm(hierVon(ich))} Ruhm.</p>` : ich && eng && !s.platz && s.list.length ? '<p class="note">Du hast in dieser Rangliste noch keine Partie.</p>' : '')
+      + (s.ohne && halle.len ? `<p class="note">${plural(s.ohne, 'ältere Partie', 'ältere Partien')} ohne bekannte Länge ${s.ohne === 1 ? 'zählt' : 'zählen'} nur unter „Alle Längen“.</p>` : '')
       + `<p class="note">${hier ? 'Es zählen alle Partien, die an diesem Gerät zu Ende gespielt wurden, auch gegen die KI.' : 'Es zählen Online-Partien, an denen am Ende mindestens zwei Personen sitzen.'} Jede erfüllte Siegkarte bringt 1 Ruhm, ein Sieg dazu 3 je Gegner.</p>`
       + `<div class="deine">${ich || !s.list.length || !hier ? erfolgeHtml(ich || R.bilanz(null), hier) : '<p class="note">Tippe auf einen Namen, um die Erfolge zu sehen.</p>'}</div>`;
   }
   const y = $('halle') ? $('panel').scrollTop : 0;
   show(`<div class="evhead" id="halle">${icon('u-pokal')}<div style="flex:1"><h2>Ruhmeshalle</h2><p>Die Besten der Insel und deine Erfolge</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
-<div class="seg tabs" role="group" aria-label="Welche Liste"><button data-do="ruhm:online" aria-pressed="${!hier}">Online</button><button data-do="ruhm:geraet" aria-pressed="${hier}">An diesem Gerät</button></div>${body}`, null, 'wide');
+<div class="seg tabs" role="group" aria-label="Welche Liste"><button data-do="ruhm:online" aria-pressed="${!hier}">Online</button><button data-do="ruhm:geraet" aria-pressed="${hier}">An diesem Gerät</button></div>${filterHtml()}${body}`, null, 'wide');
   $('panel').scrollTop = y;
 }
 /** Eine Person aus der Liste: Bilanz und Erfolge. */
 function openWer(i) {
-  const s = stand(), b = s && s.list[i], hier = halle.ort === 'geraet';
+  const s = stand(), b = s && s.list[i], hier = halle.ort === 'geraet', eng = halle.mon || halle.len;
   if (!b) return;
+  const x = hierVon(b);
   const feld = (ic, wert, name) => `<div>${v(ic)}<b>${wert}</b><small>${name}</small></div>`;
-  show(`<div class="sh">${crest(liebling(b), 'xl')}<div style="flex:1;min-width:0"><h2>${esc(b.name)}</h2><p class="sub">Platz ${i + 1}, spielt am liebsten ${E.CLANS[liebling(b)].name}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
-<div class="werte">${feld('sieg', R.ruhm(b), 'Ruhm')}${feld('krone', b.s, b.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', b.p, b.p === 1 ? 'Partie' : 'Partien')}${feld('welle', b.lang, 'Siege in Folge')}</div>${erfolgeHtml(b, hier)}
+  show(`<div class="sh">${crest(liebling(b), 'xl')}<div style="flex:1;min-width:0"><h2>${esc(b.name)}</h2><p class="sub">Platz ${i + 1}${eng ? ` (${listenTitel()})` : ''}, spielt am liebsten ${E.CLANS[liebling(b)].name}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<div class="werte">${feld('krone', R.ruhm(x), 'Ruhm')}${feld('stufe', x.s, x.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', x.p, x.p === 1 ? 'Partie' : 'Partien')}${eng ? feld('sieg', x.k, x.k === 1 ? 'Siegkarte' : 'Siegkarten') : feld('welle', b.lang, 'Siege in Folge')}</div>
+<p class="note">${halle.mon ? monatName(halle.mon) : 'Insgesamt'}: ${Object.entries(E.LENGTHS).map(([n, t]) => `${t.toLowerCase()} ${R.ruhm(R.sicht(b, halle.mon, +n))}`).join(', ')} Ruhm.</p>${erfolgeHtml(b, hier)}
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="ruhm:zurueck">Zurück zur Bestenliste</button></div>`, null, 'wide');
 }

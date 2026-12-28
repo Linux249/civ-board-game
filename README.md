@@ -13,7 +13,8 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   beiden Servern und in der Seite; `build.py` kopiert sie nach `node/` und `cloudflare/src/`.
 - **Bestenliste und Erfolge** (`quellen/src/erfolge.js`): liest aus dem Endstand, was eine Partie jedem gebracht hat. `build.py` setzt die
   Datei auf den Servern vor `tische.js`. Online-Partien zählen in die gemeinsame Liste auf dem Server, sobald am Ende mindestens zwei Personen
-  am Tisch sitzen; Partien an einem Gerät stehen nur im Browser. Die Anzeige liegt in `ruhmeshalle.js` und wird in `ui.js` eingesetzt.
+  am Tisch sitzen; Partien an einem Gerät stehen nur im Browser. Jede Bilanz führt ihre Zahlen
+  zusätzlich je Monat (deutsche Zeit) und Partielänge, daraus entstehen die einzelnen Ranglisten. Die Anzeige liegt in `ruhmeshalle.js` und wird in `ui.js` eingesetzt.
 - **Sync-Schicht** (`quellen/src/net.js`): Ein Tisch besteht aus Kopfdaten (Plätze, Status) und dem gepackten
   Spielzustand. Wer am Zug ist, schreibt den neuen Stand; alle anderen bekommen ihn zugeschickt.
   Zwei Anschlüsse mit derselben Schnittstelle: die eingebaute Ablage von Claude oder ein eigener Server.

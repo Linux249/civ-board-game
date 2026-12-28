@@ -644,3 +644,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #sheet[data-uhr]::before{content:attr(data-uhr);position:absolute;z-index:1;top:8px;left:50%;transform:translateX(-50%);background:var(--deep);border-radius:10px;padding:6px 12px;font:800 18px/1 var(--body);font-variant-numeric:tabular-nums}
 #sheet[data-uhr].knapp::before{background:var(--blood);color:var(--deep)}
 .newrow>span small{display:block;color:var(--mist);font-size:13px;font-weight:500}
+.rfilter{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.rfilter .seg{flex:1 1 auto;grid-auto-columns:auto}
+.rfilter .seg button{padding:7px 10px;font-size:14.5px}
+.rmonat{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
+.rmonat b{font:700 22px/1.1 var(--display);min-width:170px;text-align:center}
+.rmonat .btn{font-size:22px;min-width:44px;padding:6px 12px 8px}
