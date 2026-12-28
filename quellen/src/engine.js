@@ -459,42 +459,45 @@ function okDistrict(g, pid, k, r) {
   return neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid);
 }
 const districtRoom = (g, pid) => 2 * cityKeys(g, pid).length - districtKeys(g, pid).length;
-/** Felder, die Händler i in dieser Abwicklung erreichen kann. */
-function reach(g, pid, i, r) {
+/** Ziele für Händler i: Feld → { cost, kind: 'move' | 'explore', from }.
+    Nebel aufdecken ist immer der letzte Schritt und geht nur von Land aus; der Händler bleibt auf from stehen. */
+function traderInfo(g, pid, i, r) {
   const p = P(g, pid), from = p.car[i];
   const src = from != null ? [from] : cityKeys(g, pid).filter(k => g.hex[k].city.cap || isMature(g, k));
-  const seen = new Map(src.map(k => [k, 0])), q = src.slice(), out = [];
+  const seen = new Map(src.map(k => [k, 0])), q = src.slice(), out = new Map();
   while (q.length) {
     const k = q.shift(), dk = seen.get(k);
     if (dk >= r.range) continue;
     for (const n of neighbors(g, k)) {
       if (seen.has(n)) continue;
       const h = g.hex[n];
-      if (h.fog || barbAt(g, n) || (h.fort && !h.city)) continue;
+      if (h.fog) { if (g.hex[k].t !== 'wasser' && !out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
+      if (barbAt(g, n) || (h.fort && !h.city)) continue;
       if (h.t === 'wasser') { if (!r.water) continue; seen.set(n, dk + 1); q.push(n); continue; }
       if (diff(g, pid, n, false) > r.maxD) continue;
       seen.set(n, dk + 1);
       const stop = (h.town != null) || (h.city && h.city.o !== pid);
       if (h.town != null && g.towns[h.town].lord != null) continue;   // eroberte Orte handeln nicht
-      if (!(h.city && h.city.o === pid)) out.push(n);
+      if (!(h.city && h.city.o === pid)) out.set(n, { cost: dk + 1, kind: 'move', from: k });
       if (!stop) q.push(n);
     }
   }
   return out;
 }
+/** Felder, die Händler i in dieser Abwicklung erreichen kann. */
+const reach = (g, pid, i, r) => [...traderInfo(g, pid, i, r).keys()];
 /** Ein Feld, das eine Armee nur im Kampf betreten kann. */
 function hostile(g, pid, k) {
   const h = g.hex[k];
   return !!(barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid)
     || (h.town != null && g.towns[h.town].lord !== pid) || (h.fort && !h.city) || rivalArmy(g, pid, k));
 }
-/** Ziele für Armee i: Feld → { cost, kind: 'move' | 'attack' | 'explore', from }. */
+/** Ziele für Armee i: Feld → { cost, kind: 'move' | 'attack' | 'explore', from }. Aufdecken ist immer der letzte Schritt. */
 function armyInfo(g, pid, i, r) {
   const p = P(g, pid), pos = p.arm[i], mp = r.mp[i], out = new Map();
   if (!(mp > 0)) return out;
   const src = pos != null ? [pos] : cityKeys(g, pid);
   if (pos == null) for (const k of src) out.set(k, { cost: 0, kind: 'move', from: k });       // aus dem Lager in eine eigene Stadt
-  else for (const n of neighbors(g, pos)) if (g.hex[n].fog) out.set(n, { cost: 1, kind: 'explore', from: pos });
   const seen = new Map(src.map(k => [k, 0])), q = src.slice();
   while (q.length) {
     const k = q.shift(), dk = seen.get(k);
@@ -502,7 +505,8 @@ function armyInfo(g, pid, i, r) {
     for (const n of neighbors(g, k)) {
       if (seen.has(n)) continue;
       const h = g.hex[n];
-      if (h.fog || h.t === 'wasser') continue;
+      if (h.fog) { if (!out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
+      if (h.t === 'wasser') continue;
       seen.set(n, dk + 1);
       if (hostile(g, pid, n)) { out.set(n, { cost: dk + 1, kind: 'attack', from: k }); continue; }
       out.set(n, { cost: dk + 1, kind: 'move', from: k }); q.push(n);
@@ -554,6 +558,16 @@ function advance(g, pid, n) {
   }
 }
 function reveal(g, reg) { for (const k of hexKeys(g)) if (g.hex[k].reg === reg) g.hex[k].fog = false; }
+/** Eine Figur zieht bis ans Nebelfeld und deckt es auf; damit endet ihr Zug. Die Gegend selbst öffnet reveal. */
+function scout(g, pid, from) {
+  const p = P(g, pid), r = g.res, i = r.sel;
+  if (r.type === 'handel') {
+    const y = g.hex[from].city;
+    p.car[i] = y && y.o === pid && (y.cap || isMature(g, from)) ? null : from;      // dort ist das Lager
+    r.moved.push(i);
+  } else { p.arm[i] = from; r.mp[i] = 0; r.did++; }
+  p.explored = (p.explored || 0) + 1;
+}
 /** Was verteidigt auf Feld k, und mit welchem Schutz? */
 function target(g, pid, k) {
   const h = g.hex[k], foe = rivalArmy(g, pid, k);
@@ -864,8 +878,12 @@ function doAct(g, a) {
       const h = g.hex[k];
       if (r.type === 'kultur') { h.owner = pid; h.rf = false; r.left--; takeSpace(g, pid, k); autoFinish(g); return; }
       if (r.type === 'handel') {
-        const i = r.sel;
-        if (h.town != null) {
+        const i = r.sel, info = traderInfo(g, pid, i, r).get(k);
+        if (info.kind === 'explore') {
+          scout(g, pid, info.from); reveal(g, h.reg);
+          gainFree(g, pid, 1, 'Entdeckerlohn');
+          log(g, pid, 'entdeckt mit einem Händler ein Gebiet im Nebel.');
+        } else if (h.town != null) {
           const ti = h.town, t = g.towns[ti], def = TOWNS[t.def];
           const got = gainFixed(g, pid, def.type, 2);
           const fresh = !p.towns.includes(ti); if (fresh) p.towns.push(ti);
@@ -877,7 +895,7 @@ function doAct(g, a) {
           log(g, pid, `handelt in einer Stadt von ${nm(g, o)}${fresh ? ' und schließt ein Handelsabkommen' : ''}.`);
           p.car[i] = null;
         } else p.car[i] = k;
-        r.moved.push(i);
+        if (info.kind !== 'explore') r.moved.push(i);
         const rest = p.car.map((_, j) => j).filter(j => !r.moved.includes(j));
         r.sel = rest.length === 1 ? rest[0] : null;
         autoFinish(g); return;
@@ -900,9 +918,9 @@ function doAct(g, a) {
         if (r.mode === 'reinforce') { h.rf = true; r.left--; r.did++; autoFinish(g); return; }
         if (r.mode === 'attack') { startCombat(g, pid, k, null); return; }
         const i = r.sel, info = armyInfo(g, pid, i, r).get(k);
-        r.did++;
+        if (info.kind !== 'explore') r.did++;
         if (info.kind === 'explore') {
-          reveal(g, h.reg); r.mp[i] -= 1; p.explored++;
+          scout(g, pid, info.from); reveal(g, h.reg);
           gainFree(g, pid, 1, 'Entdeckerlohn');
           log(g, pid, 'entdeckt ein Gebiet im Nebel.');
         } else if (info.kind === 'move') { p.arm[i] = k; r.mp[i] -= info.cost; }
@@ -1021,7 +1039,7 @@ return {
   WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
-  hexOptions, reach, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtRoom, districtYield,
+  hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtRoom, districtYield,
   nearFriendly, wonderCost, nextEvent, govOptions, target,
 };
 })();

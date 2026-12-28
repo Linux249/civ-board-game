@@ -1248,42 +1248,45 @@ function okDistrict(g, pid, k, r) {
   return neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid);
 }
 const districtRoom = (g, pid) => 2 * cityKeys(g, pid).length - districtKeys(g, pid).length;
-/** Felder, die Händler i in dieser Abwicklung erreichen kann. */
-function reach(g, pid, i, r) {
+/** Ziele für Händler i: Feld → { cost, kind: 'move' | 'explore', from }.
+    Nebel aufdecken ist immer der letzte Schritt und geht nur von Land aus; der Händler bleibt auf from stehen. */
+function traderInfo(g, pid, i, r) {
   const p = P(g, pid), from = p.car[i];
   const src = from != null ? [from] : cityKeys(g, pid).filter(k => g.hex[k].city.cap || isMature(g, k));
-  const seen = new Map(src.map(k => [k, 0])), q = src.slice(), out = [];
+  const seen = new Map(src.map(k => [k, 0])), q = src.slice(), out = new Map();
   while (q.length) {
     const k = q.shift(), dk = seen.get(k);
     if (dk >= r.range) continue;
     for (const n of neighbors(g, k)) {
       if (seen.has(n)) continue;
       const h = g.hex[n];
-      if (h.fog || barbAt(g, n) || (h.fort && !h.city)) continue;
+      if (h.fog) { if (g.hex[k].t !== 'wasser' && !out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
+      if (barbAt(g, n) || (h.fort && !h.city)) continue;
       if (h.t === 'wasser') { if (!r.water) continue; seen.set(n, dk + 1); q.push(n); continue; }
       if (diff(g, pid, n, false) > r.maxD) continue;
       seen.set(n, dk + 1);
       const stop = (h.town != null) || (h.city && h.city.o !== pid);
       if (h.town != null && g.towns[h.town].lord != null) continue;   // eroberte Orte handeln nicht
-      if (!(h.city && h.city.o === pid)) out.push(n);
+      if (!(h.city && h.city.o === pid)) out.set(n, { cost: dk + 1, kind: 'move', from: k });
       if (!stop) q.push(n);
     }
   }
   return out;
 }
+/** Felder, die Händler i in dieser Abwicklung erreichen kann. */
+const reach = (g, pid, i, r) => [...traderInfo(g, pid, i, r).keys()];
 /** Ein Feld, das eine Armee nur im Kampf betreten kann. */
 function hostile(g, pid, k) {
   const h = g.hex[k];
   return !!(barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid)
     || (h.town != null && g.towns[h.town].lord !== pid) || (h.fort && !h.city) || rivalArmy(g, pid, k));
 }
-/** Ziele für Armee i: Feld → { cost, kind: 'move' | 'attack' | 'explore', from }. */
+/** Ziele für Armee i: Feld → { cost, kind: 'move' | 'attack' | 'explore', from }. Aufdecken ist immer der letzte Schritt. */
 function armyInfo(g, pid, i, r) {
   const p = P(g, pid), pos = p.arm[i], mp = r.mp[i], out = new Map();
   if (!(mp > 0)) return out;
   const src = pos != null ? [pos] : cityKeys(g, pid);
   if (pos == null) for (const k of src) out.set(k, { cost: 0, kind: 'move', from: k });       // aus dem Lager in eine eigene Stadt
-  else for (const n of neighbors(g, pos)) if (g.hex[n].fog) out.set(n, { cost: 1, kind: 'explore', from: pos });
   const seen = new Map(src.map(k => [k, 0])), q = src.slice();
   while (q.length) {
     const k = q.shift(), dk = seen.get(k);
@@ -1291,7 +1294,8 @@ function armyInfo(g, pid, i, r) {
     for (const n of neighbors(g, k)) {
       if (seen.has(n)) continue;
       const h = g.hex[n];
-      if (h.fog || h.t === 'wasser') continue;
+      if (h.fog) { if (!out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
+      if (h.t === 'wasser') continue;
       seen.set(n, dk + 1);
       if (hostile(g, pid, n)) { out.set(n, { cost: dk + 1, kind: 'attack', from: k }); continue; }
       out.set(n, { cost: dk + 1, kind: 'move', from: k }); q.push(n);
@@ -1343,6 +1347,16 @@ function advance(g, pid, n) {
   }
 }
 function reveal(g, reg) { for (const k of hexKeys(g)) if (g.hex[k].reg === reg) g.hex[k].fog = false; }
+/** Eine Figur zieht bis ans Nebelfeld und deckt es auf; damit endet ihr Zug. Die Gegend selbst öffnet reveal. */
+function scout(g, pid, from) {
+  const p = P(g, pid), r = g.res, i = r.sel;
+  if (r.type === 'handel') {
+    const y = g.hex[from].city;
+    p.car[i] = y && y.o === pid && (y.cap || isMature(g, from)) ? null : from;      // dort ist das Lager
+    r.moved.push(i);
+  } else { p.arm[i] = from; r.mp[i] = 0; r.did++; }
+  p.explored = (p.explored || 0) + 1;
+}
 /** Was verteidigt auf Feld k, und mit welchem Schutz? */
 function target(g, pid, k) {
   const h = g.hex[k], foe = rivalArmy(g, pid, k);
@@ -1653,8 +1667,12 @@ function doAct(g, a) {
       const h = g.hex[k];
       if (r.type === 'kultur') { h.owner = pid; h.rf = false; r.left--; takeSpace(g, pid, k); autoFinish(g); return; }
       if (r.type === 'handel') {
-        const i = r.sel;
-        if (h.town != null) {
+        const i = r.sel, info = traderInfo(g, pid, i, r).get(k);
+        if (info.kind === 'explore') {
+          scout(g, pid, info.from); reveal(g, h.reg);
+          gainFree(g, pid, 1, 'Entdeckerlohn');
+          log(g, pid, 'entdeckt mit einem Händler ein Gebiet im Nebel.');
+        } else if (h.town != null) {
           const ti = h.town, t = g.towns[ti], def = TOWNS[t.def];
           const got = gainFixed(g, pid, def.type, 2);
           const fresh = !p.towns.includes(ti); if (fresh) p.towns.push(ti);
@@ -1666,7 +1684,7 @@ function doAct(g, a) {
           log(g, pid, `handelt in einer Stadt von ${nm(g, o)}${fresh ? ' und schließt ein Handelsabkommen' : ''}.`);
           p.car[i] = null;
         } else p.car[i] = k;
-        r.moved.push(i);
+        if (info.kind !== 'explore') r.moved.push(i);
         const rest = p.car.map((_, j) => j).filter(j => !r.moved.includes(j));
         r.sel = rest.length === 1 ? rest[0] : null;
         autoFinish(g); return;
@@ -1689,9 +1707,9 @@ function doAct(g, a) {
         if (r.mode === 'reinforce') { h.rf = true; r.left--; r.did++; autoFinish(g); return; }
         if (r.mode === 'attack') { startCombat(g, pid, k, null); return; }
         const i = r.sel, info = armyInfo(g, pid, i, r).get(k);
-        r.did++;
+        if (info.kind !== 'explore') r.did++;
         if (info.kind === 'explore') {
-          reveal(g, h.reg); r.mp[i] -= 1; p.explored++;
+          scout(g, pid, info.from); reveal(g, h.reg);
           gainFree(g, pid, 1, 'Entdeckerlohn');
           log(g, pid, 'entdeckt ein Gebiet im Nebel.');
         } else if (info.kind === 'move') { p.arm[i] = k; r.mp[i] -= info.cost; }
@@ -1810,7 +1828,7 @@ return {
   WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
-  hexOptions, reach, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtRoom, districtYield,
+  hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtRoom, districtYield,
   nearFriendly, wonderCost, nextEvent, govOptions, target,
 };
 })();
@@ -3205,6 +3223,7 @@ function weights(g, p) {
   if (has('land18', 'terr5', 'mature3', 'nat2', 'newland6')) o.kultur += 0.35;
   if (has('tech24')) o.wissen += p.top ? 0 : 0.45;
   if (has('diplo3')) o.handel += 0.35;
+  if (has('explore3')) o.handel += 0.2;
   if (has('wonders3', 'era3')) o.bau += 0.45;
   if (has('cities5')) o.bau += 0.2;
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
@@ -3285,6 +3304,10 @@ function attackValue(g, pid, k) {
   return a == null || b == null ? null : { v: pr * a + (1 - pr) * b, p: pr };
 }
 
+/** Erkundung mit der gewählten Figur, ohne Blick hinter den Nebel: zählt Fund und Lohn, öffnet aber nichts. */
+function blindScout(g, pid, from) { const c = clone(g); E.scout(c, pid, from); c.queue.push({ k: 'token', pid, n: 1 }); return c; }
+const FUND = 1.5;      // was hinter dem Nebel im Schnitt wartet
+
 // ---------- Entscheidungen je Phase ----------
 function combatStep(g) {
   const c = g.res.combat, att = c.stage === 'att', pl = att ? E.cur(g) : g.players[c.def];
@@ -3310,13 +3333,15 @@ function resolveStep(g, lvl) {
   if (r.type === 'wissen') return p.tok.wissen > 0 ? { t: 'spend' } : { t: 'go' };
   if (r.type === 'handel') {
     const deals = [];
-    const scan = c => { const l = []; p.car.forEach((_, i) => { if (!c.res.moved.includes(i)) for (const k of E.reach(c, pid, i, c.res)) l.push({ i, k }); }); return l; };
-    const deal = k => g.hex[k].town != null || g.hex[k].city;
+    const scan = c => { const l = []; p.car.forEach((_, i) => { if (!c.res.moved.includes(i)) for (const [k, o] of E.traderInfo(c, pid, i, c.res)) l.push({ i, k, from: o.kind === 'explore' ? o.from : null }); }); return l; };
+    const deal = k => !g.hex[k].fog && (g.hex[k].town != null || g.hex[k].city);      // im Nebel ist nichts bekannt
     for (const o of scan(g)) deals.push(o);
     if (!deals.some(o => deal(o.k)) && p.tok.handel > 0) {        // reicht ein Marker für einen Abschluss?
       const c = clone(g); for (let i = 0; i < p.tok.handel; i++) { c.res.range++; if (scan(c).some(o => deal(o.k))) return { t: 'spend' }; }
     }
-    const b = best(deals, o => { const c = after(g, ...(r.sel === o.i ? [] : [{ t: 'pick', i: o.i }]), { t: 'hex', k: o.k }); return c && value(c, pid) + nz(o.k) * 0.3; });
+    const b = best(deals, o => {
+      if (o.from != null) { const s = r.sel === o.i ? g : after(g, { t: 'pick', i: o.i }); return s && value(blindScout(s, pid, o.from), pid) + FUND + nz(o.k); }
+      const c = after(g, ...(r.sel === o.i ? [] : [{ t: 'pick', i: o.i }]), { t: 'hex', k: o.k }); return c && value(c, pid) + nz(o.k) * 0.3; });
     if (!b || b.v < now - 12) return { t: 'done' };
     return r.sel === b.x.i ? { t: 'hex', k: b.x.k } : { t: 'pick', i: b.x.i };
   }
@@ -3340,14 +3365,11 @@ function resolveStep(g, lvl) {
   }
   if (r.type === 'wehr' && r.mode === 'army') {
     const ops = [];
-    p.arm.forEach((_, i) => { if (r.mp[i] > 0) for (const [k, o] of E.armyInfo(g, pid, i, r)) ops.push({ i, k, kind: o.kind }); });
+    p.arm.forEach((_, i) => { if (r.mp[i] > 0) for (const [k, o] of E.armyInfo(g, pid, i, r)) ops.push({ i, k, kind: o.kind, from: o.from }); });
     const b = best(ops, o => {
       const s = r.sel === o.i ? g : after(g, { t: 'pick', i: o.i }); if (!s) return null;
       if (o.kind === 'attack') { const a = attackValue(s, pid, o.k); return a && a.p >= 0.25 ? a.v + nz(o.k) : null; }
-      if (o.kind === 'explore') {      // Wert ohne Blick hinter den Nebel
-        const c = clone(s); c.players[pid].explored++; c.res.mp[o.i]--; c.queue.push({ k: 'token', pid, n: 1 });
-        return value(c, pid) + 1.5 + nz(o.k);
-      }
+      if (o.kind === 'explore') return value(blindScout(s, pid, o.from), pid) + FUND + nz(o.k);
       const c = after(s, { t: 'hex', k: o.k }); return c && value(c, pid) + nz(o.k) * 0.3;
     });
     if (!b || b.v <= now + 0.05) return { t: 'done' };
@@ -3391,10 +3413,10 @@ function playOut(g, card, lvl) {
   if (!c) return null;
   for (let i = 0; i < 40 && c.phase === 'resolve' && c.turn === turn && c.round === round; i++) {
     const r = c.res, a = resolveStep(c, lvl);
-    if (a.t === 'hex' && r.type === 'wehr' && r.mode !== 'reinforce') {      // Kampf und Erkundung: Erwartungswert statt Ergebnis
-      const o = r.mode === 'army' ? E.armyInfo(c, pid, r.sel, r).get(a.k) : { kind: 'attack' };
+    if (a.t === 'hex' && (r.type === 'handel' || (r.type === 'wehr' && r.mode !== 'reinforce'))) {      // Kampf und Erkundung: Erwartungswert statt Ergebnis
+      const o = r.type === 'handel' ? E.traderInfo(c, pid, r.sel, r).get(a.k) : r.mode === 'army' ? E.armyInfo(c, pid, r.sel, r).get(a.k) : { kind: 'attack' };
       if (o.kind === 'attack') return Math.max(attackValue(c, pid, a.k).v, value(c, pid));
-      if (o.kind === 'explore') { c.players[pid].explored++; r.mp[r.sel]--; c.queue.push({ k: 'token', pid, n: 1 }); E.act(c, { t: 'done' }); return value(c, pid) + 1.5; }
+      if (o.kind === 'explore') { const b = blindScout(c, pid, o.from); E.act(b, { t: 'done' }); return value(b, pid) + FUND; }
     }
     if (!E.act(c, a).ok) return null;
   }
@@ -8449,13 +8471,13 @@ const GLOSS = {
   kampf: ['kampf', 'Kampfwert', 'Wird im Angriff zum Würfelwurf addiert. Bei Gleichstand hält die Verteidigung.'],
   prod: ['prod', 'Produktion', 'Muss die Kosten eines Weltwunders erreichen: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.'],
   armee: ['armee', 'Armee', 'Zieht über Land und kämpft. Gibt ihrem Feld +2 Schutz.'],
-  haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit.'],
+  haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit. In Neuland lüftet er auch den Nebel.'],
   bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker: 1, plus 1 je passendem Nachbarfeld, höchstens 3.'],
   stadt: ['stadt', 'Stadt', 'Mittelpunkt deines Gebiets. Darf nie neben einer anderen Stadt oder einem Freien Ort stehen.'],
   wunder: ['wunder', 'Weltwunder', 'Steht in einer Stadt und wirkt dauerhaft. Jede Stadt trägt höchstens eines.'],
   ort: ['dorf', 'Freier Ort', 'Ein Händler bekommt hier 2 Handelsmarker und die Bündniskarte. Lässt sich auch erobern.'],
   fest: ['fest', 'Befestigung', 'Befestigte Marker haben +1 Schutz, schützen Nachbarn und halten Plünderer einmal auf.'],
-  nebel: ['nebel', 'Nebel', 'Unentdecktes Gebiet. Eine Armee daneben lüftet ihn für 1 Schritt.'],
+  nebel: ['nebel', 'Nebel', 'Unentdecktes Gebiet. Armeen und Händler lüften ihn mit ihrem letzten Schritt und bringen 1 Handelsmarker.'],
   barb: ['p-barb', 'Plünderer', 'Ziehen am Rundenende. Sie überrennen Marker, Händler und Städte.'],
   scheibe: ['wissen', 'Wissensscheibe', 'Auf jedem dritten Feld steigt eine deiner Karten auf eine höhere Stufe.'],
   buendnis: ['buendnis', 'Bündniskarte', 'Dauerhafter Vorteil aus einem Freien Ort.'],
@@ -8623,7 +8645,7 @@ function hexHead(k, close = '') {
 function hexFacts(k, long) {
   const h = g.hex[k]; let out = '';
   const row = (ic, label, val, text) => { out += `<div class="fr">${v(ic)}<span>${label}</span><b>${val}</b>${long && text ? `<p>${text}</p>` : ''}</div>`; };
-  if (h.fog) { row('armee', 'Armee daneben lüftet ihn', '1 Schritt'); row('marker', 'Entdeckerlohn', '+1'); return out; }
+  if (h.fog) { row('schritt', 'Armee, Händler', 'letzter Schritt'); row('marker', 'Entdeckerlohn', '+1'); return out; }
   const nat = h.nat != null ? g.nats[h.nat] : null, town = h.town != null ? g.towns[h.town] : null, b = E.barbAt(g, k);
   const guard = pid => (E.armiesAt(g, k).some(a => a.pid === pid) ? E.ARMY_GUARD : 0);
   const rein = o => E.neighbors(g, k).filter(n => g.hex[n].owner === o && g.hex[n].rf).length;
@@ -8678,6 +8700,8 @@ function hexAction(k) {
     if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
     return Nn(E.diff(g, me.id, k, true) > r.reach ? `Zu schwierig, du kommst bis ${terrName(r.reach)}` : r.adj === 'city' ? 'Liegt nicht neben deiner Stadt' : 'Liegt nicht neben deinem Gebiet');
   }
+  const scout = (o, wer) => Y('nebel', `${o.cost > 1 ? `${plural(o.cost - 1, 'Feld', 'Felder')} ziehen, dann Nebel` : 'Nebel'} lüften, +1 Handelsmarker. Danach ist ${wer} fertig`);
+  if (r.type === 'handel' && ok && h.fog) return scout(E.traderInfo(g, me.id, r.sel, r).get(k), 'der Händler');
   if (r.type === 'handel' && ok) return h.town != null ? Y('marker', `Handeln: +2 auf ${tn(E.TOWNS[g.towns[h.town].def].type)} und Bündniskarte`) : h.city ? Y('marker', 'Handeln: +2 und Handelsabkommen') : Y('haendler', 'Händler hierher ziehen');
   if (r.type === 'bau' && r.mode === 'city') {
     if (ok) return Y('stadt', `Stadt gründen${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`);
@@ -8692,7 +8716,7 @@ function hexAction(k) {
     if (r.mode === 'reinforce') return Y('fest', 'Feld befestigen');
     if (r.mode === 'attack') return fight(r.base);
     const i = E.armyInfo(g, me.id, r.sel, r).get(k);
-    return i.kind === 'attack' ? fight(r.base) : i.kind === 'explore' ? Y('nebel', 'Nebel lüften, 1 Schritt') : Y('schritt', i.cost ? `Hierher ziehen, ${plural(i.cost, 'Schritt', 'Schritte')}` : 'Armee hier aufstellen');
+    return i.kind === 'attack' ? fight(r.base) : i.kind === 'explore' ? scout(i, 'die Armee') : Y('schritt', i.cost ? `Hierher ziehen, ${plural(i.cost, 'Schritt', 'Schritte')}` : 'Armee hier aufstellen');
   }
   return null;
 }
@@ -8883,7 +8907,7 @@ function renderDock() {
       say = `Wissen: ${r.adv} Felder auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small>`;
       B(v('wissen') + 'Vorrücken', 'go', 'pri'); B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0);
     } else if (r.type === 'handel') {
-      say = r.sel == null ? 'Handel: Wähle einen Händler.' : `Handel: Tippe das Ziel für Händler ${r.sel + 1}. <small>${r.range} Felder weit, Gelände bis ${terrName(r.maxD)}${r.water ? ', auch über Wasser' : ''}.${none ? ' Gerade ist nichts erreichbar.' : ''}</small>`;
+      say = r.sel == null ? 'Handel: Wähle einen Händler.' : `Handel: Tippe das Ziel für Händler ${r.sel + 1}. <small>${r.range} Felder weit, Gelände bis ${terrName(r.maxD)}${r.water ? ', auch über Wasser' : ''}.${g.x ? ' Hell: hinziehen und mit dem letzten Schritt den Nebel lüften.' : ''}${none ? ' Gerade ist nichts erreichbar.' : ''}</small>`;
       if (me.car.length > 1) me.car.forEach((c, i) => { if (!r.moved.includes(i)) B(`${v('haendler')}Händler ${i + 1}${c == null ? ' <small>(Lager)</small>' : ''}`, `pick:${i}`, i === r.sel ? 'pri' : ''); });
       B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0); B('Fertig', 'done');
     } else if (r.type === 'bau') {
@@ -8903,7 +8927,7 @@ function renderDock() {
       }
     } else if (r.type === 'wehr') {
       if (r.mode === 'army') {
-        say = r.sel == null ? 'Wehr: Wähle eine Armee.' : `Wehr: Armee ${r.sel + 1} hat noch ${plural(r.mp[r.sel], 'Schritt', 'Schritte')}. <small>Gelb ziehen, rot angreifen (Kampfwert ${r.base} plus Würfel), hell den Nebel lüften.${me.arm[r.sel] == null ? ' Sie startet in einer deiner Städte.' : ''}</small>`;
+        say = r.sel == null ? 'Wehr: Wähle eine Armee.' : `Wehr: Armee ${r.sel + 1} hat noch ${plural(r.mp[r.sel], 'Schritt', 'Schritte')}. <small>Gelb ziehen, rot angreifen (Kampfwert ${r.base} plus Würfel), hell hinziehen und mit dem letzten Schritt den Nebel lüften.${me.arm[r.sel] == null ? ' Sie startet in einer deiner Städte.' : ''}</small>`;
         if (me.arm.length > 1) me.arm.forEach((a, i) => B(`${v('armee')}Armee ${i + 1} <small>(${a == null ? 'Lager, ' : ''}${r.mp[i]})</small>`, `pick:${i}`, i === r.sel ? 'pri' : '', r.mp[i] <= 0));
         B('Fertig', 'done');
       }
@@ -9031,9 +9055,9 @@ function head(title, sub, badge) {
 const cardText = type => ({
   kultur: 'Lege Marker auf freie Felder und dehne so dein Gebiet aus. Das Gelände darf höchstens so schwierig sein wie der Platz der Karte. Marker auf Rohstofffeldern bringen dir den Rohstoff.',
   wissen: 'Rücke auf der Wissensscheibe vor. Auf bestimmten Feldern steigt eine deiner Fokuskarten auf eine höhere Stufe.',
-  handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.',
+  handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.' + (g.x ? ' Mit seinem letzten Schritt kann ein Händler auch den Nebel lüften. Das bringt 1 Handelsmarker, und er bleibt davor stehen.' : ''),
   bau: 'Gründe eine Stadt oder errichte ein Weltwunder. Für ein Wunder zählt: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.',
-  wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Neben einem Nebelfeld lüftet sie für 1 Schritt den Nebel.'
+  wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Mit ihrem letzten Schritt kann sie den Nebel lüften. Das bringt 1 Handelsmarker.'
     : 'Greife Plünderer, fremde Marker, Städte oder Freie Orte an, oder befestige eigene Marker. Befestigte Marker schützen sich und ihre Nachbarn.',
   land: 'Lege einen Bezirk auf einen eigenen Marker neben einer deiner Städte, oder befestige eigene Marker. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
 }[type]);
@@ -9308,7 +9332,7 @@ const SHEETS = {
 <li><b>Sieg:</b> Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.</li>
 <li><b>Sechs Karten:</b> Die Leiste hat die Plätze 1, 1, 2, 3, 4, 5. Neu ist <b>Landbau</b>: Bezirke anlegen oder Marker befestigen. Jeder Clan hat auf Stufe I eine Sonderkarte.</li>
 <li><b>Armeen:</b> Wehr bewegt Armeen statt aus der Ferne anzugreifen. Eine Armee zieht so viele Felder, wie der Platz zeigt, und startet in einer deiner Städte. Betritt sie ein gegnerisches Feld, wird gekämpft. Siegt sie, rückt sie ein; verliert sie, sammelt sie sich im Lager. Eine Armee gibt ihrem Feld +2 Schutz, und Plünderer meiden sie. Im Kampf darfst du für 1 Handelsmarker einmal neu würfeln.</li>
-<li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Eine Armee neben einem Nebelfeld lüftet ihn für 1 Schritt und bringt 1 Handelsmarker.</li>
+<li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Armeen und Händler können ihn lüften. Das kostet einen Schritt und ist immer der letzte: Wer 3 Felder weit kommt, zieht bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen und bringt 1 Handelsmarker. Vom Wasser aus geht es nicht.</li>
 <li><b>Festungen:</b> Sie liegen im Neuland und verteidigen sich mit 6. Wer eine einnimmt, besetzt sie als Stadt. Neben Festungen entstehen keine Städte, auf ihnen keine Marker.</li>
 <li><b>Bezirke:</b> Sie liegen auf eigenen Markern neben eigenen Städten, höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
 <li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>

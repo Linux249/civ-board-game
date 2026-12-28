@@ -110,6 +110,7 @@ function weights(g, p) {
   if (has('land18', 'terr5', 'mature3', 'nat2', 'newland6')) o.kultur += 0.35;
   if (has('tech24')) o.wissen += p.top ? 0 : 0.45;
   if (has('diplo3')) o.handel += 0.35;
+  if (has('explore3')) o.handel += 0.2;
   if (has('wonders3', 'era3')) o.bau += 0.45;
   if (has('cities5')) o.bau += 0.2;
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
@@ -190,6 +191,10 @@ function attackValue(g, pid, k) {
   return a == null || b == null ? null : { v: pr * a + (1 - pr) * b, p: pr };
 }
 
+/** Erkundung mit der gewählten Figur, ohne Blick hinter den Nebel: zählt Fund und Lohn, öffnet aber nichts. */
+function blindScout(g, pid, from) { const c = clone(g); E.scout(c, pid, from); c.queue.push({ k: 'token', pid, n: 1 }); return c; }
+const FUND = 1.5;      // was hinter dem Nebel im Schnitt wartet
+
 // ---------- Entscheidungen je Phase ----------
 function combatStep(g) {
   const c = g.res.combat, att = c.stage === 'att', pl = att ? E.cur(g) : g.players[c.def];
@@ -215,13 +220,15 @@ function resolveStep(g, lvl) {
   if (r.type === 'wissen') return p.tok.wissen > 0 ? { t: 'spend' } : { t: 'go' };
   if (r.type === 'handel') {
     const deals = [];
-    const scan = c => { const l = []; p.car.forEach((_, i) => { if (!c.res.moved.includes(i)) for (const k of E.reach(c, pid, i, c.res)) l.push({ i, k }); }); return l; };
-    const deal = k => g.hex[k].town != null || g.hex[k].city;
+    const scan = c => { const l = []; p.car.forEach((_, i) => { if (!c.res.moved.includes(i)) for (const [k, o] of E.traderInfo(c, pid, i, c.res)) l.push({ i, k, from: o.kind === 'explore' ? o.from : null }); }); return l; };
+    const deal = k => !g.hex[k].fog && (g.hex[k].town != null || g.hex[k].city);      // im Nebel ist nichts bekannt
     for (const o of scan(g)) deals.push(o);
     if (!deals.some(o => deal(o.k)) && p.tok.handel > 0) {        // reicht ein Marker für einen Abschluss?
       const c = clone(g); for (let i = 0; i < p.tok.handel; i++) { c.res.range++; if (scan(c).some(o => deal(o.k))) return { t: 'spend' }; }
     }
-    const b = best(deals, o => { const c = after(g, ...(r.sel === o.i ? [] : [{ t: 'pick', i: o.i }]), { t: 'hex', k: o.k }); return c && value(c, pid) + nz(o.k) * 0.3; });
+    const b = best(deals, o => {
+      if (o.from != null) { const s = r.sel === o.i ? g : after(g, { t: 'pick', i: o.i }); return s && value(blindScout(s, pid, o.from), pid) + FUND + nz(o.k); }
+      const c = after(g, ...(r.sel === o.i ? [] : [{ t: 'pick', i: o.i }]), { t: 'hex', k: o.k }); return c && value(c, pid) + nz(o.k) * 0.3; });
     if (!b || b.v < now - 12) return { t: 'done' };
     return r.sel === b.x.i ? { t: 'hex', k: b.x.k } : { t: 'pick', i: b.x.i };
   }
@@ -245,14 +252,11 @@ function resolveStep(g, lvl) {
   }
   if (r.type === 'wehr' && r.mode === 'army') {
     const ops = [];
-    p.arm.forEach((_, i) => { if (r.mp[i] > 0) for (const [k, o] of E.armyInfo(g, pid, i, r)) ops.push({ i, k, kind: o.kind }); });
+    p.arm.forEach((_, i) => { if (r.mp[i] > 0) for (const [k, o] of E.armyInfo(g, pid, i, r)) ops.push({ i, k, kind: o.kind, from: o.from }); });
     const b = best(ops, o => {
       const s = r.sel === o.i ? g : after(g, { t: 'pick', i: o.i }); if (!s) return null;
       if (o.kind === 'attack') { const a = attackValue(s, pid, o.k); return a && a.p >= 0.25 ? a.v + nz(o.k) : null; }
-      if (o.kind === 'explore') {      // Wert ohne Blick hinter den Nebel
-        const c = clone(s); c.players[pid].explored++; c.res.mp[o.i]--; c.queue.push({ k: 'token', pid, n: 1 });
-        return value(c, pid) + 1.5 + nz(o.k);
-      }
+      if (o.kind === 'explore') return value(blindScout(s, pid, o.from), pid) + FUND + nz(o.k);
       const c = after(s, { t: 'hex', k: o.k }); return c && value(c, pid) + nz(o.k) * 0.3;
     });
     if (!b || b.v <= now + 0.05) return { t: 'done' };
@@ -296,10 +300,10 @@ function playOut(g, card, lvl) {
   if (!c) return null;
   for (let i = 0; i < 40 && c.phase === 'resolve' && c.turn === turn && c.round === round; i++) {
     const r = c.res, a = resolveStep(c, lvl);
-    if (a.t === 'hex' && r.type === 'wehr' && r.mode !== 'reinforce') {      // Kampf und Erkundung: Erwartungswert statt Ergebnis
-      const o = r.mode === 'army' ? E.armyInfo(c, pid, r.sel, r).get(a.k) : { kind: 'attack' };
+    if (a.t === 'hex' && (r.type === 'handel' || (r.type === 'wehr' && r.mode !== 'reinforce'))) {      // Kampf und Erkundung: Erwartungswert statt Ergebnis
+      const o = r.type === 'handel' ? E.traderInfo(c, pid, r.sel, r).get(a.k) : r.mode === 'army' ? E.armyInfo(c, pid, r.sel, r).get(a.k) : { kind: 'attack' };
       if (o.kind === 'attack') return Math.max(attackValue(c, pid, a.k).v, value(c, pid));
-      if (o.kind === 'explore') { c.players[pid].explored++; r.mp[r.sel]--; c.queue.push({ k: 'token', pid, n: 1 }); E.act(c, { t: 'done' }); return value(c, pid) + 1.5; }
+      if (o.kind === 'explore') { const b = blindScout(c, pid, o.from); E.act(b, { t: 'done' }); return value(b, pid) + FUND; }
     }
     if (!E.act(c, a).ok) return null;
   }
