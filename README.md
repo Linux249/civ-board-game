@@ -21,7 +21,8 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   stellt die Uhr und nimmt nach dem Ablauf einen Spielstand an, in dem die KI den Zug zu Ende gespielt hat. Gerechnet wird er auf einem Gerät am
   Tisch; ist keins da, geschieht es, sobald wieder jemand mit Platz die Seite öffnet.
 - **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die
-  nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer. Bisher nur in Partien an einem Gerät.
+  nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer.
+  An Online-Tischen rechnen die Geräte der Mitspieler ihre Züge, zuerst das der Tischleitung.
 - **Oberfläche** (`quellen/src/ui.js`, `page.html`, `style.css`): SVG-Karte, Fokusleiste, Dialoge, Hover-Infos.
 - **Zeitraffer** (`quellen/src/zeitraffer.js`): schreibt nach jeder Aktion die Änderungen am Brett als `g.film` in den Spielstand
   und spielt die Partie am Ende auf der Karte ab, in 3D wie in 2D.

@@ -11,7 +11,7 @@
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n, frist }: Tisch eröffnen; frist: Sekunden je Zug, 0 ohne Countdown
-     POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'dissolve', … }
+     POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'ki' | 'dissolve', … }
      PUT    /api/tables/CODE/state      { s, rev, by, round, over, ki, auto }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte (ki, auto: siehe Bedenkzeit in tische.js)
      GET    /api/stream[?code=CODE]     Server-Sent Events: Spieleliste oder ein Tisch, bei jeder Änderung neu
 

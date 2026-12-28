@@ -97,12 +97,14 @@ return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
    Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
-   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+                   frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
+   Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
 const EilandTische = (() => {
 'use strict';
-const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
+const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
@@ -176,11 +178,46 @@ function assertFree(metas, user, except) {
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
 function create(code, opt, user, now) {
-  const x = !!opt && opt.x === true, n = opt && opt.n;
+  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0;
   if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
+  if (frist && !FRISTEN.includes(frist)) fail('eingabe', 'Diese Bedenkzeit gibt es nicht.');
   const seats = Array(n).fill(null);
   seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
-  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist };
+}
+
+// ---------- Bedenkzeit ----------
+/* uhr: { zug: 'Runde:Platz', wer: Platz, der handeln muss, eigen: ob es sein eigener Zug ist, bis: Ablauf (Serverzeit), rest: was dem Zug nach einer
+          Rückfrage an andere bleibt, ki: wie oft die KI schon eingesprungen ist, fuer: für welchen Platz zuletzt }
+   Ein Zug hat eine Frist, egal aus wie vielen Schritten er besteht. Muss zwischendurch jemand anderes antworten (Verteidigung, Marker, Regierungsform),
+   bekommt er höchstens eine Minute, und die Uhr des Zugs steht so lange.
+   Läuft sie ab, spielt irgendein Gerät am Tisch mit der KI weiter und schickt das Ergebnis mit auto: true. Der Server braucht dafür keine Regeln, er prüft
+   nur die Zeit. Sitzt niemand vor dem Tisch, geschieht das, sobald wieder jemand mit Platz kommt; die nächste Frist beginnt erst dann. */
+const FRISTEN = [120, 300, 600], RUECKFRAGE = 6e4, MIN_REST = 15000;
+/** Wer laut Spielstand handeln muss; entspricht actor() in engine.js, das es auf den Servern nicht gibt. */
+function amZug(text) {
+  let g = null; try { g = JSON.parse(text); } catch (_) {}
+  if (!isObj(g) || !Number.isInteger(g.turn) || g.phase === 'over') return null;
+  const q = Array.isArray(g.queue) && g.queue[0], c = g.res && g.res.combat;
+  const wer = ['token', 'upgrade', 'gov', 'sage'].includes(g.phase) ? q && q.pid : g.phase === 'resolve' && c && c.stage === 'def' ? c.def : g.turn;
+  return Number.isInteger(wer) ? { zug: g.round + ':' + g.turn, wer, eigen: wer === g.turn && g.cont !== 'afterEvent' } : null;
+}
+const dauer = (m, eigen) => (eigen ? m.frist * 1000 : Math.min(RUECKFRAGE, m.frist * 1000));
+/** Stellt die Uhr nach einem neuen Spielstand. Liefert, ob sich etwas geändert hat. */
+function stelle(m, text, now, auto) {
+  if (!m.frist) return false;
+  const z = amZug(text), u = m.uhr || null, ki = (u ? u.ki : 0) + (auto ? 1 : 0), fuer = auto ? u.wer : u ? u.fuer : null;
+  if (!z) { m.uhr = null; return !!u; }
+  if (u && !auto && u.zug === z.zug && u.wer === z.wer && u.eigen === z.eigen) return false;
+  const gleich = u && u.zug === z.zug, uebrig = !gleich ? null : u.eigen ? (auto ? 0 : Math.max(MIN_REST, u.bis - now)) : u.rest;      // wessen Zug abgelaufen ist, für den spielt die KI ihn auch nach einer Rückfrage zu Ende
+  m.uhr = Object.assign({}, z, { bis: now + (z.eigen && uebrig != null ? uebrig : dauer(m, z.eigen)), rest: z.eigen ? null : uebrig, ki, fuer });
+  return true;
+}
+/** Der Platz, auf den gewartet wird, wechselt den Besitzer: Wer einsteigt, bekommt die volle Zeit; auf einen leeren Platz wartet niemand lange. */
+function platzwechsel(m, alt, now) {
+  const u = m.uhr, s = u && m.seats[u.wer], o = u && alt.seats[u.wer];
+  if (!s || !o || s.uid === o.uid) return;
+  u.bis = s.uid === FREI ? Math.min(u.bis, now + RUECKFRAGE) : now + dauer(m, u.eigen);
 }
 /** Führt eine Tisch-Aktion aus. Liefert den neuen Tisch, oder null, wenn er sich damit auflöst. */
 function act(meta, a, user, now) {
@@ -206,7 +243,7 @@ function act(meta, a, user, now) {
       break;
     }
     case 'clan': {
-      const s = m.seats.find(o => o && o.uid === user.id);
+      const s = host && Number.isInteger(i) && m.seats[i] && m.seats[i].ki ? m.seats[i] : m.seats.find(o => o && o.uid === user.id);      // die Tischleitung wählt auch für die KI
       if (!s || m.status !== 'lobby') fail('verboten', 'Den Clan wählst du an deinem Platz, bevor die Partie beginnt.');
       if (!CLANS.includes(a.clan)) fail('eingabe', 'Diesen Clan gibt es nicht.');
       if (m.seats.some(o => o && o !== s && o.clan === a.clan)) fail('voll', 'Dieser Clan ist schon vergeben.');
@@ -219,12 +256,24 @@ function act(meta, a, user, now) {
       m.seats = m.seats.filter(Boolean); m.n = m.seats.length;
       if (m.n < 2) fail('stand', 'Es fehlt noch ein zweiter Clan.');
       m.status = 'play'; m.round = 1;
+      if (a.state) stelle(m, a.state.s, now);
       break;
     }
     case 'takeover': {
       if (!host || m.status !== 'play') fail('verboten', 'Nur wer den Tisch leitet, übernimmt fremde Plätze.');
       if (!Number.isInteger(i) || !m.seats[i]) fail('eingabe', 'Diesen Platz gibt es nicht.');
-      m.seats[i].uid = user.id;
+      m.seats[i].uid = user.id; delete m.seats[i].ki;
+      break;
+    }
+    case 'ki': {      // KI-Gegner setzen, Stufe ändern oder (stufe 0) entfernen; in laufender Partie nur auf Plätzen, die niemand mehr hat
+      if (!host) fail('verboten', 'KI-Gegner setzt nur, wer den Tisch leitet.');
+      if (m.status === 'over') fail('stand', 'Diese Partie ist schon zu Ende.');
+      if (!Number.isInteger(i) || i < 0 || i >= m.seats.length || ![0, 1, 2, 3].includes(a.stufe)) fail('eingabe', 'Diesen KI-Gegner gibt es nicht.');
+      const s = m.seats[i], lobby = m.status === 'lobby';
+      if (!(s ? s.ki || s.uid === FREI : lobby)) fail('voll', 'Der Platz ist gerade vergeben worden.');
+      if (!a.stufe) { if (s && s.ki) { if (lobby) m.seats[i] = null; else m.seats[i] = { uid: FREI, name: '', clan: s.clan }; } break; }
+      const used = m.seats.filter(Boolean).map(o => o.clan);
+      m.seats[i] = { uid: KI, name: '', clan: s ? s.clan : CLANS.find(c => !used.includes(c)), ki: a.stufe };
       break;
     }
     case 'dissolve': {
@@ -233,17 +282,25 @@ function act(meta, a, user, now) {
     }
     default: fail('eingabe', 'Unbekannte Aktion.');
   }
+  platzwechsel(m, meta, now);
   m.rev = (m.rev | 0) + 1; m.at = now;
   return m;
 }
-/** Trägt einen neuen Spielstand in die Kopfdaten ein (Runde, Spielende). */
+/** Prüft einen neuen Spielstand gegen die Uhr. ki im Spielstand: bis zu welchem Eingreifen der KI das Gerät den Tisch kennt. */
+function pruefeUhr(m, st, now) {
+  const ki = m.uhr ? m.uhr.ki : 0;
+  if ((st.auto === true || Number.isInteger(st.ki)) && st.ki !== ki) fail('stand', 'Die Zeit war abgelaufen, die KI hat den Zug beendet.');
+  if (st.auto === true && !(m.uhr && now >= m.uhr.bis)) fail('stand', 'Die Zeit ist noch nicht abgelaufen.');
+}
+/** Trägt einen neuen Spielstand in die Kopfdaten ein (Runde, Spielende, Uhr). */
 function progress(meta, st, now) {
   const m = copy(meta), round = Number.isInteger(st.round) && st.round > 0 && st.round < 10000 ? st.round : m.round | 0, over = st.over === true;
   const news = round !== (m.round | 0) || over;
   m.round = round; m.at = now;
   if (over) m.status = 'over';
+  const uhr = stelle(m, st.s, now, st.auto === true);
   if (news) m.rev = (m.rev | 0) + 1;
-  return { meta: m, news };
+  return { meta: m, news, uhr };
 }
 function okState(s) {
   return isObj(s) && typeof s.s === 'string' && s.s.length <= MAX_STATE && Number.isInteger(s.rev) && s.rev >= 0 && typeof s.by === 'string' && s.by.length <= 40;
@@ -371,6 +428,7 @@ function route(db, { method, parts, body, token, now, probe }) {
     if (!okState(body)) fail('eingabe', 'Spielstand unvollständig.');
     if (!sits(t.meta, u.id)) fail('verboten', 'Du sitzt nicht mehr an diesem Tisch.');
     if (t.meta.status !== 'play' || (t.state && body.rev <= t.state.rev)) fail('stand', 'Der Tisch ist schon weiter.');
+    pruefeUhr(t.meta, body, now);
     const p = progress(t.meta, body, now);
     if (p.meta.status === 'over') try { const r = werten(db, p.meta, body.s, now); if (r) p.meta.ruhm = r; } catch (e) { console.error('Bestenliste nicht geschrieben:', code, e); }      // der Endstand wird trotzdem gespeichert
     db.saveTable(code, p.meta, packState(body, now));
@@ -379,6 +437,6 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

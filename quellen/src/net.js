@@ -163,7 +163,8 @@ function cleanMeta(m) {
     if (!s || typeof s.uid !== 'string' || !s.uid) return null;
     const clan = E.CLANS[s.clan] && !used.has(s.clan) ? s.clan : Object.keys(E.CLANS).find(c => !used.has(c));
     used.add(clan);
-    return { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan };
+    const seat = { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan }, ki = s.uid === T.KI ? int(s.ki, 1, 3, 2) : 0;
+    return ki ? Object.assign(seat, { ki }) : seat;
   });
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
     frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };

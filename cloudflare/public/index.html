@@ -387,6 +387,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .prog{display:flex;flex-wrap:wrap;gap:5px 14px}
 .card .btn:not(.pri):not(.red),.seat .btn:not(.pri){background:var(--panel)}
 .prow .kis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}
+.seat .kis{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}
+.seat.free{grid-template-columns:1fr auto auto}
 .prow .kis button{padding:8px 4px;font-size:14px}
 /* Clanbilder, Clanseite und Statistik */
 .cart{display:block;width:100%;height:100%}
@@ -640,6 +642,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .dad{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600}.dad .hexi{width:21px;height:24px}
 .distby{display:grid;gap:3px;border-top:1.5px solid rgba(8,28,35,.18);padding-top:7px}
 .distby div{display:grid;grid-template-columns:20px 1fr auto;gap:7px;align-items:center}.distby .v{width:18px;height:18px}
+/* Zug-Countdown */
+#uhr{position:absolute;left:10px;bottom:10px;display:flex;align-items:center;gap:6px;background:rgba(8,28,35,.93);border-radius:12px;padding:6px 12px 6px 9px;font:800 21px/1 var(--body);font-variant-numeric:tabular-nums}
+#uhr[hidden]{display:none}
+#uhr svg{width:21px;height:21px;color:var(--mist)}
+#uhr.knapp{background:var(--blood);color:var(--deep)} #uhr.knapp svg{color:inherit}
+#sheet[data-uhr]::before{content:attr(data-uhr);position:absolute;z-index:1;top:8px;left:50%;transform:translateX(-50%);background:var(--deep);border-radius:10px;padding:6px 12px;font:800 18px/1 var(--body);font-variant-numeric:tabular-nums}
+#sheet[data-uhr].knapp::before{background:var(--blood);color:var(--deep)}
 
 </style>
 </head>
@@ -739,6 +748,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 
     <!-- Bedienung -->
     <symbol id="u-log" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></symbol>
+    <symbol id="u-uhr" viewBox="0 0 24 24"><circle cx="12" cy="13.500" r="7.800" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M12 9v4.500l3 2M9.500 2.500h5" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></symbol>
     <symbol id="u-undo" viewBox="0 0 24 24"><path d="M8 4L3.500 8.500 8 13M4 8.500h10a6 6 0 010 12H9" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="u-ok" viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -917,6 +927,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <canvas id="brett" role="img" aria-label="Inselkarte in 3D" hidden></canvas>
     <svg id="map" role="img" aria-label="Inselkarte"><g id="world"><g id="hexes"></g><g id="ghost" class="nopt"></g><polygon id="cursor" display="none"/></g></svg>
     <div id="when"></div>
+    <div id="uhr" role="timer" hidden><svg aria-hidden="true"><use href="#u-uhr"/></svg><span id="uhrt"></span></div>
     <div id="zoom"><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
     <div id="toast" role="status"></div>
     <div id="filmtext" hidden></div>
@@ -2994,12 +3005,14 @@ return { ERFOLGE, NACH, bilanz, ruhm, ordnen, zuEnde, fakten, verbuche, ergebnis
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
    Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
-   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+                   frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
+   Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
 const EilandTische = (() => {
 'use strict';
-const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
+const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
@@ -3073,11 +3086,46 @@ function assertFree(metas, user, except) {
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
 function create(code, opt, user, now) {
-  const x = !!opt && opt.x === true, n = opt && opt.n;
+  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0;
   if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
+  if (frist && !FRISTEN.includes(frist)) fail('eingabe', 'Diese Bedenkzeit gibt es nicht.');
   const seats = Array(n).fill(null);
   seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
-  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist };
+}
+
+// ---------- Bedenkzeit ----------
+/* uhr: { zug: 'Runde:Platz', wer: Platz, der handeln muss, eigen: ob es sein eigener Zug ist, bis: Ablauf (Serverzeit), rest: was dem Zug nach einer
+          Rückfrage an andere bleibt, ki: wie oft die KI schon eingesprungen ist, fuer: für welchen Platz zuletzt }
+   Ein Zug hat eine Frist, egal aus wie vielen Schritten er besteht. Muss zwischendurch jemand anderes antworten (Verteidigung, Marker, Regierungsform),
+   bekommt er höchstens eine Minute, und die Uhr des Zugs steht so lange.
+   Läuft sie ab, spielt irgendein Gerät am Tisch mit der KI weiter und schickt das Ergebnis mit auto: true. Der Server braucht dafür keine Regeln, er prüft
+   nur die Zeit. Sitzt niemand vor dem Tisch, geschieht das, sobald wieder jemand mit Platz kommt; die nächste Frist beginnt erst dann. */
+const FRISTEN = [120, 300, 600], RUECKFRAGE = 6e4, MIN_REST = 15000;
+/** Wer laut Spielstand handeln muss; entspricht actor() in engine.js, das es auf den Servern nicht gibt. */
+function amZug(text) {
+  let g = null; try { g = JSON.parse(text); } catch (_) {}
+  if (!isObj(g) || !Number.isInteger(g.turn) || g.phase === 'over') return null;
+  const q = Array.isArray(g.queue) && g.queue[0], c = g.res && g.res.combat;
+  const wer = ['token', 'upgrade', 'gov', 'sage'].includes(g.phase) ? q && q.pid : g.phase === 'resolve' && c && c.stage === 'def' ? c.def : g.turn;
+  return Number.isInteger(wer) ? { zug: g.round + ':' + g.turn, wer, eigen: wer === g.turn && g.cont !== 'afterEvent' } : null;
+}
+const dauer = (m, eigen) => (eigen ? m.frist * 1000 : Math.min(RUECKFRAGE, m.frist * 1000));
+/** Stellt die Uhr nach einem neuen Spielstand. Liefert, ob sich etwas geändert hat. */
+function stelle(m, text, now, auto) {
+  if (!m.frist) return false;
+  const z = amZug(text), u = m.uhr || null, ki = (u ? u.ki : 0) + (auto ? 1 : 0), fuer = auto ? u.wer : u ? u.fuer : null;
+  if (!z) { m.uhr = null; return !!u; }
+  if (u && !auto && u.zug === z.zug && u.wer === z.wer && u.eigen === z.eigen) return false;
+  const gleich = u && u.zug === z.zug, uebrig = !gleich ? null : u.eigen ? (auto ? 0 : Math.max(MIN_REST, u.bis - now)) : u.rest;      // wessen Zug abgelaufen ist, für den spielt die KI ihn auch nach einer Rückfrage zu Ende
+  m.uhr = Object.assign({}, z, { bis: now + (z.eigen && uebrig != null ? uebrig : dauer(m, z.eigen)), rest: z.eigen ? null : uebrig, ki, fuer });
+  return true;
+}
+/** Der Platz, auf den gewartet wird, wechselt den Besitzer: Wer einsteigt, bekommt die volle Zeit; auf einen leeren Platz wartet niemand lange. */
+function platzwechsel(m, alt, now) {
+  const u = m.uhr, s = u && m.seats[u.wer], o = u && alt.seats[u.wer];
+  if (!s || !o || s.uid === o.uid) return;
+  u.bis = s.uid === FREI ? Math.min(u.bis, now + RUECKFRAGE) : now + dauer(m, u.eigen);
 }
 /** Führt eine Tisch-Aktion aus. Liefert den neuen Tisch, oder null, wenn er sich damit auflöst. */
 function act(meta, a, user, now) {
@@ -3103,7 +3151,7 @@ function act(meta, a, user, now) {
       break;
     }
     case 'clan': {
-      const s = m.seats.find(o => o && o.uid === user.id);
+      const s = host && Number.isInteger(i) && m.seats[i] && m.seats[i].ki ? m.seats[i] : m.seats.find(o => o && o.uid === user.id);      // die Tischleitung wählt auch für die KI
       if (!s || m.status !== 'lobby') fail('verboten', 'Den Clan wählst du an deinem Platz, bevor die Partie beginnt.');
       if (!CLANS.includes(a.clan)) fail('eingabe', 'Diesen Clan gibt es nicht.');
       if (m.seats.some(o => o && o !== s && o.clan === a.clan)) fail('voll', 'Dieser Clan ist schon vergeben.');
@@ -3116,12 +3164,24 @@ function act(meta, a, user, now) {
       m.seats = m.seats.filter(Boolean); m.n = m.seats.length;
       if (m.n < 2) fail('stand', 'Es fehlt noch ein zweiter Clan.');
       m.status = 'play'; m.round = 1;
+      if (a.state) stelle(m, a.state.s, now);
       break;
     }
     case 'takeover': {
       if (!host || m.status !== 'play') fail('verboten', 'Nur wer den Tisch leitet, übernimmt fremde Plätze.');
       if (!Number.isInteger(i) || !m.seats[i]) fail('eingabe', 'Diesen Platz gibt es nicht.');
-      m.seats[i].uid = user.id;
+      m.seats[i].uid = user.id; delete m.seats[i].ki;
+      break;
+    }
+    case 'ki': {      // KI-Gegner setzen, Stufe ändern oder (stufe 0) entfernen; in laufender Partie nur auf Plätzen, die niemand mehr hat
+      if (!host) fail('verboten', 'KI-Gegner setzt nur, wer den Tisch leitet.');
+      if (m.status === 'over') fail('stand', 'Diese Partie ist schon zu Ende.');
+      if (!Number.isInteger(i) || i < 0 || i >= m.seats.length || ![0, 1, 2, 3].includes(a.stufe)) fail('eingabe', 'Diesen KI-Gegner gibt es nicht.');
+      const s = m.seats[i], lobby = m.status === 'lobby';
+      if (!(s ? s.ki || s.uid === FREI : lobby)) fail('voll', 'Der Platz ist gerade vergeben worden.');
+      if (!a.stufe) { if (s && s.ki) { if (lobby) m.seats[i] = null; else m.seats[i] = { uid: FREI, name: '', clan: s.clan }; } break; }
+      const used = m.seats.filter(Boolean).map(o => o.clan);
+      m.seats[i] = { uid: KI, name: '', clan: s ? s.clan : CLANS.find(c => !used.includes(c)), ki: a.stufe };
       break;
     }
     case 'dissolve': {
@@ -3130,17 +3190,25 @@ function act(meta, a, user, now) {
     }
     default: fail('eingabe', 'Unbekannte Aktion.');
   }
+  platzwechsel(m, meta, now);
   m.rev = (m.rev | 0) + 1; m.at = now;
   return m;
 }
-/** Trägt einen neuen Spielstand in die Kopfdaten ein (Runde, Spielende). */
+/** Prüft einen neuen Spielstand gegen die Uhr. ki im Spielstand: bis zu welchem Eingreifen der KI das Gerät den Tisch kennt. */
+function pruefeUhr(m, st, now) {
+  const ki = m.uhr ? m.uhr.ki : 0;
+  if ((st.auto === true || Number.isInteger(st.ki)) && st.ki !== ki) fail('stand', 'Die Zeit war abgelaufen, die KI hat den Zug beendet.');
+  if (st.auto === true && !(m.uhr && now >= m.uhr.bis)) fail('stand', 'Die Zeit ist noch nicht abgelaufen.');
+}
+/** Trägt einen neuen Spielstand in die Kopfdaten ein (Runde, Spielende, Uhr). */
 function progress(meta, st, now) {
   const m = copy(meta), round = Number.isInteger(st.round) && st.round > 0 && st.round < 10000 ? st.round : m.round | 0, over = st.over === true;
   const news = round !== (m.round | 0) || over;
   m.round = round; m.at = now;
   if (over) m.status = 'over';
+  const uhr = stelle(m, st.s, now, st.auto === true);
   if (news) m.rev = (m.rev | 0) + 1;
-  return { meta: m, news };
+  return { meta: m, news, uhr };
 }
 function okState(s) {
   return isObj(s) && typeof s.s === 'string' && s.s.length <= MAX_STATE && Number.isInteger(s.rev) && s.rev >= 0 && typeof s.by === 'string' && s.by.length <= 40;
@@ -3268,6 +3336,7 @@ function route(db, { method, parts, body, token, now, probe }) {
     if (!okState(body)) fail('eingabe', 'Spielstand unvollständig.');
     if (!sits(t.meta, u.id)) fail('verboten', 'Du sitzt nicht mehr an diesem Tisch.');
     if (t.meta.status !== 'play' || (t.state && body.rev <= t.state.rev)) fail('stand', 'Der Tisch ist schon weiter.');
+    pruefeUhr(t.meta, body, now);
     const p = progress(t.meta, body, now);
     if (p.meta.status === 'over') try { const r = werten(db, p.meta, body.s, now); if (r) p.meta.ruhm = r; } catch (e) { console.error('Bestenliste nicht geschrieben:', code, e); }      // der Endstand wird trotzdem gespeichert
     db.saveTable(code, p.meta, packState(body, now));
@@ -3276,7 +3345,7 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 /* Eiland – Sync-Schicht für das Spiel an mehreren Geräten.
    Ein Tisch besteht aus zwei Dokumenten:
@@ -3286,7 +3355,8 @@ return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertF
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n}), act(code, aktion), putState(code, st), ruhm() (Bestenliste, nur beim Server) }
+                    create({x, n, frist}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm() (Bestenliste, nur beim Server) }
+   watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
 'use strict';
@@ -3429,6 +3499,10 @@ function armyModeBad(r, p) {
   if (r.type === 'handel') return !Array.isArray(r.moved) || (r.sel != null && r.sel >= p.car.length);
   return false;
 }
+function cleanUhr(m, n) {
+  const u = m.uhr, wer = u && T.FRISTEN.includes(m.frist) ? int(u.wer, 0, n - 1, null) : null;
+  return wer == null || !Number.isFinite(u.bis) ? null : { wer, eigen: u.eigen === true, bis: u.bis, ki: int(u.ki, 0, 1e9, 0), fuer: int(u.fuer, 0, n - 1, null) };
+}
 function cleanMeta(m) {
   if (!m || m.v !== 1 || !CODE.test(m.code)) return null;
   const n = int(m.n, 2, 5, null); if (n == null) return null;
@@ -3438,9 +3512,11 @@ function cleanMeta(m) {
     if (!s || typeof s.uid !== 'string' || !s.uid) return null;
     const clan = E.CLANS[s.clan] && !used.has(s.clan) ? s.clan : Object.keys(E.CLANS).find(c => !used.has(c));
     used.add(clan);
-    return { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan };
+    const seat = { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan }, ki = s.uid === T.KI ? int(s.ki, 1, 3, 2) : 0;
+    return ki ? Object.assign(seat, { ki }) : seat;
   });
-  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm) };
+  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
+    frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
@@ -3500,9 +3576,13 @@ async function claudeBackend() {
       });
     },
     async putState(code, st) {
-      await stateRef(code).set(T.packState(st, Date.now()));
       const cur = await metaRef(code).get(), m = cur.exists ? cur.data() : null;
-      if (m && m.status === 'play' && T.progress(m, st, 0).news) await change(code, x => (x.status === 'play' ? T.progress(x, st, Date.now()).meta : null));
+      if (m) try { T.pruefeUhr(m, st, Date.now()); } catch (e) { if (e.code === 'stand') return false; throw e; }
+      await stateRef(code).set(T.packState(st, Date.now()));
+      if (!m || m.status !== 'play') return true;
+      const p = T.progress(m, st, 0);
+      if (p.news || p.uhr) await change(code, x => (x.status === 'play' ? T.progress(x, st, Date.now()).meta : null));
+      return true;
     },
   };
   // Die Ablage kennt keine Transaktionen: kurze Sperre nehmen, lesen, ändern, schreiben.
@@ -3584,11 +3664,11 @@ async function serverBackend() {
     },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
-    watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null })); },
+    watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm() { return req('GET', '/ruhm'); },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
     async act(code, a) { return (await req('POST', '/tables/' + code + '/act', a)).meta; },
-    async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); } catch (e) { if (e.code !== 'stand') throw e; } },
+    async putState(code, st) { try { await req('PUT', '/tables/' + code + '/state', st); return true; } catch (e) { if (e.code !== 'stand') throw e; return false; } },
   };
 }
 
@@ -8960,24 +9040,24 @@ const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'over', 'setup'];
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
 let seen = { combat: 0, event: 0, sage: 0, over: false };
-const setup = { n: 2, x: true, sagen: true, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
+const setup = { n: 2, x: true, sagen: true, uhr: false, frist: 300, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
 const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
 const N = EilandNet;
-const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null };
+const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null, ki: 0, versatz: 0, springt: false, warte: 0 };
 let tab = /^https?:$/.test(location.protocol) ? 'online' : 'local', tabPicked = false;      // im Netz zuerst die aktuellen Spiele zeigen
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
   set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} },
 };
 const seatOf = pid => (net.meta && net.meta.seats[pid]) || null;
-/** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. KI-Gegner gibt es nur in Partien an einem Gerät. */
-const kiOf = pid => (!net.code && g && g.players[pid] && EilandKI.LEVELS[g.players[pid].ki] ? g.players[pid].ki : 0);
+/** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. Online steht sie am Tisch, sonst im Spielstand. */
+const kiOf = pid => { const s = net.code ? seatOf(pid) : g && g.players[pid]; return s && EilandKI.LEVELS[s.ki] ? s.ki : 0; };
 /** Gehört dieser Platz zu diesem Gerät? An einem Gerät gehören alle Menschen dazu. */
 const isMine = pid => (net.code ? !!(net.be && seatOf(pid) && seatOf(pid).uid === net.be.uid) : !kiOf(pid));
 /** Darf dieses Gerät gerade handeln? */
-const mine = () => (!net.code || net.live) && isMine(E.actor(g));
+const mine = () => (!net.code || net.live) && isMine(E.actor(g)) && !abgelaufen();
 /** Wessen Fokusleiste unten liegt: wer am Zug ist, sonst der eigene Platz. */
 function viewPid() {
   if (preview) return 0;
@@ -9547,6 +9627,7 @@ function renderDock() {
 }
 /** Was die anderen Geräte sehen, solange jemand anderes am Zug ist. */
 function waitText() {
+  if (abgelaufen()) return `Die Zeit ist um. Die KI spielt für ${pname(E.actor(g))} weiter.`;
   const a = E.actor(g), r = g.res;
   const what = g.phase === 'choose' ? 'wählt eine Fokuskarte' : g.phase === 'token' ? 'verteilt Handelsmarker' : g.phase === 'upgrade' ? 'wählt eine höhere Kartenstufe'
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
@@ -9597,7 +9678,7 @@ function load() {
 }
 function run(a) {
   if (preview) return;
-  if (!mine()) { toast('Du bist gerade nicht am Zug.'); return; }
+  if (!mine()) { toast(abgelaufen() ? 'Die Zeit ist abgelaufen, die KI spielt weiter.' : 'Du bist gerade nicht am Zug.'); return; }
   if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
   const res = EilandStat.act(g, a);
   if (!res.ok) { toast(res.err); return; }
@@ -9628,20 +9709,84 @@ function nextDialog() {
 }
 
 // ---------- KI-Gegner ----------
-let kiTimer = 0;
+/* Online rechnet das Gerät der Tischleitung. Rührt sich dort nichts, springt nach kurzer Wartezeit das nächste Gerät am Tisch ein.
+   Das geht gefahrlos auch doppelt: Die KI entscheidet allein nach dem Spielstand, und der Zufall liegt darin. Zwei Geräte kommen
+   also auf denselben Stand, und der Server nimmt nur den, der zuerst weiter ist. */
+let kiTimer = 0, kiWait = 0, kiHier = false;      // kiHier: dieses Gerät ist für die Tischleitung eingesprungen
+/** Mit welcher Stufe die KI für diesen Platz zieht, 0: gar nicht. */
+const kiStufe = pid => kiOf(pid);
+/** Der wievielte in der Reihe dieses Gerät ist, um KI-Züge zu rechnen; -1 für Zuschauer. */
+function kiRang() {
+  if (!net.code) return 0;
+  if (!net.live || !seatedHere() || !net.be.canWrite) return -1;
+  const reihe = [...new Set([net.meta.host, ...net.meta.seats.filter(s => s && !s.ki && s.uid !== N.FREI).map(s => s.uid)])];
+  return kiHier ? 0 : reihe.indexOf(net.be.uid);
+}
 /** Plant den nächsten Schritt eines KI-Gegners, in einem Tempo, bei dem man zusehen kann. */
 function kiSoon() {
   clearTimeout(kiTimer);
-  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220);
+  if (preview || g.phase === 'over' || !kiStufe(E.actor(g))) return;
+  const rang = kiRang(); if (rang < 0) return;
+  kiWait = 0;
+  kiTimer = setTimeout(kiStep, (g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220) + rang * 3000);
 }
 function kiStep() {
-  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
-  const a = EilandKI.choose(g, kiOf(E.actor(g)));
+  if (preview || g.phase === 'over' || !kiStufe(E.actor(g)) || kiRang() < 0) return;
+  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
+  if (kiRang() > 0) kiHier = true;
+  const a = EilandKI.choose(g, kiStufe(E.actor(g)));
   if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
 }
+
+// ---------- Zug-Countdown ----------
+/* Der Server stellt die Uhr (tische.js, „Bedenkzeit“). Hier wird sie angezeigt, und nach dem Ablauf rechnet eines der Geräte am Tisch den Rest des Zugs
+   mit der KI. Das geschieht auf einer Kopie und geht als ein Schritt an den Tisch: Hat der Mensch in letzter Sekunde doch noch gezogen, gilt sein Zug. */
+const GNADE = 2500;      // so lange haben die anderen Geräte Geduld, damit zuerst das eigene Gerät des Spielers abschließt
+let gewarnt = 0, warUm = false;
+/** Die laufende Uhr, falls sie zum Stand auf diesem Gerät passt. Clans der KI haben keine. */
+function uhr() {
+  const u = net.code && net.live && net.meta && g && g.phase !== 'over' ? net.meta.uhr : null;
+  return u && u.wer === E.actor(g) && !(seatOf(u.wer) || {}).ki ? u : null;
+}
+const restzeit = u => u.bis - Date.now() - net.versatz;
+const abgelaufen = () => { const u = uhr(); return !!u && restzeit(u) <= 0; };
+const fristText = s => `${s / 60} Minuten je Zug`;
+function tick() {
+  const u = uhr(), el = $('uhr');
+  el.hidden = !u;
+  if (!u) { warUm = false; delete $('sheet').dataset.uhr; return; }
+  const ms = restzeit(u), s = Math.max(0, Math.ceil(ms / 1000)), ich = isMine(u.wer);
+  el.className = s <= 30 ? 'knapp' : '';
+  el.title = `Zeit für ${g.players[u.wer].name}${u.eigen ? '' : ', eine Rückfrage zu beantworten'}`;
+  $('uhrt').textContent = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Zeit um';
+  $('sheet').dataset.uhr = $('uhrt').textContent; $('sheet').classList.toggle('knapp', s <= 30);      // auch über offenen Dialogen sichtbar
+  if (ich && s && s <= 30 && gewarnt !== u.bis) { gewarnt = u.bis; toast(`Noch ${s} Sekunden, dann spielt die KI für dich weiter.`); }
+  const um = ms <= 0;
+  if (um !== warUm) { warUm = um; render(); }
+  if (um && seatedHere() && ms < (ich ? 0 : -GNADE - 1500 * net.meta.seats.findIndex(x => x && x.uid === net.be.uid))) einspringen(u);
+}
+async function einspringen(u) {
+  if (net.springt || net.writing || Date.now() < net.warte) return;
+  net.springt = true; net.warte = Date.now() + 4000;      // klappt es nicht, folgt der nächste Versuch frühestens dann
+  const code = net.code, von = g, c = JSON.parse(JSON.stringify(g)), a = u.wer, zug = c.round + ':' + c.turn;
+  try {
+    c.log.push({ r: c.round, p: a, t: 'hat die Zeit überschritten. Die KI spielt weiter.' });
+    for (let i = 0; i < 300 && c.phase !== 'over' && E.actor(c) === a && c.round + ':' + c.turn === zug; i++) {
+      const x = EilandKI.choose(c, 2);
+      if (!x || !EilandStat.act(c, x).ok) throw new Error('Die KI findet keinen Zug');
+      await new Promise(r => setTimeout(r, 0));      // die Seite bleibt bedienbar
+    }
+    if (net.code === code && g === von) await net.be.putState(code, { s: N.pack(c), rev: Math.max(net.rev, net.srev) + 1, by: N.cid, round: c.round, over: c.phase === 'over', ki: u.ki, auto: true });      // der neue Stand kommt über onTable zurück
+  } catch (e) { console.warn('Zug nach Zeitablauf:', e); }
+  net.springt = false;
+}
+function sagUhr(u) {
+  if (!u || u.fuer == null) return;
+  const dran = isMine(E.actor(g)) && g.phase !== 'over' ? ' Du bist dran.' : '';
+  toast((isMine(u.fuer) ? 'Deine Zeit war abgelaufen, die KI hat für dich gespielt.' : `Die Zeit war abgelaufen, die KI hat für ${g.players[u.fuer].name} gespielt.`) + dran);
+}
+setInterval(tick, 250);
 
 // ---------- Dialoge ----------
 function show(html, m = null, cls = '') {
@@ -9976,15 +10121,17 @@ const SHEETS = {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
     show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
-      + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
+      + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
+      + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
   rules() {
     show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
 <h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
 <h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
-<h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
+<h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
+<h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und vergrößert dein Gebiet.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
@@ -10017,11 +10164,13 @@ function syncSetup() {
   for (let i = 0; i < setup.n; i++) { const n = $('pn' + i); if (n) setup.p[i].name = n.value; }
   const x = $('xon'); if (x) setup.x = x.checked;
   const s = $('son'); if (s) setup.sagen = s.checked;
+  const u = $('uon'); if (u) setup.uhr = u.checked;
 }
 const tabsHtml = () => `<div class="seg tabs" role="group" aria-label="Spielart"><button data-do="tab:local" aria-pressed="${tab === 'local'}">Solo / ein Gerät</button><button data-do="tab:online" aria-pressed="${tab === 'online'}">Online</button></div>`;
 const xToggle = () => `<label class="tog"><input type="checkbox" id="xon"${setup.x ? ' checked' : ''}><span><b>Mit Erweiterung Neuland</b><small>Armeen, Nebel und Festungen, Bezirke, Regierungsformen, bis zu 5 Clans. Ohne Haken läuft das Grundspiel.</small></span></label>`;
 const sageToggle = () => `<label class="tog"><input type="checkbox" id="son"${setup.sagen ? ' checked' : ''}><span><b>Mit Clan-Geschichten</b><small>Dreimal in der Partie erlebt jeder Clan ein Kapitel seiner eigenen Geschichte und entscheidet, wie es weitergeht.</small></span></label>`;
 const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">${(setup.x ? [2, 3, 4, 5] : [2, 3, 4]).map(n => `<button data-do="count:${n}" aria-pressed="${n === setup.n}">${n}</button>`).join('')}</div>`;
+const uhrToggle = () => `<label class="tog"><input type="checkbox" id="uon"${setup.uhr ? ' checked' : ''}><span><b>Mit Zug-Countdown</b><small>Wer nicht rechtzeitig fertig wird, für den spielt die KI den Zug zu Ende. Ohne Haken wartet die Partie beliebig lange.</small></span></label>${setup.uhr ? `<div class="newrow"><span>Minuten je Zug</span><div class="seg" role="group" aria-label="Minuten je Zug">${EilandTische.FRISTEN.map(f => `<button data-do="frist:${f}" aria-pressed="${f === setup.frist}">${f / 60}</button>`).join('')}</div></div>` : ''}`;
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
 function clanRow(i, pl) {
   const c = E.CLANS[pl.clan], taken = setup.p.slice(0, setup.n).map(x => x.clan);
@@ -10053,13 +10202,13 @@ const seatedHere = () => !!(net.meta && net.be && net.be.uid && net.meta.seats.s
 /** Der eine Tisch, an dem ich gerade sitze. */
 const ownTable = () => (net.be && net.tables ? EilandTische.ownTable(net.tables, net.be.uid) : null);
 const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Minuten` : m < 1440 ? `vor ${plural(Math.round(m / 60), 'Stunde', 'Stunden')}` : `vor ${plural(Math.round(m / 1440), 'Tag', 'Tagen')}`; };
-const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
+const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}${s.ki ? ' <small>KI</small>' : ''}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
 function gameCard(t, own) {
   const free = t.seats.filter(s => !s || s.uid === N.FREI).length, lobby = t.status === 'lobby', here = own && own.code === t.code;
   const enterable = free && !own && net.be.canWrite;
   const label = here ? (lobby ? 'Zum Tisch' : 'Weiterspielen') : enterable ? (lobby ? 'Mitspielen' : 'Einsteigen') : lobby ? 'Ansehen' : 'Zuschauen';
   const info = lobby ? (free ? `${plural(free, 'Platz', 'Plätze')} frei` : 'voll besetzt, startet gleich') : `Runde ${t.round || 1}${free ? `, ${plural(free, 'Platz', 'Plätze')} frei` : ''}`;
-  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span><span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
+  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
 }
 function tablesHtml() {
   if (!net.tables) return '<p class="note">Spiele werden geladen …</p>';
@@ -10077,17 +10226,18 @@ function meHtml() {
   return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
-  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
+  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
 function lobbyHtml() {
   const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
   const rows = m.seats.map((s, i) => {
-    if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">Platz nehmen</button>` : ''}</div>`;
+    if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">Platz nehmen</button>` : ''}${host ? `<button class="btn" data-do="kiPlatz:${i}.2">KI dazusetzen</button>` : ''}</div>`;
     const c = E.CLANS[s.clan], me = s.uid === uid;
-    const pick = me ? `<label>Clan<select id="sc${i}">${clans.map(k => `<option value="${k}"${k === s.clan ? ' selected' : ''}${m.seats.some((o, j) => o && j !== i && o.clan === k) ? ' disabled' : ''}>${E.CLANS[k].name}</option>`).join('')}</select></label>` : `<span class="tag">${c.name}</span>`;
+    const pick = me || (host && s.ki) ? `<label>Clan<select id="sc${i}">${clans.map(k => `<option value="${k}"${k === s.clan ? ' selected' : ''}${m.seats.some((o, j) => o && j !== i && o.clan === k) ? ' disabled' : ''}>${E.CLANS[k].name}</option>`).join('')}</select></label>` : `<span class="tag">${c.name}</span>`;
+    if (s.ki) return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b> <small>KI ${EilandKI.LEVELS[s.ki].toLowerCase()}</small></div>${pick}${host ? `<button class="btn" data-do="kiPlatz:${i}.0">Entfernen</button><div class="seg kis" role="group" aria-label="Stärke der KI">${Object.entries(EilandKI.LEVELS).map(([n, t]) => `<button data-do="kiPlatz:${i}.${n}" aria-pressed="${s.ki === +n}">${t}</button>`).join('')}</div>` : ''}<small>${c.text}</small></div>`;
     return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b>${me ? ' <small>(du)</small>' : ''}${s.uid === m.host ? ' <small>leitet den Tisch</small>' : ''}</div>${pick}<small>${c.text}</small></div>`;
   }).join('');
-  const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein zweiter Clan' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
-  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
+  const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein Mitspieler oder eine KI' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
+  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}, ${m.frist ? 'Countdown: ' + fristText(m.frist) : 'ohne Countdown'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:12px">${start}<button class="btn big" data-do="leave">Zur Spieleliste</button>${seated ? '<button class="btn big" data-do="quit">Platz aufgeben</button>' : ''}${host && taken.length > 1 ? '<button class="btn big" data-do="dissolve">Tisch auflösen</button>' : ''}</div>`;
 }
 function openOnline() {
@@ -10151,7 +10301,7 @@ async function guard(fn) {
 function dropTable() {
   if (net.unsub) net.unsub();
   clearTimeout(net.timer); clearTimeout(net.wait);
-  Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0 });
+  Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0, ki: 0, warte: 0 });
   store.set('eiland.table', null);
 }
 /** Zurück vom Tisch: lokale Partie wieder aufnehmen oder die Vorschau zeigen. */
@@ -10182,31 +10332,36 @@ function onTable(d) {
   if (!meta) return leaveTable(net.meta ? 'Der Tisch wurde aufgelöst.' : 'Diesen Tisch gibt es nicht mehr.');
   const before = net.meta;
   net.meta = meta; zeigeErtrag();
+  net.versatz = Number.isFinite(d.now) ? d.now - Date.now() : 0;
+  const ki = meta.uhr ? meta.uhr.ki : net.ki, sprung = net.live && (ki !== net.ki || (!!meta.frist && meta.status === 'over' && g.phase !== 'over'));      // die KI hat einen Zug beendet: Eigene Schritte, die nicht mehr rechtzeitig ankamen, gelten nicht
+  net.ki = ki;
   if (net.live && before) seatNews(before, meta);
   const st = N.cleanState(d.state);
   net.srev = st ? st.rev : 0;
   if (meta.status === 'lobby') return refreshSetup();
   if (!st) return;                                   // die Partie startet gerade
-  if (net.live && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); return; }   // eigenes Echo oder nur ein Platzwechsel
+  if (net.live && !sprung && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); kiSoon(); return; }   // eigenes Echo oder nur ein Platzwechsel
   let ng;
   try { ng = N.unpack(st.s); } catch (e) { if (!net.live) leaveTable('Der Spielstand an diesem Tisch ist nicht lesbar.'); return; }
   if (ng.players.length !== meta.seats.filter(Boolean).length) return;
   ng.players.forEach((p, i) => { p.name = meta.seats[i].name; });      // wer eingestiegen ist, spielt unter eigenem Namen weiter
   const first = !net.live;
-  g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
+  kiHier = false; g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
     watchList(false);
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
     if (modal === 'setup') hide();
   }
-  render(); if (first) fit(); pending();
+  render(); if (first) fit(); pending(); tick();
+  if (sprung) sagUhr(meta.uhr);
 }
 /** Sagt den anderen, wenn jemand geht oder einsteigt. */
 function seatNews(a, b) {
   b.seats.forEach((s, i) => {
     const o = a.seats[i];
     if (!s || !o || s.uid === o.uid) return;
-    if (s.uid === N.FREI) toast(`${o.name} hat die Partie verlassen.${b.host === net.be.uid ? ' Im Menü kannst du den Platz übernehmen, sobald er am Zug ist.' : ' Der Platz ist frei.'}`);
+    if (s.uid === N.FREI) toast(`${o.name} hat die Partie verlassen.${b.host === net.be.uid ? ' Im Menü kannst du eine KI für den Platz einsetzen.' : ' Der Platz ist frei.'}`);
+    else if (s.ki) toast(`Die KI spielt jetzt ${E.CLANS[s.clan].name}.`);
     else if (o.uid === net.be.uid) toast('Dein Platz wurde übernommen. Du schaust jetzt zu.');
     else if (s.uid !== net.be.uid && o.uid === N.FREI) toast(`${s.name} ist eingestiegen.`);
   });
@@ -10218,7 +10373,7 @@ async function flush() {
   net.writing = true; net.dirty = false;
   const code = net.code, over = g.phase === 'over';
   try {
-    await net.be.putState(code, { s: N.pack(g), rev: net.rev, by: N.cid, round: g.round, over });
+    await net.be.putState(code, { s: N.pack(g), rev: net.rev, by: N.cid, round: g.round, over, ki: net.ki });
     net.fails = 0;
   } catch (e) {
     if (e && ['verboten', 'weg', 'anmelden'].includes(e.code)) { net.writing = false; toast(e.message || 'Du sitzt nicht mehr an diesem Tisch.'); return; }
@@ -10253,7 +10408,7 @@ const tableOps = {
     });
   },
   logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
-  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n })).code); }); },
+  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0 })).code); }); },
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
     if (!N.CODE.test(code) || !net.be) return;
@@ -10264,7 +10419,9 @@ const tableOps = {
     if (!net.be.me) { const c = net.code; dropTable(); return tableOps.join(c); }
     return guard(() => net.be.act(net.code, { t: 'join', seat: +i }));
   },
-  clan(clan) { return guard(() => net.be.act(net.code, { t: 'clan', clan })); },
+  clan(clan, seat) { return guard(() => net.be.act(net.code, { t: 'clan', clan, seat })); },
+  /** KI-Gegner setzen, Stufe ändern (1 bis 3) oder entfernen (0): „Platz.Stufe“. */
+  kiPlatz(a) { const [seat, stufe] = a.split('.').map(Number); if (net.live) hide(); return guard(() => net.be.act(net.code, { t: 'ki', seat, stufe })); },
   startOnline() {
     return guard(async () => {
       const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
@@ -10422,7 +10579,7 @@ const DO = {
   attack() { hide(); run({ t: 'hex', k: spot }); },
   undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; EilandTon.merke(g); commit(); render(); toast('Zug zurückgenommen.'); },
   tab(t) { if (modal === 'setup') syncSetup(); tab = t === 'online' ? 'online' : 'local'; tabPicked = true; net.stale = false; if (net.be && tab === 'online' && !net.live) watchList(true); openSetup(); },
-  ...Object.fromEntries(['login', 'register', 'secure', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
+  ...Object.fromEntries(['login', 'register', 'secure', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover', 'kiPlatz'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
   player(pid) { if (!preview) openPlayer(+pid); },
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
@@ -10442,6 +10599,7 @@ const DO = {
   flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
+  frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
   start: startGame, lehre,
   ton: EilandTon.schalte,
@@ -10457,9 +10615,10 @@ document.addEventListener('click', e => {
   if (e.target === $('sheet') && !MODALS.includes(modal)) DO.close();
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'uon') { syncSetup(); $('newbox').innerHTML = newTableHtml(); $('uon').focus(); return; }
   if (e.target.id === 'xon') { syncSetup(); if (!setup.x && setup.n > 4) setup.n = 4; openSetup(); return; }
   const sc = /^sc(\d)$/.exec(e.target.id || '');
-  if (sc) { e.target.blur(); tableOps.clan(e.target.value); return; }
+  if (sc) { e.target.blur(); tableOps.clan(e.target.value, +sc[1]); return; }
 });
 document.addEventListener('focusout', () => { if (net.stale) { net.stale = false; setTimeout(refreshSetup, 0); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 'mypw'].includes(e.target.id)) { e.preventDefault(); if (e.target.id === 'myname' && $('mypw')) $('mypw').focus(); else if ($('myname')) tableOps.login(); else tableOps.secure(); return; } if (e.key === 'Escape' && !$('sheet').hidden && !MODALS.includes(modal)) DO.close(); });
