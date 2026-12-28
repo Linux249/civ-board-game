@@ -376,6 +376,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .prog{display:flex;flex-wrap:wrap;gap:5px 14px}
 .card .btn:not(.pri):not(.red),.seat .btn:not(.pri){background:var(--panel)}
 .prow .kis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}
+.seat .kis{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr)}
+.seat.free{grid-template-columns:1fr auto auto}
 .prow .kis button{padding:8px 4px;font-size:14px}
 /* Clanbilder, Clanseite und Statistik */
 .cart{display:block;width:100%;height:100%}

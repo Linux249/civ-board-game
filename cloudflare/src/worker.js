@@ -12,7 +12,7 @@
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n }: Tisch eröffnen
-     POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'dissolve', … }
+     POST   /api/tables/CODE/act        { t: 'join' | 'leave' | 'clan' | 'start' | 'takeover' | 'ki' | 'dissolve', … }
      PUT    /api/tables/CODE/state      { s, rev, by, round, over }: neuer Spielstand, nur wenn rev größer ist als der gespeicherte
      GET    /api/stream[?code=CODE]     WebSocket: Spieleliste oder ein Tisch, bei jeder Änderung neu
 

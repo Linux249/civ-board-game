@@ -3,12 +3,13 @@
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
    Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
-   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+   Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
+   Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
 const EilandTische = (() => {
 'use strict';
-const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-';
+const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
@@ -112,7 +113,7 @@ function act(meta, a, user, now) {
       break;
     }
     case 'clan': {
-      const s = m.seats.find(o => o && o.uid === user.id);
+      const s = host && Number.isInteger(i) && m.seats[i] && m.seats[i].ki ? m.seats[i] : m.seats.find(o => o && o.uid === user.id);      // die Tischleitung wählt auch für die KI
       if (!s || m.status !== 'lobby') fail('verboten', 'Den Clan wählst du an deinem Platz, bevor die Partie beginnt.');
       if (!CLANS.includes(a.clan)) fail('eingabe', 'Diesen Clan gibt es nicht.');
       if (m.seats.some(o => o && o !== s && o.clan === a.clan)) fail('voll', 'Dieser Clan ist schon vergeben.');
@@ -130,7 +131,18 @@ function act(meta, a, user, now) {
     case 'takeover': {
       if (!host || m.status !== 'play') fail('verboten', 'Nur wer den Tisch leitet, übernimmt fremde Plätze.');
       if (!Number.isInteger(i) || !m.seats[i]) fail('eingabe', 'Diesen Platz gibt es nicht.');
-      m.seats[i].uid = user.id;
+      m.seats[i].uid = user.id; delete m.seats[i].ki;
+      break;
+    }
+    case 'ki': {      // KI-Gegner setzen, Stufe ändern oder (stufe 0) entfernen; in laufender Partie nur auf Plätzen, die niemand mehr hat
+      if (!host) fail('verboten', 'KI-Gegner setzt nur, wer den Tisch leitet.');
+      if (m.status === 'over') fail('stand', 'Diese Partie ist schon zu Ende.');
+      if (!Number.isInteger(i) || i < 0 || i >= m.seats.length || ![0, 1, 2, 3].includes(a.stufe)) fail('eingabe', 'Diesen KI-Gegner gibt es nicht.');
+      const s = m.seats[i], lobby = m.status === 'lobby';
+      if (!(s ? s.ki || s.uid === FREI : lobby)) fail('voll', 'Der Platz ist gerade vergeben worden.');
+      if (!a.stufe) { if (s && s.ki) { if (lobby) m.seats[i] = null; else m.seats[i] = { uid: FREI, name: '', clan: s.clan }; } break; }
+      const used = m.seats.filter(Boolean).map(o => o.clan);
+      m.seats[i] = { uid: KI, name: '', clan: s ? s.clan : CLANS.find(c => !used.includes(c)), ki: a.stufe };
       break;
     }
     case 'dissolve': {
@@ -285,6 +297,6 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FREI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FREI, KI, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

@@ -25,8 +25,8 @@ const store = {
   set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} },
 };
 const seatOf = pid => (net.meta && net.meta.seats[pid]) || null;
-/** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. KI-Gegner gibt es nur in Partien an einem Gerät. */
-const kiOf = pid => (!net.code && g && g.players[pid] && EilandKI.LEVELS[g.players[pid].ki] ? g.players[pid].ki : 0);
+/** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. Online steht sie am Tisch, sonst im Spielstand. */
+const kiOf = pid => { const s = net.code ? seatOf(pid) : g && g.players[pid]; return s && EilandKI.LEVELS[s.ki] ? s.ki : 0; };
 /** Gehört dieser Platz zu diesem Gerät? An einem Gerät gehören alle Menschen dazu. */
 const isMine = pid => (net.code ? !!(net.be && seatOf(pid) && seatOf(pid).uid === net.be.uid) : !kiOf(pid));
 /** Darf dieses Gerät gerade handeln? */
@@ -681,17 +681,32 @@ function nextDialog() {
 }
 
 // ---------- KI-Gegner ----------
-let kiTimer = 0;
+/* Online rechnet das Gerät der Tischleitung. Rührt sich dort nichts, springt nach kurzer Wartezeit das nächste Gerät am Tisch ein.
+   Das geht gefahrlos auch doppelt: Die KI entscheidet allein nach dem Spielstand, und der Zufall liegt darin. Zwei Geräte kommen
+   also auf denselben Stand, und der Server nimmt nur den, der zuerst weiter ist. */
+let kiTimer = 0, kiWait = 0, kiHier = false;      // kiHier: dieses Gerät ist für die Tischleitung eingesprungen
+/** Mit welcher Stufe die KI für diesen Platz zieht, 0: gar nicht. */
+const kiStufe = pid => kiOf(pid);
+/** Der wievielte in der Reihe dieses Gerät ist, um KI-Züge zu rechnen; -1 für Zuschauer. */
+function kiRang() {
+  if (!net.code) return 0;
+  if (!net.live || !seatedHere() || !net.be.canWrite) return -1;
+  const reihe = [...new Set([net.meta.host, ...net.meta.seats.filter(s => s && !s.ki && s.uid !== N.FREI).map(s => s.uid)])];
+  return kiHier ? 0 : reihe.indexOf(net.be.uid);
+}
 /** Plant den nächsten Schritt eines KI-Gegners, in einem Tempo, bei dem man zusehen kann. */
 function kiSoon() {
   clearTimeout(kiTimer);
-  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  kiTimer = setTimeout(kiStep, g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220);
+  if (preview || g.phase === 'over' || !kiStufe(E.actor(g))) return;
+  const rang = kiRang(); if (rang < 0) return;
+  kiWait = 0;
+  kiTimer = setTimeout(kiStep, (g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220) + rang * 3000);
 }
 function kiStep() {
-  if (preview || g.phase === 'over' || !kiOf(E.actor(g))) return;
-  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist
-  const a = EilandKI.choose(g, kiOf(E.actor(g)));
+  if (preview || g.phase === 'over' || !kiStufe(E.actor(g)) || kiRang() < 0) return;
+  if (['setup', 'event', 'sageEnd', 'combatEnd', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
+  if (kiRang() > 0) kiHier = true;
+  const a = EilandKI.choose(g, kiStufe(E.actor(g)));
   if (!a || !EilandStat.act(g, a).ok) return;
   undo = null; commit(); render(); pending();
 }
@@ -1029,14 +1044,15 @@ const SHEETS = {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
     show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button><button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
-      + (host && g.phase !== 'over' && !isMine(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
+      + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
+      + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
   rules() {
     show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
 <h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
 <h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p>
-<h3>KI-Gegner</h3><p>In Partien an einem Gerät kann jeder Clan von der KI gespielt werden: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
+<h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und vergrößert dein Gebiet.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
@@ -1106,7 +1122,7 @@ const seatedHere = () => !!(net.meta && net.be && net.be.uid && net.meta.seats.s
 /** Der eine Tisch, an dem ich gerade sitze. */
 const ownTable = () => (net.be && net.tables ? EilandTische.ownTable(net.tables, net.be.uid) : null);
 const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Minuten` : m < 1440 ? `vor ${plural(Math.round(m / 60), 'Stunde', 'Stunden')}` : `vor ${plural(Math.round(m / 1440), 'Tag', 'Tagen')}`; };
-const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
+const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}${s.ki ? ' <small>KI</small>' : ''}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
 function gameCard(t, own) {
   const free = t.seats.filter(s => !s || s.uid === N.FREI).length, lobby = t.status === 'lobby', here = own && own.code === t.code;
   const enterable = free && !own && net.be.canWrite;
@@ -1134,12 +1150,13 @@ const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' :
 function lobbyHtml() {
   const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
   const rows = m.seats.map((s, i) => {
-    if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">Platz nehmen</button>` : ''}</div>`;
+    if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">Platz nehmen</button>` : ''}${host ? `<button class="btn" data-do="kiPlatz:${i}.2">KI dazusetzen</button>` : ''}</div>`;
     const c = E.CLANS[s.clan], me = s.uid === uid;
-    const pick = me ? `<label>Clan<select id="sc${i}">${clans.map(k => `<option value="${k}"${k === s.clan ? ' selected' : ''}${m.seats.some((o, j) => o && j !== i && o.clan === k) ? ' disabled' : ''}>${E.CLANS[k].name}</option>`).join('')}</select></label>` : `<span class="tag">${c.name}</span>`;
+    const pick = me || (host && s.ki) ? `<label>Clan<select id="sc${i}">${clans.map(k => `<option value="${k}"${k === s.clan ? ' selected' : ''}${m.seats.some((o, j) => o && j !== i && o.clan === k) ? ' disabled' : ''}>${E.CLANS[k].name}</option>`).join('')}</select></label>` : `<span class="tag">${c.name}</span>`;
+    if (s.ki) return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b> <small>KI ${EilandKI.LEVELS[s.ki].toLowerCase()}</small></div>${pick}${host ? `<button class="btn" data-do="kiPlatz:${i}.0">Entfernen</button><div class="seg kis" role="group" aria-label="Stärke der KI">${Object.entries(EilandKI.LEVELS).map(([n, t]) => `<button data-do="kiPlatz:${i}.${n}" aria-pressed="${s.ki === +n}">${t}</button>`).join('')}</div>` : ''}<small>${c.text}</small></div>`;
     return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b>${me ? ' <small>(du)</small>' : ''}${s.uid === m.host ? ' <small>leitet den Tisch</small>' : ''}</div>${pick}<small>${c.text}</small></div>`;
   }).join('');
-  const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein zweiter Clan' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
+  const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein Mitspieler oder eine KI' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
   return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:12px">${start}<button class="btn big" data-do="leave">Zur Spieleliste</button>${seated ? '<button class="btn big" data-do="quit">Platz aufgeben</button>' : ''}${host && taken.length > 1 ? '<button class="btn big" data-do="dissolve">Tisch auflösen</button>' : ''}</div>`;
 }
@@ -1240,13 +1257,13 @@ function onTable(d) {
   net.srev = st ? st.rev : 0;
   if (meta.status === 'lobby') return refreshSetup();
   if (!st) return;                                   // die Partie startet gerade
-  if (net.live && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); return; }   // eigenes Echo oder nur ein Platzwechsel
+  if (net.live && !(st.rev > net.rev || (st.rev === net.rev && st.by !== N.cid))) { g.players.forEach((p, i) => { if (meta.seats[i]) p.name = meta.seats[i].name; }); renderTop(); renderDock(); kiSoon(); return; }   // eigenes Echo oder nur ein Platzwechsel
   let ng;
   try { ng = N.unpack(st.s); } catch (e) { if (!net.live) leaveTable('Der Spielstand an diesem Tisch ist nicht lesbar.'); return; }
   if (ng.players.length !== meta.seats.filter(Boolean).length) return;
   ng.players.forEach((p, i) => { p.name = meta.seats[i].name; });      // wer eingestiegen ist, spielt unter eigenem Namen weiter
   const first = !net.live;
-  g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
+  kiHier = false; g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
     watchList(false);
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
@@ -1259,7 +1276,8 @@ function seatNews(a, b) {
   b.seats.forEach((s, i) => {
     const o = a.seats[i];
     if (!s || !o || s.uid === o.uid) return;
-    if (s.uid === N.FREI) toast(`${o.name} hat die Partie verlassen.${b.host === net.be.uid ? ' Im Menü kannst du den Platz übernehmen, sobald er am Zug ist.' : ' Der Platz ist frei.'}`);
+    if (s.uid === N.FREI) toast(`${o.name} hat die Partie verlassen.${b.host === net.be.uid ? ' Im Menü kannst du eine KI für den Platz einsetzen.' : ' Der Platz ist frei.'}`);
+    else if (s.ki) toast(`Die KI spielt jetzt ${E.CLANS[s.clan].name}.`);
     else if (o.uid === net.be.uid) toast('Dein Platz wurde übernommen. Du schaust jetzt zu.');
     else if (s.uid !== net.be.uid && o.uid === N.FREI) toast(`${s.name} ist eingestiegen.`);
   });
@@ -1317,7 +1335,9 @@ const tableOps = {
     if (!net.be.me) { const c = net.code; dropTable(); return tableOps.join(c); }
     return guard(() => net.be.act(net.code, { t: 'join', seat: +i }));
   },
-  clan(clan) { return guard(() => net.be.act(net.code, { t: 'clan', clan })); },
+  clan(clan, seat) { return guard(() => net.be.act(net.code, { t: 'clan', clan, seat })); },
+  /** KI-Gegner setzen, Stufe ändern (1 bis 3) oder entfernen (0): „Platz.Stufe“. */
+  kiPlatz(a) { const [seat, stufe] = a.split('.').map(Number); if (net.live) hide(); return guard(() => net.be.act(net.code, { t: 'ki', seat, stufe })); },
   startOnline() {
     return guard(async () => {
       const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
@@ -1375,7 +1395,7 @@ const DO = {
   attack() { hide(); run({ t: 'hex', k: spot }); },
   undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; EilandTon.merke(g); commit(); render(); toast('Zug zurückgenommen.'); },
   tab(t) { if (modal === 'setup') syncSetup(); tab = t === 'online' ? 'online' : 'local'; tabPicked = true; net.stale = false; if (net.be && tab === 'online' && !net.live) watchList(true); openSetup(); },
-  ...Object.fromEntries(['login', 'register', 'secure', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover'].map(k => [k, tableOps[k]])),
+  ...Object.fromEntries(['login', 'register', 'secure', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover', 'kiPlatz'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
   player(pid) { if (!preview) openPlayer(+pid); },
   close() { if (preview || clanFrom) backToSetup(); else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
@@ -1412,7 +1432,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'xon') { syncSetup(); if (!setup.x && setup.n > 4) setup.n = 4; openSetup(); return; }
   const sc = /^sc(\d)$/.exec(e.target.id || '');
-  if (sc) { e.target.blur(); tableOps.clan(e.target.value); return; }
+  if (sc) { e.target.blur(); tableOps.clan(e.target.value, +sc[1]); return; }
 });
 document.addEventListener('focusout', () => { if (net.stale) { net.stale = false; setTimeout(refreshSetup, 0); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 'mypw'].includes(e.target.id)) { e.preventDefault(); if (e.target.id === 'myname' && $('mypw')) $('mypw').focus(); else if ($('myname')) tableOps.login(); else tableOps.secure(); return; } if (e.key === 'Escape' && !$('sheet').hidden && !MODALS.includes(modal)) DO.close(); });
