@@ -48,4 +48,4 @@ location / {
 
 Zum Mitspielen genügt ein Benutzername ohne Passwort. Zuschauen kann jeder, der die Adresse kennt; ändern kann
 einen Tisch nur, wer daran sitzt. Offene Tische verschwinden nach 1 Tag ohne Änderung, laufende Partien nach 30 Tagen.
-Die Schlüssel der Anmeldungen liegen in `nutzer.json` im Datenordner, der deshalb nicht öffentlich sein darf.
+Die Schlüssel der Anmeldungen liegen in `nutzer.json` und `ruhm.json` (Bestenliste) im Datenordner, der deshalb nicht öffentlich sein darf.

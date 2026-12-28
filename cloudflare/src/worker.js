@@ -8,6 +8,7 @@
      POST   /api/me                     { name }: mit einem Benutzernamen anmelden, liefert { id, name, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
      DELETE /api/me                     abmelden, der Name wird frei
+     GET    /api/ruhm                   Bestenliste: { n, top, ich }
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n }: Tisch eröffnen
@@ -38,9 +39,10 @@ export class Tables extends DurableObject {
     this.sql.exec('DROP TABLE IF EXISTS tables');            // Tische aus der Zeit vor den Benutzernamen passen zu niemandem mehr
     this.sql.exec('CREATE TABLE IF NOT EXISTS tische (code TEXT PRIMARY KEY, meta TEXT NOT NULL, state TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, seen INTEGER NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS ruhm (id TEXT PRIMARY KEY, token TEXT, daten TEXT NOT NULL)');      // Bilanz je Person, siehe erfolge.js
     // Lebenszeichen der Geräte beantwortet Cloudflare selbst, ohne das Objekt zu wecken.
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (_) {}
-    const all = (q, ...a) => this.sql.exec(q, ...a).toArray(), one = (q, ...a) => all(q, ...a)[0] || null;
+    const all = (q, ...a) => this.sql.exec(q, ...a).toArray(), one = (q, ...a) => all(q, ...a)[0] || null, bilanz = r => r && JSON.parse(r.daten);
     this.db = {
       metas: () => all('SELECT meta FROM tische').map(r => JSON.parse(r.meta)),
       table: code => { const r = one('SELECT meta, state FROM tische WHERE code = ?', code); return r && { meta: JSON.parse(r.meta), state: r.state ? JSON.parse(r.state) : null }; },
@@ -52,6 +54,12 @@ export class Tables extends DurableObject {
       users: () => all('SELECT * FROM users'),
       saveUser: u => { all('INSERT OR REPLACE INTO users (id, name, key, token, seen) VALUES (?, ?, ?, ?, ?)', u.id, u.name, u.key, u.token, u.seen); },
       dropUser: id => { all('DELETE FROM users WHERE id = ?', id); },
+      user: id => one('SELECT * FROM users WHERE id = ?', id),
+      ruhm: id => bilanz(one('SELECT daten FROM ruhm WHERE id = ?', id)),
+      ruhmByToken: t => bilanz(one('SELECT daten FROM ruhm WHERE token = ?', t)),
+      ruhmAlle: () => all('SELECT daten FROM ruhm').map(bilanz),
+      saveRuhm: (b, token) => { all('INSERT OR REPLACE INTO ruhm (id, token, daten) VALUES (?, ?, ?)', b.id, token, JSON.stringify(b)); },
+      dropRuhm: id => { all('DELETE FROM ruhm WHERE id = ?', id); },
     };
   }
 

@@ -7,6 +7,7 @@
      POST   /api/me                     { name }: mit einem Benutzernamen anmelden, liefert { id, name, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
      DELETE /api/me                     abmelden, der Name wird frei
+     GET    /api/ruhm                   Bestenliste: { n, top, ich }
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n }: Tisch eröffnen
@@ -34,10 +35,11 @@ const tables = new Map();          // code → { meta, state }
 const streams = new Map();         // code oder '*' → Set(res)
 const users = new Map();           // id → { id, name, key, token, seen }
 const byToken = new Map(), byKey = new Map();
+const ruhm = new Map();            // id → { b: Bilanz (siehe erfolge.js), token }
 const dirty = new Set();
-let usersDirty = false;
+let usersDirty = false, ruhmDirty = false;
 
-// ---------- Speicherung: eine JSON-Datei je Tisch, dazu nutzer.json ----------
+// ---------- Speicherung: eine JSON-Datei je Tisch, dazu nutzer.json und ruhm.json ----------
 fs.mkdirSync(DATA, { recursive: true });
 for (const f of fs.readdirSync(DATA)) {
   const code = f.replace(/\.json$/, '');
@@ -47,7 +49,10 @@ for (const f of fs.readdirSync(DATA)) {
 const USERS = path.join(DATA, 'nutzer.json');
 const addUser = u => { users.set(u.id, u); byToken.set(u.token, u); byKey.set(u.key, u); };
 try { for (const u of JSON.parse(fs.readFileSync(USERS, 'utf8'))) addUser(u); } catch (_) {}
+const RUHM = path.join(DATA, 'ruhm.json');
+try { for (const r of JSON.parse(fs.readFileSync(RUHM, 'utf8'))) ruhm.set(r.b.id, r); } catch (e) { if (e.code !== 'ENOENT') { console.error('ruhm.json ist nicht lesbar und wird zur Seite gelegt:', e.message); try { fs.renameSync(RUHM, RUHM + '.defekt'); } catch (_) {} } }
 function flush() {
+  if (ruhmDirty) try { fs.writeFileSync(RUHM + '.tmp', JSON.stringify([...ruhm.values()]), { mode: 0o600 }); fs.renameSync(RUHM + '.tmp', RUHM); ruhmDirty = false; } catch (e) { console.error('Speichern fehlgeschlagen: ruhm.json', e.message); }
   if (usersDirty) try { fs.writeFileSync(USERS + '.tmp', JSON.stringify([...users.values()]), { mode: 0o600 }); fs.renameSync(USERS + '.tmp', USERS); usersDirty = false; } catch (e) { console.error('Speichern fehlgeschlagen: nutzer.json', e.message); }
   for (const code of dirty) {
     const file = path.join(DATA, code + '.json'), t = tables.get(code);
@@ -77,6 +82,12 @@ const db = {
   userByToken: t => byToken.get(t) || null, userByKey: k => byKey.get(k) || null, userCount: () => users.size, users: () => [...users.values()],
   saveUser(u) { addUser(u); usersDirty = true; },
   dropUser(id) { const u = users.get(id); if (!u) return; users.delete(id); byToken.delete(u.token); byKey.delete(u.key); usersDirty = true; },
+  user: id => users.get(id) || null,
+  ruhm: id => (ruhm.has(id) ? ruhm.get(id).b : null),
+  ruhmByToken(t) { for (const r of ruhm.values()) if (r.token === t) return r.b; return null; },
+  ruhmAlle: () => [...ruhm.values()].map(r => r.b),
+  saveRuhm(b, token) { ruhm.set(b.id, { b, token }); ruhmDirty = true; },
+  dropRuhm(id) { if (ruhm.delete(id)) ruhmDirty = true; },
 };
 
 // ---------- Server-Sent Events ----------
