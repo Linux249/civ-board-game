@@ -662,6 +662,19 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .rmonat b{font:700 22px/1.1 var(--display);min-width:170px;text-align:center}
 .rmonat .btn{font-size:22px;min-width:44px;padding:6px 12px 8px}
 
+/* ---------- Inselform und Szenario ---------- */
+.formen{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.formen button{display:grid;gap:4px;justify-items:center;border:0;border-radius:12px;background:var(--sea);padding:8px 4px 9px;font-size:14px;line-height:1.15}
+.formen svg{width:100%;height:auto;max-height:110px;background:var(--wasser);border-radius:8px}
+.formen button:hover,.ziele button:hover{background:var(--raised)}
+.formen button[aria-pressed="true"],.ziele button[aria-pressed="true"]{background:var(--raised);box-shadow:0 0 0 2.5px var(--buoy)}
+.ziele{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ziele button{display:flex;gap:10px;align-items:flex-start;text-align:left;border:0;border-radius:12px;background:var(--sea);padding:11px 12px}
+.ziele svg{width:26px;height:26px;flex:none} .ziele b{display:block;font-size:16px} .ziele small{display:block;color:var(--mist);font-size:13.5px;line-height:1.3}
+.sturm .goal+.goal{margin-top:10px} .sturm .bars small{color:var(--ink2);font-weight:500;line-height:1.3}
+.tipps{margin:0;padding-left:20px;display:grid;gap:5px}
+@media (max-width:560px){.formen{grid-template-columns:1fr 1fr} .ziele{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -1168,7 +1181,9 @@ return { AT, SAGEN, VORTEIL, weg, naechstes, clean };
    Reiner Zustand + Aktionen, keine DOM-Zugriffe. Der Zustand ist reines JSON,
    damit er gespeichert, zurückgenommen und später synchronisiert werden kann.
    g.x === true schaltet die Erweiterung ein: sechste Fokuskarte (Landbau), Armeen,
-   Erkundung, Festungen, Bezirke, Regierungsformen, 4-von-5-Sieg. */
+   Erkundung, Festungen, Bezirke, Regierungsformen, 4-von-5-Sieg.
+   g.form nennt die Inselform (fehlt bei der gewohnten Insel), g.sturm steht nur in Partien „Gemeinsam gegen die Plünderer“.
+   Solche Partien tragen v: 2, damit eine ältere, noch offene Seite sie nicht nach den alten Regeln weiterspielt. */
 const Eiland = (() => {
 'use strict';
 
@@ -1336,6 +1351,9 @@ const TECH = { 3: 2, 6: 2, 9: 2, 12: 3, 15: 3, 18: 3, 21: 4, 24: 4 };
 const TECH_LOOP = 16;          // nach Feld 24 geht es bei Feld 16 weiter
 const EVENTS = ['zug', 'markt', 'zug', 'rueck'];
 const EVENTS_X = ['zug', 'markt', 'rueck', 'regierung', 'zug', 'markt'];
+// Gemeinsame Partie: Die Plünderer ziehen öfter
+const EVENTS_S = ['zug', 'markt', 'zug', 'rueck'];
+const EVENTS_SX = ['zug', 'markt', 'zug', 'rueck', 'zug', 'regierung', 'markt', 'rueck'];
 const EVENT_NAME = { zug: 'Plünderer ziehen', markt: 'Markttag', rueck: 'Plünderer kehren zurück', regierung: 'Regierungswechsel' };
 const WONDER_ROUNDS = 3, WONDER_MARKS = 2;      // alle 3 Runden ein Marker je ausliegendem Weltwunder, mit dem 2. geht es aus dem Spiel
 const MAX_CITIES = 8, FOG_REGIONS = 12, ARMY_GUARD = 2, FORT_GUARD = 6;
@@ -1344,7 +1362,9 @@ const MAX_CITIES = 8, FOG_REGIONS = 12, ARMY_GUARD = 2, FORT_GUARD = 6;
 const P = (g, pid) => g.players[pid];
 const cur = g => g.players[g.turn];
 const T = g => g.types || TYPES;
-const events = g => (g.x ? EVENTS_X : EVENTS);
+const events = g => (g.sturm ? (g.x ? EVENTS_SX : EVENTS_S) : g.x ? EVENTS_X : EVENTS);
+/** Inselgruppe: Händler und Armeen setzen über Wasser. */
+const boats = g => g.form === 'inseln';
 const nextEvent = g => events(g)[g.ev % events(g).length];
 const barbAt = (g, k) => g.barbs.find(b => b.pos === k) || null;
 const hexKeys = g => g.keys || (g.keys = Object.keys(g.hex));
@@ -1362,7 +1382,7 @@ function armiesAt(g, k) {
   for (const p of g.players) (p.arm || []).forEach((a, i) => { if (a === k) out.push({ pid: p.id, i }); });
   return out;
 }
-const rivalArmy = (g, pid, k) => armiesAt(g, k).find(a => a.pid !== pid) || null;
+const rivalArmy = (g, pid, k) => (g.sturm ? null : armiesAt(g, k).find(a => a.pid !== pid) || null);      // gemeinsam gibt es keine Rivalen
 
 function mods(g, pid) {
   const m = { cultureExtra: 0, cultureReach: 0, techExtra: 0, caravanMove: 0, production: 0, attack: 0, defense: 0, tradeEvent: 0, tokenCap: 0, forest: 0 };
@@ -1420,8 +1440,33 @@ function log(g, pid, text) { g.log.push({ r: g.round, p: pid, t: text }); if (g.
 const nm = (g, pid) => P(g, pid).name;
 
 // ---------- Kartenaufbau ----------
+/** Inselformen. Die gewohnte Insel bleibt der Standard; nur bei den anderen steht g.form im Spielstand. */
+const FORMEN = {
+  insel: { name: 'Große Insel', text: 'Zusammenhängendes Land, alle Wege stehen offen.' },
+  inseln: { name: 'Inselgruppe', text: 'Jeder Clan beginnt auf seiner eigenen Insel. Händler und Armeen fahren mit Booten übers Wasser.' },
+  lagune: { name: 'Ringinsel', text: 'In der Mitte liegt eine Lagune. Jeder Weg führt außen herum, die Nachbarn sind nah.' },
+  fjorde: { name: 'Fjorde', text: 'Tiefe Fjorde trennen die Clans. Über Land treffen sich alle nur in der Mitte.' },
+};
+/** Wasserfelder, die eine Inselform ausmachen. Ein Sund verläuft auf der Mittellinie zwischen zwei Punkten und ist nirgends unterbrochen:
+    Nachbarfelder sind 1 voneinander entfernt, also kann keines auf jeder Seite weiter als 0,5 von der Linie weg liegen. */
+function sounds(g, form, n, R, caps, corner, mid) {
+  const out = new Set(), at = k => { const [q, r] = coord(k); return [q + r / 2, r * Math.sqrt(3) / 2]; };
+  if (form === 'lagune') {
+    const L = n <= 2 ? 2 : 3;
+    for (const k of hexKeys(g)) { const dc = dist(k, '0,0'); if (dc < L || (dc === L && rnd(g) < 0.65)) out.add(k); }
+    return out;
+  }
+  const sites = (form === 'fjorde' ? caps : [...caps, '0,0', ...(n === 2 ? [mid(1, 2), mid(4, 5)] : n === 3 ? [corner(1), corner(3), corner(5)] : [])]).map(at);
+  for (const k of hexKeys(g)) {
+    const dc = dist(k, '0,0');
+    if (form === 'fjorde' && (dc < 2 || dc > R)) continue;      // in der Mitte und hinter dem Nebel bleibt Land
+    const [px, py] = at(k), d2 = sites.map(([sx, sy]) => (px - sx) ** 2 + (py - sy) ** 2), i = d2.indexOf(Math.min(...d2));
+    if (sites.some(([sx, sy], j) => j !== i && (d2[j] - d2[i]) / (2 * Math.hypot(sx - sites[i][0], sy - sites[i][1])) <= 0.5001)) out.add(k);
+  }
+  return out;
+}
 function genMap(g, n) {
-  const x = !!g.x, R = n <= 2 ? 5 : n <= 4 ? 6 : 7, d = R - 2, RW = x ? R + 2 : R;
+  const x = !!g.x, form = g.form || 'insel', R = (n <= 2 ? 5 : n <= 4 ? 6 : 7) + (form === 'inseln' || form === 'lagune' || (form === 'fjorde' && n === 4) ? 1 : 0), d = R - 2, RW = x ? R + 2 : R;
   const landPool = ['weide', 'weide', 'weide', 'weide', 'weide', 'feld', 'feld', 'feld', 'feld', 'wald', 'wald', 'wald', 'wald', 'huegel', 'huegel', 'huegel', 'berg', 'berg', 'berg'];
   const land = () => landPool[rint(g, landPool.length)];
   for (let attempt = 0; attempt < 600; attempt++) {
@@ -1431,7 +1476,7 @@ function genMap(g, n) {
     g.hex = hex; g.keys = null; g.R = R;
     const keys = hexKeys(g);
     const corner = i => key(DIRS[i][0] * d, DIRS[i][1] * d);
-    const mid = (i, j) => key((DIRS[i][0] + DIRS[j][0]) * d / 2, (DIRS[i][1] + DIRS[j][1]) * d / 2);
+    const mid = (i, j) => key(Math.round((DIRS[i][0] + DIRS[j][0]) * d / 2), Math.round((DIRS[i][1] + DIRS[j][1]) * d / 2));
     const rd = ring(d);
     const caps = n === 2 ? [corner(0), corner(3)] : n === 3 ? [corner(0), corner(2), corner(4)]
       : n === 4 ? [corner(0), mid(1, 2), corner(3), mid(4, 5)] : [0, 1, 2, 3, 4].map(i => rd[Math.round(i * rd.length / 5)]);
@@ -1441,9 +1486,11 @@ function genMap(g, n) {
       else if (dc === R) h.t = rnd(g) < (x ? 0.2 : 0.82) ? 'wasser' : land();
       else h.t = rnd(g) < 0.07 ? 'wasser' : land();
     }
+    const sund = form === 'insel' ? new Set() : sounds(g, form, n, R, caps, corner, mid);
+    for (const k of sund) hex[k].t = 'wasser';
     if (x) for (const rad of [R + 1, R + 2]) { const rg = ring(rad); rg.forEach((k, i) => { hex[k].reg = Math.floor(i * FOG_REGIONS / rg.length); }); }
     caps.forEach((k, i) => {
-      for (const y of keys) if (dist(y, k) <= 2 && hex[y].t === 'wasser') hex[y].t = land();
+      for (const y of keys) if (dist(y, k) <= 2 && hex[y].t === 'wasser' && !sund.has(y)) hex[y].t = land();
       hex[k].t = 'feld'; hex[k].city = { o: i, cap: true, w: null };
       const rg = shuffle(g, ['weide', 'weide', 'weide', 'feld', 'feld', 'wald']);
       neighbors(g, k).forEach((nk, j) => { hex[nk].t = rg[j]; });
@@ -1462,7 +1509,7 @@ function genMap(g, n) {
     g.towns = townKs.map((k, i) => { hex[k].town = i; hex[k].t = 'weide'; return { def: defs[i % defs.length], k, lord: null }; });
     const natKs = pick(n <= 2 ? 3 : 4, (k, out) => core(k) && far(k, caps, 2) && far(k, townKs, 2) && far(k, out, 3));
     if (!natKs) continue;
-    const spawnKs = pick(n + 1, (k, out) => core(k) && far(k, caps, 3) && far(k, townKs, 2) && far(k, natKs, 2) && far(k, out, 3));
+    const spawnKs = pick(n + 1 + (g.sturm && !x ? 1 : 0), (k, out) => core(k) && far(k, caps, 3) && far(k, townKs, 2) && far(k, natKs, 2) && far(k, out, 3));
     if (!spawnKs) continue;
     let fortKs = [];
     if (x) {
@@ -1497,7 +1544,7 @@ function genMap(g, n) {
     // Alles Wichtige muss über Land erreichbar sein (Festungen auch durch das Neuland).
     const flood = fogToo => {
       const seen = new Set([caps[0]]), stack = [caps[0]];
-      while (stack.length) for (const y of neighbors(g, stack.pop())) if (hex[y].t !== 'wasser' && (fogToo || !hex[y].fog) && !seen.has(y)) { seen.add(y); stack.push(y); }
+      while (stack.length) for (const y of neighbors(g, stack.pop())) if ((hex[y].t !== 'wasser' || boats(g)) && (fogToo || !hex[y].fog) && !seen.has(y)) { seen.add(y); stack.push(y); }
       return seen;
     };
     const seen = flood(false);
@@ -1519,6 +1566,8 @@ function newGame(cfg) {
     winner: null, combatLog: null, eventLog: null, seq: 0,
   };
   g.len = LENGTHS[cfg.len] ? cfg.len : 2;      // Partielänge: bestimmt nur, wie schwer die Siegziele sind
+  if (cfg.form && cfg.form !== 'insel') { if (!FORMEN[cfg.form]) throw new Error('Unbekannte Inselform'); g.form = cfg.form; g.v = 2; }
+  if (cfg.sturm) { g.sturm = sturmPlan(n, x, g.len, g.form); g.v = 2; }
   if (cfg.sagen) { g.sagen = true; g.sageLog = null; }      // Clan-Geschichten nur auf Wunsch; ohne sie ändert sich kein Würfelwurf
   cfg.players.forEach((pc, i) => {
     const c = CLANS[pc.clan];
@@ -1541,8 +1590,59 @@ function newGame(cfg) {
     const fort = VICTORY.findIndex(v => v.keep), rest = shuffle(g, VICTORY.map((_, i) => i).filter(i => i !== fort));
     g.victory = shuffle(g, [fort, ...rest.slice(0, 4)]);
   } else g.victory = shuffle(g, baseIdx).slice(0, 3);
-  log(g, null, 'Die Besiedlung der Insel beginnt.');
+  log(g, null, g.sturm ? 'Die Clans verbünden sich gegen die Plünderer.' : 'Die Besiedlung der Insel beginnt.');
   return g;
+}
+
+// ---------- Gemeinsam gegen die Plünderer ----------
+/* g.sturm: { ziel: so viele Lager müssen fallen, frist: letzte Runde, not: Verwüstung bisher, max: dabei ist die Insel verloren,
+              von: zerstörte Lager je Clan, ende: null | 'sieg' | 'niederlage' }
+   Alle Clans gewinnen oder verlieren zusammen, g.winner bleibt leer und die Siegkarten zählen nicht. Ein zerstörtes Lager trägt b.tot = Clan + 1. */
+/** Ziel und Frist sind mit KI-Partien so eingestellt, dass normale KI-Clans etwa drei von vier Partien gewinnen. */
+function sturmPlan(n, x, len, form) {
+  const weit = form === 'inseln' || form === 'lagune' ? 1 : 0;
+  return { ziel: n - 1 + len + (x && n > 2 ? 1 : 0), frist: 7 + 3 * len + (x ? 2 + len + weit : 0) + weit + (n === 2 ? 1 : n > 3 ? (x ? -2 : -1) : 0), not: 0, max: 2 * n + 3 + len, von: Array(n).fill(0), ende: null };
+}
+const razed = g => g.sturm.von.reduce((a, b) => a + b, 0);
+function endStorm(g, how) {
+  g.sturm.ende = how; g.queue = []; g.res = null; g.cont = null;
+  log(g, null, how === 'sieg' ? 'Die Plünderer sind geschlagen. Alle Clans gewinnen gemeinsam.' : 'Die Plünderer behalten die Insel. Alle Clans verlieren gemeinsam.');
+}
+/** Ein Lager fällt, wenn seine Plünderer dort geschlagen werden oder es nach ihrer Vertreibung jemand besetzt. */
+function raze(g, pid, b) {
+  b.pos = null; b.tot = pid + 1; g.hex[b.home].spawn = null; g.sturm.von[pid]++;
+  log(g, pid, `zerstört ein Lager der Plünderer (${razed(g)} von ${g.sturm.ziel}).`);
+  if (razed(g) >= g.sturm.ziel) endStorm(g, 'sieg'); else gainFree(g, pid, 1, 'Lager zerstört');
+}
+function razeOccupied(g) {
+  for (const b of g.barbs) {
+    if (b.tot || b.pos != null || g.sturm.ende) continue;
+    const h = g.hex[b.home], a = armiesAt(g, b.home)[0], pid = h.city ? h.city.o : h.owner != null ? h.owner : a ? a.pid : null;
+    if (pid != null) raze(g, pid, b);
+  }
+}
+/** Wohin Plünderer aus k in Richtung dir kämen. Bei der Inselgruppe rudern sie über ein einzelnes Wasserfeld. */
+function raidStep(g, k, dir) {
+  const [dq, dr] = DIRS[dir]; let [q, r] = coord(k), h = g.hex[key(q + dq, r + dr)]; q += dq; r += dr;
+  if (h && h.t === 'wasser' && boats(g)) { q += dq; r += dr; h = g.hex[key(q, r)]; }
+  const to = key(q, r);
+  return !h || h.t === 'wasser' || h.fog || h.fort || h.town != null || barbAt(g, to) || armiesAt(g, to).length ? null : to;
+}
+/** Gemeinsame Partie: Richtung zum nächsten Feld eines Clans, auf dem kürzesten begehbaren Weg. Bei Gleichstand entscheidet das Los. */
+function raidDir(g, from) {
+  const goal = k => g.hex[k].owner != null || !!g.hex[k].city, seen = new Set([from]);
+  let front = shuffle(g, [0, 1, 2, 3, 4, 5]).map(dir => ({ dir, k: raidStep(g, from, dir) })).filter(o => o.k);
+  while (front.length) {
+    const next = [];
+    for (const o of front) {
+      if (seen.has(o.k)) continue;
+      seen.add(o.k);
+      if (goal(o.k)) return o.dir;
+      for (let i = 0; i < 6; i++) { const k = raidStep(g, o.k, i); if (k && !seen.has(k)) next.push({ dir: o.dir, k }); }
+    }
+    front = next;
+  }
+  return null;
 }
 
 // ---------- Siegkarten ----------
@@ -1638,6 +1738,7 @@ function okCity(g, pid, k, r) {
 }
 function okAttack(g, pid, k) {
   const h = g.hex[k], r = g.res;
+  if (g.sturm) return hostile(g, pid, k) && !h.fort && nearFriendly(g, pid, k, r.range);
   const target = barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid) || (h.town != null && g.towns[h.town].lord !== pid);
   return !!target && nearFriendly(g, pid, k, r.range);
 }
@@ -1676,6 +1777,7 @@ const reach = (g, pid, i, r) => [...traderInfo(g, pid, i, r).keys()];
 /** Ein Feld, das eine Armee nur im Kampf betreten kann. */
 function hostile(g, pid, k) {
   const h = g.hex[k];
+  if (g.sturm) return !!(barbAt(g, k) || (h.town != null && g.towns[h.town].lord == null) || (h.fort && !h.city));      // Verbündete lassen einander durch
   return !!(barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid)
     || (h.town != null && g.towns[h.town].lord !== pid) || (h.fort && !h.city) || rivalArmy(g, pid, k));
 }
@@ -1685,17 +1787,17 @@ function armyInfo(g, pid, i, r) {
   if (!(mp > 0)) return out;
   const src = pos != null ? [pos] : cityKeys(g, pid);
   if (pos == null) for (const k of src) out.set(k, { cost: 0, kind: 'move', from: k });       // aus dem Lager in eine eigene Stadt
-  const seen = new Map(src.map(k => [k, 0])), q = src.slice();
+  const seen = new Map(src.map(k => [k, 0])), q = src.slice(), shore = new Map();      // shore: von welchem Ufer ein Boot kommt
   while (q.length) {
     const k = q.shift(), dk = seen.get(k);
     if (dk >= mp) continue;
     for (const n of neighbors(g, k)) {
       if (seen.has(n)) continue;
       const h = g.hex[n];
-      if (h.fog) { if (!out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
-      if (h.t === 'wasser') continue;
+      if (h.fog) { if (g.hex[k].t !== 'wasser' && !out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
+      if (h.t === 'wasser') { if (boats(g)) { seen.set(n, dk + 1); shore.set(n, shore.get(k) || k); q.push(n); } continue; }      // übers Wasser, aber nicht darauf stehen bleiben
       seen.set(n, dk + 1);
-      if (hostile(g, pid, n)) { out.set(n, { cost: dk + 1, kind: 'attack', from: k }); continue; }
+      if (hostile(g, pid, n)) { out.set(n, { cost: dk + 1, kind: 'attack', from: shore.get(k) || k }); continue; }
       out.set(n, { cost: dk + 1, kind: 'move', from: k }); q.push(n);
     }
   }
@@ -1777,10 +1879,10 @@ function startCombat(g, pid, k, army) {
 function resolveCombat(g) {
   const r = g.res, c = r.combat, p = cur(g), pid = p.id, h = g.hex[c.k];
   const aT = c.aRoll + c.aBonus + c.aSpent, dT = c.dRoll + c.dBonus + c.dSpent, win = aT > dT;
-  let text = 'Angriff abgewehrt.';
+  let text = 'Angriff abgewehrt.', lair = null;
   if (win) {
     for (const a of armiesAt(g, c.k)) if (a.pid !== pid) { P(g, a.pid).arm[a.i] = null; log(g, a.pid, 'verliert eine Armee; sie sammelt sich im Lager.'); }
-    if (c.kind === 'barb') { barbAt(g, c.k).pos = null; p.kills++; gainFree(g, pid, 1, 'Beute'); text = 'Plünderer vertrieben.'; }
+    if (c.kind === 'barb') { const b = barbAt(g, c.k); b.pos = null; p.kills++; if (g.sturm && b.home === c.k) lair = b; gainFree(g, pid, 1, 'Beute'); text = lair ? 'Plünderer in ihrem Lager geschlagen, es ist zerstört.' : 'Plünderer vertrieben.'; }
     else if (c.kind === 'token') { h.owner = pid; h.rf = false; h.dist = null; if (h.nat != null) g.nats[h.nat].holder = pid; text = 'Feld erobert.'; }
     else if (c.kind === 'city') { h.city.o = pid; text = h.fort ? 'Festung erobert.' : 'Stadt erobert.'; }
     else if (c.kind === 'fort') { h.city = { o: pid, cap: false, w: null }; text = 'Festung eingenommen und als Stadt besetzt.'; }
@@ -1803,6 +1905,7 @@ function resolveCombat(g) {
   log(g, pid, `greift an (${aT} gegen ${dT}): ${text}`);
   r.combat = null; r.did++;
   if (r.mode !== 'army') r.left--;
+  if (lair) raze(g, pid, lair);
 }
 function buildDistrict(g, pid, k, d, instant) {
   const h = g.hex[k];
@@ -1908,17 +2011,20 @@ function runEvent(g) {
   const ev = nextEvent(g); g.ev++;
   const lines = []; let dir = null;
   if (ev === 'zug') {
-    dir = rint(g, 6);
+    const harm = n => { if (g.sturm) g.sturm.not += n; };
+    if (!g.sturm) dir = rint(g, 6);
     for (const b of g.barbs) {
       if (b.pos == null || g.hex[b.pos].fog) continue;      // im Nebel schlafen die Lager noch
-      const [q, r] = parse(b.pos), k = key(q + DIRS[dir][0], r + DIRS[dir][1]), h = g.hex[k];
-      if (!h || h.t === 'wasser' || h.fog || h.fort || h.town != null || barbAt(g, k) || armiesAt(g, k).length) continue;
-      if (h.city && h.city.cap) { const n = loseTokens(g, h.city.o, 2); lines.push(`Plünderer bedrängen die Hauptstadt von ${nm(g, h.city.o)} (${n} Handelsmarker verloren).`); continue; }
+      const to = g.sturm ? raidDir(g, b.pos) : dir, k = to == null ? null : raidStep(g, b.pos, to), h = g.hex[k];
+      if (!k) continue;
+      if (h.city && h.city.cap) { const n = loseTokens(g, h.city.o, 2); harm(1); lines.push(`Plünderer bedrängen die Hauptstadt von ${nm(g, h.city.o)} (${n} Handelsmarker verloren).`); continue; }
       if (h.owner != null && h.rf) { h.rf = false; lines.push(`Ein befestigtes Feld von ${nm(g, h.owner)} hält stand, verliert aber seine Befestigung.`); continue; }
       if (h.city) {
+        harm(2);
         lines.push(`Plünderer zerstören eine Stadt von ${nm(g, h.city.o)}${h.city.w ? ' samt ' + WONDER[h.city.w].name : ''}.`);
         h.city = null;
       } else if (h.owner != null) {
+        harm(1);
         lines.push(`Plünderer überrennen ein Feld von ${nm(g, h.owner)}${h.dist ? ' samt ' + DISTRICTS[h.dist].name : ''}.`);
         if (h.nat != null) g.nats[h.nat].holder = null;
         h.owner = null; h.dist = null;
@@ -1943,7 +2049,7 @@ function runEvent(g) {
   } else if (ev === 'rueck') {
     let back = 0;
     for (const b of g.barbs) {
-      if (b.pos != null) continue;
+      if (b.pos != null || b.tot) continue;
       const h = g.hex[b.home];
       if (h.city || h.owner != null || barbAt(g, b.home) || armiesAt(g, b.home).length) continue;
       for (const pl of g.players) pl.car.forEach((c, i) => { if (c === b.home) { pl.car[i] = null; lines.push(`Ein Händler von ${pl.name} wird vertrieben.`); } });
@@ -1955,24 +2061,31 @@ function runEvent(g) {
     lines.push('Reihum darf jeder Clan eine neue Regierungsform ausrufen.');
   }
   lines.push(...ageWonders(g));
+  if (g.sturm) {
+    const S = g.sturm, late = g.round >= S.frist;
+    if (S.not >= S.max || late) { endStorm(g, 'niederlage'); lines.push(S.not >= S.max ? 'Die Insel ist verwüstet, die Plünderer haben gewonnen.' : 'Die Zeit ist um, und noch stehen zu viele Lager.'); }
+  }
   g.eventLog = { id: ++g.seq, ev, name: EVENT_NAME[ev], dir, lines, round: g.round };
   log(g, null, `${EVENT_NAME[ev]}${dir != null ? ' nach ' + DIR_NAME[dir] : ''}: ${lines.join(' ')}`);
 }
+const isOver = g => g.winner != null || !!(g.sturm && g.sturm.ende);
+/** Hat dieser Clan gewonnen? In der gemeinsamen Partie gewinnen alle oder keiner. */
+const won = (g, pid) => (g.sturm ? g.sturm.ende === 'sieg' : g.winner === pid);
 function endTurn(g) {
   cur(g).natUsed = []; g.locked = false; g.res = null; g.cont = null;
   g.turn++;
   if (g.turn < g.players.length) return;
   g.turn = 0;
-  checkAgendas(g);
+  if (!g.sturm) checkAgendas(g);
   if (g.winner != null) return;
   runEvent(g);
-  g.cont = 'afterEvent';
+  if (!isOver(g)) g.cont = 'afterEvent';
 }
 function settle(g) {
   // Sinkt das Fassungsvermögen (Salzspeicher verloren), verfallen überzählige Marker.
   for (const pl of g.players) { const cap = tokenCap(g, pl.id); for (const t of T(g)) if (pl.tok[t] > cap) pl.tok[t] = cap; }
   for (let guard = 0; guard < 200; guard++) {
-    if (g.winner != null) { g.phase = 'over'; return; }
+    if (isOver(g)) { g.phase = 'over'; return; }
     const q = g.queue[0];
     if (q) {
       const pl = P(g, q.pid);
@@ -2005,6 +2118,9 @@ function actor(g) {
 /** Karten, deren Regierungsform ein Spieler gerade ausrufen darf: die beiden linken Plätze. */
 const govOptions = (g, pid) => P(g, pid).row.slice(0, 2).filter(t => t !== P(g, pid).gov);
 
+/** Bei der Inselgruppe kommen alle übers Wasser. Haus Morgenflut, dessen Vorteil das sonst ist, fährt dort mit Armeen 1 Feld weiter. */
+const sailor = (g, p) => (boats(g) && p.clan === 'morgenflut' ? 1 : 0);
+
 function doAct(g, a) {
   if (g.phase === 'over') return 'Das Spiel ist vorbei.';
   const p = cur(g), pid = p.id, r = g.res;
@@ -2018,11 +2134,11 @@ function doAct(g, a) {
       const nr = { type, slot, lvl, spent: 0, mode: null };
       if (type === 'kultur') { nr.left = c.n + m.cultureExtra; nr.reach = Math.min(5, slot + m.cultureReach + c.ease); }
       if (type === 'wissen') nr.adv = slot + c.bonus + m.techExtra;
-      if (type === 'handel') { nr.range = c.move + m.caravanMove; nr.maxD = slot; nr.water = c.water; nr.moved = []; nr.sel = p.car.length === 1 ? 0 : null; }
+      if (type === 'handel') { nr.range = c.move + m.caravanMove; nr.maxD = slot; nr.water = c.water || boats(g); nr.moved = []; nr.sel = p.car.length === 1 ? 0 : null; }
       if (type === 'bau') { nr.range = c.range; nr.prod = slot + c.bonus + m.production; nr.w = null; nr.used = 0; }
       if (type === 'wehr') {
         nr.left = 0; nr.base = slot + c.bonus + m.attack; nr.combat = null; nr.did = 0;
-        if (g.x) { nr.mode = 'army'; nr.mp = p.arm.map(() => slot + (c.march || 0)); nr.sel = p.arm.length === 1 ? 0 : null; }
+        if (g.x) { nr.mode = 'army'; nr.mp = p.arm.map(() => slot + (c.march || 0) + sailor(g, p)); nr.sel = p.arm.length === 1 ? 0 : null; }
         else { nr.range = c.range; nr.attacks = c.attacks; nr.rein = slot + c.reinforce; }
       }
       if (type === 'land') { nr.left = 0; nr.n = c.n; nr.rein = slot + c.reinforce; nr.inst = !!c.instant; nr.did = 0; }
@@ -2254,6 +2370,7 @@ function doAct(g, a) {
 function act(g, a) {
   const err = doAct(g, a);
   if (err) return { ok: false, err };
+  if (g.sturm && !g.sturm.ende) razeOccupied(g);
   settle(g);
   return { ok: true };
 }
@@ -2305,7 +2422,7 @@ function legal(g) {
 
 return {
   DIRS, DIR_NAME, TYPES, X_TYPES, SLOTS_X, TYPE_NAME, TERRAIN, SLOT_TERRAIN, ROMAN, CARDS, CLANS, CATS, RES, CAT_RES, ERA_NAME,
-  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
+  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, FORMEN, events, boats, sailor, razed, sturmPlan, won, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,
@@ -2335,7 +2452,8 @@ const EilandClans = {
    Ein Stand ist eine flache Liste von Einträgen, jede Änderung nennt nur die neuen Werte:
      "q,r"  Feld als kurze Zeichenfolge, siehe feld()
      b0     Plünderer 0, a1.0 Armee 0 von Spieler 1, c1.0 Händler 0 von Spieler 1: jeweils ihr Feld oder leer
-     s1     erfüllte Siegkarten von Spieler 1 als Bitfolge */
+     s1     erfüllte Siegkarten von Spieler 1 als Bitfolge
+   In der gemeinsamen Partie dazu t0: wer Lager 0 zerstört hat (Clan + 1), und v: Verwüstung. */
 const EilandFilm = (() => {
 'use strict';
 const E = Eiland, MAX = 700;
@@ -2358,6 +2476,7 @@ function stand(g) {
   const m = {};
   for (const k in g.hex) { const s = feld(g, g.hex[k]); if (s) m[k] = s; }
   g.barbs.forEach((b, i) => { if (b.pos != null) m['b' + i] = b.pos; });
+  if (g.sturm) { g.barbs.forEach((b, i) => { if (b.tot) m['t' + i] = String(b.tot); }); if (g.sturm.not) m.v = String(g.sturm.not); }
   g.players.forEach(p => {
     (p.arm || []).forEach((k, i) => { if (k != null) m[`a${p.id}.${i}`] = k; });
     p.car.forEach((k, i) => { if (k != null) m[`c${p.id}.${i}`] = k; });
@@ -2391,7 +2510,7 @@ function mit(g, a, fn) {
 function clean(o, hex, n) {
   const ort = v => v === '' || (typeof v === 'string' && Object.prototype.hasOwnProperty.call(hex, v));
   const gut = (k, v) => (Object.prototype.hasOwnProperty.call(hex, k) ? typeof v === 'string' && /^(?:[a-zA-Z]\d{0,2}){0,8}$/.test(v)
-    : /^b1?\d$/.test(k) ? ort(v) : /^[ac]\d\.\d$/.test(k) ? +k[1] < n && ort(v) : /^s\d$/.test(k) && +k[1] < n && /^[01]{0,5}$/.test(v));
+    : /^b1?\d$/.test(k) ? ort(v) : /^t1?\d$/.test(k) ? /^[1-5]?$/.test(v) && +v <= n : k === 'v' ? /^\d{0,3}$/.test(v) : /^[ac]\d\.\d$/.test(k) ? +k[1] < n && ort(v) : /^s\d$/.test(k) && +k[1] < n && /^[01]{0,5}$/.test(v));
   const teil = d => {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
     const out = {}; for (const k of Object.keys(d)) { if (!gut(k, d[k])) return null; out[k] = d[k]; } return out;
@@ -2420,8 +2539,10 @@ function bild(g, m, runde, pid) {
     if (h.town != null) towns[h.town].lord = lord;
     if (h.nat != null) nats[h.nat].holder = h.owner;
   }
+  const sturm = g.sturm && { ...g.sturm, not: +m.v || 0, von: g.players.map(p => g.barbs.filter((_, i) => +m['t' + i] === p.id + 1).length), ende: null };
+  if (sturm) g.barbs.forEach((b, i) => { hex[b.home].spawn = m['t' + i] ? null : i; });
   const da = v => (v && hex[v] ? v : null);
-  return { ...g, hex, keys: null, towns, nats, round: runde, turn: pid < 0 ? 0 : pid, rundenende: pid < 0, phase: 'over', res: null, queue: [],
+  return { ...g, ...(sturm ? { sturm } : {}), hex, keys: null, towns, nats, round: runde, turn: pid < 0 ? 0 : pid, rundenende: pid < 0, phase: 'over', res: null, queue: [],
     barbs: g.barbs.map((b, i) => ({ ...b, pos: da(m['b' + i]) })),
     players: g.players.map(p => ({ ...p, done: p.done.map((_, i) => (m['s' + p.id] || '')[i] === '1'),
       car: p.car.map((_, i) => da(m[`c${p.id}.${i}`])), arm: p.arm && p.arm.map((_, i) => da(m[`a${p.id}.${i}`])) })) };
@@ -2431,6 +2552,7 @@ function ereignisse(g, alt, neu, d, pid, name) {
   const n = g.players.length, out = []; let nebel = 0, verloren = 0;
   for (const k in d) {
     const h = g.hex[k];
+    if (/^t\d/.test(k) && d[k]) out.push({ p: d[k] - 1, i: 'p-camp', k: g.barbs[+k.slice(1)].home, gross: true, t: 'zerstört ein Lager der Plünderer' });
     if (!h) continue;
     const a = lies(alt[k], n), b = lies(neu[k], n), A = a.city, B = b.city;
     if (a.fog && !b.fog) nebel++;
@@ -2456,6 +2578,7 @@ function schritte(g, name) {
   for (const [r, pid, d] of g.film.f) { const neu = { ...m, ...d }; out.push({ r, pid, m: neu, z: zaehl(neu), ev: ereignisse(g, m, neu, d, pid, name) }); m = neu; }
   const l = out[out.length - 1];
   if (g.winner != null) l.ev = l.ev.concat({ p: g.winner, i: 'krone', gross: true, t: 'gewinnt die Partie' });
+  if (g.sturm && g.sturm.ende) l.ev = l.ev.concat({ p: null, i: g.sturm.ende === 'sieg' ? 'krone' : 'p-barb', gross: true, t: g.sturm.ende === 'sieg' ? 'Alle Clans gewinnen gemeinsam' : 'Die Plünderer behalten die Insel' });
   return out;
 }
 /** Gibt es genug zu zeigen? */
@@ -2763,7 +2886,7 @@ function spiele(liste, vol = 1) {
 /** Der hörbare Teil eines Spielstands, klein genug für jeden Zug. */
 function bild(g, E) {
   const b = { runde: g.round, karte: g.res ? `${g.round}.${g.turn}.${g.res.type}` : '', kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, felder: 0, waelle: 0, bezirke: 0, staedte: 0, wunder: 0, nebel: 0,
-    marker: 0, stufen: 0, tech: g.players.map(p => p.tech).join(), ziele: g.players.map(p => p.done.filter(Boolean).length), reich: g.players.map(p => p.gov).join(), haendler: g.players.map(p => p.car.slice()), armeen: g.players.map(p => (p.arm || []).slice()), ende: g.phase === 'over', wer: E.actor(g) };
+    marker: 0, stufen: 0, tech: g.players.map(p => p.tech).join(), ziele: g.sturm ? g.sturm.von.slice() : g.players.map(p => p.done.filter(Boolean).length), reich: g.players.map(p => p.gov).join(), haendler: g.players.map(p => p.car.slice()), armeen: g.players.map(p => (p.arm || []).slice()), ende: g.phase === 'over', wer: E.actor(g) };
   for (const k in g.hex) { const h = g.hex[k]; if (h.owner != null) b.felder++; if (h.rf) b.waelle++; if (h.dist) b.bezirke++; if (h.city) { b.staedte++; if (h.city.w) b.wunder++; } if (h.fog) b.nebel++; }
   for (const p of g.players) for (const t of g.types) { b.marker += p.tok[t]; b.stufen += p.lvl[t]; }
   const c = g.res && g.res.combat;
@@ -2796,7 +2919,7 @@ function vergleich(a, b, g, meins) {
   if (b.reich !== a.reich) l.push('krone');
   if (ereignis) { l.push(EV[g.eventLog.ev] || 'markt'); if (b.staedte < a.staedte) l.push('einsturz'); }
   else if (b.marker > a.marker) l.push('muenzen');
-  if (b.ende && !a.ende) l.push(meins(g.winner) ? 'triumph' : 'abgesang');
+  if (b.ende && !a.ende) l.push((g.sturm ? g.sturm.ende === 'sieg' : meins(g.winner)) ? 'triumph' : 'abgesang');
   else {
     if (b.ziele.some((n, i) => n > a.ziele[i])) l.push('ziel');
     if (b.wer !== a.wer && meins(b.wer) && !meins(a.wer)) l.push('dran');
@@ -3088,6 +3211,7 @@ return { ERFOLGE, NACH, MONAT, bilanz, altesTeil, ruhm, sicht, monat, monate, or
    Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
                    frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
                    len: Partielänge 1 kurz, 2 normal (auch fehlend), 3 lang; wirkt nur auf die Siegziele,
+                   form: Inselform, fehlt bei der gewohnten Insel; sturm: true, wenn alle gemeinsam gegen die Plünderer spielen,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
    Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
@@ -3095,6 +3219,7 @@ const EilandTische = (() => {
 'use strict';
 const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
+const FORMEN = ['insel', 'inseln', 'lagune', 'fjorde'];
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
@@ -3167,13 +3292,14 @@ function assertFree(metas, user, except) {
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
 function create(code, opt, user, now) {
-  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2;
+  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2, form = (opt && opt.form) || 'insel';
   if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
   if (frist && !FRISTEN.includes(frist)) fail('eingabe', 'Diese Bedenkzeit gibt es nicht.');
   if (![1, 2, 3].includes(len)) fail('eingabe', 'Diese Partielänge gibt es nicht.');
+  if (!FORMEN.includes(form)) fail('eingabe', 'Diese Inselform gibt es nicht.');
   const seats = Array(n).fill(null);
   seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
-  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len, ...(form !== 'insel' ? { form } : {}), ...(opt && opt.sturm === true ? { sturm: true } : {}) };
 }
 
 // ---------- Bedenkzeit ----------
@@ -3450,7 +3576,7 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 /* Eiland – Sync-Schicht für das Spiel an mehreren Geräten.
    Ein Tisch besteht aus zwei Dokumenten:
@@ -3460,7 +3586,7 @@ return { CODE, CLANS, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey,
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server) }
+                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -3499,7 +3625,7 @@ const fail = m => { throw new Error('Spielstand unlesbar (' + m + ')'); };
 
 function unpack(s) {
   const o = JSON.parse(s);
-  if (!o || o.v !== 1 || !o.hex || typeof o.hex !== 'object' || !Array.isArray(o.players)) fail('Form');
+  if (!o || (o.v !== 1 && o.v !== 2) || !o.hex || typeof o.hex !== 'object' || !Array.isArray(o.players)) fail('Form');
   const n = o.players.length; if (n < 2 || n > 5) fail('Spielerzahl');
   const x = o.x === true, types = x ? E.X_TYPES : E.TYPES;
   const pid = v => int(v, 0, n - 1, null);
@@ -3519,7 +3645,7 @@ function unpack(s) {
   towns.forEach((t, i) => { if (t.k) { hex[t.k].town = i; hex[t.k].owner = null; } });
   const nats = arr(o.nats).slice(0, 10).map(t => ({ def: int(t && t.def, 0, E.NATURALS.length - 1, 0), k: hk(t && t.k), holder: null }));
   nats.forEach((t, i) => { if (t.k) { hex[t.k].nat = i; t.holder = hex[t.k].owner; } });
-  const barbs = arr(o.barbs).slice(0, 20).map((b, i) => ({ id: i, home: hk(b && b.home), pos: hk(b && b.pos) })).filter(b => b.home);
+  const barbs = arr(o.barbs).slice(0, 20).map((b, i) => ({ id: i, home: hk(b && b.home), pos: hk(b && b.pos), ...(o.sturm && b && int(b.tot, 1, n, 0) ? { tot: b.tot } : {}) })).filter(b => b.home);
   const usedClans = new Set();
   const players = o.players.map((p, i) => {
     p = p || {};
@@ -3584,6 +3710,12 @@ function unpack(s) {
     eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
+  if (o.v === 2) {
+    g.v = 2;
+    if (E.FORMEN[o.form] && o.form !== 'insel') g.form = o.form;
+    const s = o.sturm;
+    if (s) g.sturm = { ziel: int(s.ziel, 1, 20, 4), frist: int(s.frist, 1, 99, 14), not: int(s.not, 0, 999, 0), max: int(s.max, 1, 99, 11), von: players.map((_, i) => barbs.filter(b => b.tot === i + 1).length), ende: ['sieg', 'niederlage'].includes(s.ende) ? s.ende : null };
+  }
   if (o.sagen === true) {
     const l = o.sageLog, own = l && pid(l.pid) != null ? players[l.pid] : null;
     g.sagen = true;
@@ -3591,7 +3723,7 @@ function unpack(s) {
   }
   // Der Zustand muss in sich schlüssig sein, sonst läuft die Engine ins Leere.
   if (phase === 'resolve' && !res) fail('Abwicklung');
-  if (phase === 'over' && g.winner == null) fail('Sieger');
+  if (phase === 'over' && g.winner == null && !(g.sturm && g.sturm.ende)) fail('Sieger');
   if (['token', 'upgrade', 'gov', 'sage'].includes(phase) && (!queue[0] || queue[0].k !== phase)) fail('Warteschlange');
   if (res && res.combat && res.combat.stage === 'def' && res.combat.def == null) fail('Kampf');
   if (res && armyModeBad(res, players[g.turn])) fail('Armeen');
@@ -3620,7 +3752,7 @@ function cleanMeta(m) {
     return ki ? Object.assign(seat, { ki }) : seat;
   });
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
-    len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
+    ...(T.FORMEN.includes(m.form) && m.form !== 'insel' ? { form: m.form } : {}), ...(m.sturm === true ? { sturm: true } : {}), len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
@@ -3816,6 +3948,7 @@ function clone(g) {
     natUsed: p.natUsed.slice(), car: p.car.slice(), towns: p.towns.slice(), pacts: p.pacts.slice(), done: p.done.slice(), arm: p.arm && p.arm.slice() }));
   c.towns = g.towns.map(t => Object.assign({}, t)); c.nats = g.nats.map(t => Object.assign({}, t)); c.barbs = g.barbs.map(b => Object.assign({}, b));
   c.market = {}; for (const m in g.market) c.market[m] = g.market[m].slice();
+  if (g.sturm) c.sturm = Object.assign({}, g.sturm, { von: g.sturm.von.slice() });
   c.disc = Object.assign({}, g.disc); c.queue = g.queue.map(q => Object.assign({}, q)); c.log = [];
   if (g.res) { c.res = Object.assign({}, g.res); if (g.res.moved) c.res.moved = g.res.moved.slice(); if (g.res.mp) c.res.mp = g.res.mp.slice(); if (g.res.combat) c.res.combat = Object.assign({}, g.res.combat); }
   return c;
@@ -3896,9 +4029,21 @@ function victoryScore(g, p, a) {
   if (done >= g.need) s += 400;
   return s;
 }
+/** Gemeinsame Partie: Was dem ganzen Bund nützt, zählt für jeden Clan gleich. */
+function stormScore(g) {
+  const S = g.sturm, left = Math.max(1, S.ziel - E.razed(g)), own = Object.keys(g.hex).filter(k => g.hex[k].owner != null || g.hex[k].city);
+  let v = 110 * E.razed(g) - S.not * (5 + 10 * S.not / S.max);
+  const lairs = [];
+  for (const b of g.barbs) {
+    if (b.tot || g.hex[b.home].fog) continue;
+    lairs.push((b.pos == null ? 22 : 0) + 14 / (1 + Math.min(...own.map(k => E.dist(k, b.home)))));      // ein leeres Lager, an das unser Gebiet heranreicht, ist halb gewonnen
+  }
+  return v + lairs.sort((a, b) => b - a).slice(0, left).reduce((a, b) => a + b, 0);
+}
 /** Welche Ziele auf den ausliegenden Siegkarten für diesen Spieler noch offen sind. */
 function wanted(g, p) {
   const w = new Set();
+  if (g.sturm) return w;      // die Siegkarten zählen dann nicht
   g.victory.forEach((vi, i) => { if (!p.done[i] || E.VICTORY[vi].keep) for (const a of E.VICTORY[vi].ag) w.add(a); });
   return w;
 }
@@ -3914,12 +4059,26 @@ function weights(g, p) {
   if (has('cities5')) o.bau += 0.2;
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
   if (has('dist4', 'rich2')) o.land += 0.5;
+  if (g.sturm) { o.wehr += 0.7; o.kultur += 0.2; }
   if (g.x) o.wehr += 0.1;
   if (maxed && (weise || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
   return o;
 }
+/** Ziele in der gemeinsamen Partie: Plünderer, verlassene Lager und, solange sichtbare Lager nicht reichen, der Nebel. */
+function lairTargets(g) {
+  const out = []; let seen = 0;
+  for (const b of g.barbs) {
+    if (b.tot) continue;
+    if (!g.hex[b.home].fog) { seen++; if (b.pos == null) out.push([b.home, 11]); }
+    if (b.pos != null && !g.hex[b.pos].fog) out.push([b.pos, b.pos === b.home ? 10 : 8]);
+  }
+  const hidden = seen < g.sturm.ziel - E.razed(g);
+  for (const k in g.hex) { const h = g.hex[k]; if (h.fog && h.reg != null) out.push([k, hidden ? 7 : 1.5]); }
+  return out;
+}
 /** Lohnende Ziele für Armeen, mit Gewicht. Nebelfelder zählen nur als „unbekannt“. */
 function armyTargets(g, pid, w) {
+  if (g.sturm) return lairTargets(g);
   const out = [], p = g.players[pid], has = (...a) => a.some(x => w.has(x));
   const rush = p.done.filter(Boolean).length >= g.need - 1 ? 3 : 1;      // kurz vor dem Sieg zählt nur noch das letzte Ziel
   for (const k in g.hex) {
@@ -3935,13 +4094,13 @@ function armyTargets(g, pid, w) {
 function near(k, targets) { let m = 0; for (const [t, v] of targets) { const x = v / (1.5 + E.dist(k, t)); if (x > m) m = x; } return m; }
 
 function value(g, pid) {
-  if (g.winner != null) return g.winner === pid ? 1e5 : -1e5;
+  if (g.winner != null || (g.sturm && g.sturm.ende)) return E.won(g, pid) ? 1e5 : -1e5;
   const s = survey(g), p = g.players[pid], a = s[pid], w = wanted(g, p), wt = weights(g, p), late = Math.max(0.3, 1 - Math.max(0, g.round - 12) / 30);
   const maxed = E.T(g).every(t => p.lvl[t] >= 4);
   for (const x of g.players) s[x.id].ripe = s[x.id].cities.map(k => ripe(g, k)).sort((y, z) => z - y);
-  let v = victoryScore(g, p, a);
+  let v = g.sturm ? stormScore(g) : victoryScore(g, p, a);
   let foe = 0;
-  for (const x of g.players) if (x.id !== pid) foe = Math.max(foe, victoryScore(g, x, s[x.id]) + s[x.id].land * 0.8 + s[x.id].cities.length * 4);
+  if (!g.sturm) for (const x of g.players) if (x.id !== pid) foe = Math.max(foe, victoryScore(g, x, s[x.id]) + s[x.id].land * 0.8 + s[x.id].cities.length * 4);
   v -= 0.35 * foe;
   v += a.land * 0.9 + a.cities.length * 6 + a.wonders.length * 5 + a.nats * 3 + a.yield * (g.x ? 1.6 : 0) + a.lords * 4;
   for (const r of a.ripe) v += r * 4 + (r === 1 ? 3 : 0);
@@ -9217,7 +9376,7 @@ const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'over', 'setup'];
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
 let seen = { combat: 0, event: 0, sage: 0, over: false };
-const setup = { n: 2, len: 2, x: true, sagen: true, uhr: false, frist: 300, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
+const setup = { n: 2, len: 2, form: 'insel', sturm: false, x: true, sagen: true, uhr: false, frist: 300, p: [{ name: '', clan: 'morgenflut', ki: 0 }, { name: '', clan: 'sturmwacht', ki: 2 }, { name: '', clan: 'kornmark', ki: 2 }, { name: '', clan: 'hainbund', ki: 2 }, { name: '', clan: 'sternleser', ki: 2 }] };
 const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
@@ -9243,7 +9402,7 @@ function viewPid() {
   const own = g.players.find(p => isMine(p.id));
   return own ? own.id : a;
 }
-const previewGame = () => E.newGame({ seed: 20261228, x: true, players: [{ clan: 'morgenflut' }, { clan: 'sturmwacht' }, { clan: 'kornmark' }] });
+const previewGame = form => E.newGame({ seed: 20261228, x: true, form, players: [{ clan: 'morgenflut' }, { clan: 'sturmwacht' }, { clan: 'kornmark' }] });
 
 const clan = pid => E.CLANS[g.players[pid].clan];
 const col = pid => clan(pid).color;
@@ -9455,7 +9614,8 @@ function hexFacts(k, long) {
   const guard = pid => (E.armiesAt(g, k).some(a => a.pid === pid) ? E.ARMY_GUARD : 0);
   const rein = o => E.neighbors(g, k).filter(n => g.hex[n].owner === o && g.hex[n].rf).length;
   const dice = n => `${v('wuerfel')} + ${n}`;
-  if (h.t === 'wasser') row('haendler', 'Nur Händler mit Wasserweg', '', `Händler der Stufe IV überqueren Wasser${g.x ? ', Haus Morgenflut kann es schon auf Stufe I. Armeen können es nie' : ''}.`);
+  if (h.t === 'wasser' && E.boats(g)) row('welle', 'Boote fahren hier', '', 'Händler und Armeen überqueren Wasser, bleiben aber nicht darauf stehen.');
+  else if (h.t === 'wasser') row('haendler', 'Nur Händler mit Wasserweg', '', `Händler der Stufe IV überqueren Wasser${g.x ? ', Haus Morgenflut kann es schon auf Stufe I. Armeen können es nie' : ''}.`);
   else if (!town) { const d = E.diff(g, 0, k, false); out += `<div class="dif"><span>Schwierigkeit</span><span class="seg5" role="img" aria-label="${d} von 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= d ? 'on' : ''}"></i>`).join('')}</span><b>${d}</b></div>`; }
   if (nat) { const res = E.NATURALS[nat.def].res; row('r-' + res, 'Liefert jeden Zug', E.RES[res].name, 'Zählt in jedem Zug neu als passender Rohstoff für ein Weltwunder.'); row('sieg', 'Gehalten von', nat.holder != null ? pname(nat.holder) : 'niemandem'); }
   if (town) {
@@ -9479,7 +9639,7 @@ function hexFacts(k, long) {
   }
   if (h.res) row('r-' + h.res, 'Rohstoff', E.RES[h.res].name, 'Wer hier einen Marker legt oder eine Stadt gründet, nimmt ihn.');
   if (b) row('p-barb', 'Plünderer, Schutz', dice(E.diff(g, 0, k, false)));
-  else if (h.spawn != null) row('p-camp', 'Verlassenes Lager', '', 'Vertriebene Plünderer kehren hierher zurück, solange das Feld frei ist.');
+  else if (h.spawn != null) row('p-camp', 'Verlassenes Lager', '', g.sturm ? 'Besetzt es mit einer Armee, einem Marker oder einer Stadt, dann ist es zerstört. Sonst kehren die Plünderer zurück.' : 'Vertriebene Plünderer kehren hierher zurück, solange das Feld frei ist.');
   if (h.reg != null && long) row('nebel', 'Neuland', '', 'Dieses Feld lag anfangs im Nebel.');
   g.players.forEach(p => { if (p.car.includes(k)) row('haendler', 'Händler', pname(p.id)); });
   E.armiesAt(g, k).forEach(a => row('armee', 'Armee', pname(a.pid), `+${E.ARMY_GUARD} Schutz für dieses Feld.`));
@@ -9636,9 +9796,11 @@ const punkte = p => p.done.filter(Boolean).length;
 function renderTop() {
   if (filmFremd()) return;
   const a = preview || g.rundenende ? -1 : E.actor(g);
-  $('chips').innerHTML = g.players.map(p => `<button class="chip${p.id === a ? ' on' : ''}" data-do="player:${p.id}" style="--c:${col(p.id)}">${crestOf(p.id)}<span><span class="nm">${esc(p.name)}</span><span class="pips" role="img" aria-label="${p.done.filter(Boolean).length} von ${p.done.length} Siegkarten erfüllt">${p.done.map(d => `<i class="${d ? 'ok' : ''}"></i>`).join('')}</span></span>${net.code && isMine(p.id) ? '<small class="du">du</small>' : kiOf(p.id) ? '<small class="du">KI</small>' : ''}<span class="st"><span title="Städte">${v('stadt', 'Städte')}${E.cityKeys(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')}${E.friendlyKeys(g, p.id).length}</span></span></button>`).join('');
-  const seq = g.x ? E.EVENTS_X : E.EVENTS, evs = [seq[g.ev % seq.length]];
-  $('when').innerHTML = `<button data-do="sheet:stand" title="Spielstand öffnen"><span class="rd"><small>Runde</small><b>${g.round}</b></span><span class="sd"><small>Spielstand${net.code && net.live ? `, Tisch ${net.code}` : ''}</small><span class="sr">${g.players.map(p => `<span title="${pname(p.id)}: ${punkte(p)} von ${g.need} Siegkarten">${crestOf(p.id, 'sm')}<b>${punkte(p)}</b></span>`).join('')}<i>von ${g.need}</i></span></span></button><span class="evs" data-gl="ev_${evs[0]}"><small>Am Ende dieser Runde</small><i class="nx">${icon(EV_ICON[evs[0]])}${E.EVENT_NAME[evs[0]]}</i></span>`;
+  $('tools').querySelector('[data-do="sheet:victory"] span').textContent = g.sturm ? 'Ziel' : 'Siegkarten';
+  const pips = p => (g.sturm ? `<span class="pips" role="img" aria-label="${plural(g.sturm.von[p.id], 'Lager', 'Lager')} zerstört">${`<i class="ok"></i>`.repeat(g.sturm.von[p.id]) || '<i></i>'}</span>` : `<span class="pips" role="img" aria-label="${punkte(p)} von ${p.done.length} Siegkarten erfüllt">${p.done.map(d => `<i class="${d ? 'ok' : ''}"></i>`).join('')}</span>`);
+  $('chips').innerHTML = g.players.map(p => `<button class="chip${p.id === a ? ' on' : ''}" data-do="player:${p.id}" style="--c:${col(p.id)}">${crestOf(p.id)}<span><span class="nm">${esc(p.name)}</span>${pips(p)}</span>${net.code && isMine(p.id) ? '<small class="du">du</small>' : kiOf(p.id) ? '<small class="du">KI</small>' : ''}<span class="st"><span title="Städte">${v('stadt', 'Städte')}${E.cityKeys(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')}${E.friendlyKeys(g, p.id).length}</span></span></button>`).join('');
+  const seq = E.events(g), evs = [seq[g.ev % seq.length]], S = g.sturm;
+  $('when').innerHTML = `<button data-do="sheet:stand" title="Spielstand öffnen"><span class="rd"><small>Runde</small><b>${g.round}</b></span><span class="sd"><small>Spielstand${net.code && net.live ? `, Tisch ${net.code}` : ''}</small><span class="sr">${S ? `<span title="Zerstörte Lager">${v('p-camp', 'Zerstörte Lager')}<b>${E.razed(g)}/${S.ziel}</b></span><span title="Verwüstung">${v('p-barb', 'Verwüstung')}<b>${S.not}/${S.max}</b></span><i>bis Runde ${S.frist}</i>` : g.players.map(p => `<span title="${pname(p.id)}: ${punkte(p)} von ${g.need} Siegkarten">${crestOf(p.id, 'sm')}<b>${punkte(p)}</b></span>`).join('') + `<i>von ${g.need}</i>`}</span></span></button><span class="evs" data-gl="ev_${evs[0]}"><small>Am Ende dieser Runde</small><i class="nx">${icon(EV_ICON[evs[0]])}${E.EVENT_NAME[evs[0]]}</i></span>`;
 }
 function canUndo() {
   return !!undo && !preview && !g.locked && undoKey === g.round + ':' + g.turn && ['resolve', 'confirm', 'token', 'upgrade'].includes(g.phase) && E.actor(g) === E.cur(g).id && mine();
@@ -9648,10 +9810,10 @@ function effects(type, p) {
   const slot = E.slotOf(g, p, type), c = E.cardDef(g, p, type), m = E.mods(g, p.id), tl = n => ({ t: E.SLOT_TERRAIN[Math.min(5, n) - 1], l: `bis ${terrName(n)}` });
   if (type === 'kultur') return [{ i: 'feld', n: c.n + m.cultureExtra, l: 'Marker legen', plus: m.cultureExtra }, Object.assign(tl(slot + m.cultureReach + c.ease), { x: 1 })];
   if (type === 'wissen') return [{ i: 'wissen', n: slot + c.bonus + m.techExtra, l: 'Felder vorrücken', plus: c.bonus + m.techExtra }];
-  if (type === 'handel') return [{ i: 'haendler', n: c.n, l: 'Händler' }, { i: 'schritt', n: c.move + m.caravanMove, l: 'Felder weit', plus: m.caravanMove }, tl(slot), ...(c.water ? [{ i: 'welle', l: 'auch über Wasser', x: 1 }] : [])];
+  if (type === 'handel') return [{ i: 'haendler', n: c.n, l: 'Händler' }, { i: 'schritt', n: c.move + m.caravanMove, l: 'Felder weit', plus: m.caravanMove }, tl(slot), ...(c.water || E.boats(g) ? [{ i: 'welle', l: 'auch über Wasser', x: 1 }] : [])];
   if (type === 'bau') return [{ i: 'stadt', n: c.range, l: 'Felder bis zur neuen Stadt' }, Object.assign(tl(slot), { x: 1 }), { i: 'prod', n: slot + c.bonus + m.production, l: 'Produktion für ein Weltwunder', plus: c.bonus + m.production, or: 1 }];
   if (type === 'land') return [{ i: 'bezirk', n: c.n, l: c.n === 1 ? 'Bezirk anlegen' : 'Bezirke anlegen' }, Object.assign(tl(slot), { x: 1 }), { i: 'fest', n: slot + c.reinforce, l: 'Marker befestigen', plus: c.reinforce, or: 1 }];
-  if (g.x) return [{ i: 'armee', n: p.arm.length, l: p.arm.length === 1 ? 'Armee' : 'Armeen' }, { i: 'schritt', n: slot + (c.march || 0), l: 'Schritte', plus: c.march }, { i: 'kampf', n: slot + c.bonus + m.attack, l: 'Kampfwert', plus: c.bonus + m.attack }];
+  if (g.x) return [{ i: 'armee', n: p.arm.length, l: p.arm.length === 1 ? 'Armee' : 'Armeen' }, { i: 'schritt', n: slot + (c.march || 0) + E.sailor(g, p), l: E.boats(g) ? 'Schritte, auch über Wasser' : 'Schritte', plus: (c.march || 0) + E.sailor(g, p) }, { i: 'kampf', n: slot + c.bonus + m.attack, l: 'Kampfwert', plus: c.bonus + m.attack }];
   return [{ i: 'reich', n: c.attacks, l: `Angriffe, ${c.range} Felder weit`, x: 1 }, { i: 'kampf', n: slot + c.bonus + m.attack, l: 'Kampfwert', plus: c.bonus + m.attack }, { i: 'fest', n: slot + c.reinforce, l: 'Marker befestigen', plus: c.reinforce, or: 1 }];
 }
 /** Kurzwerte einer Stufe für die Stufenleiter. */
@@ -9740,7 +9902,7 @@ function renderDock() {
   const B = (label, d, cls = '', dis = false) => { acts += `<button class="btn ${cls}" data-do="${d}"${dis ? ' disabled' : ''}>${label}</button>`; };
   const tok = r ? me.tok[r.type] : 0;
   if (preview) say = 'Stelle unten die Partie zusammen.';
-  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); if (EilandFilm.lohnt(g)) B(v('u-los') + 'Zeitraffer', 'film'); }
+  else if (g.phase === 'over') { say = endText(); B('Neue Partie', 'sheet:setup', 'pri'); if (EilandFilm.lohnt(g)) B(v('u-los') + 'Zeitraffer', 'film'); }
   else if (!my) say = waitText();
   else if (g.phase === 'choose') say = 'Wähle eine Fokuskarte. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. <span class="mouse">Zeig auf eine Karte, um ihre Ziele auf der Insel zu sehen.</span></small>';
   else if (g.phase === 'token') say = `Lege ${q.n} Handelsmarker auf ${q.n === 1 ? 'eine Fokuskarte' : 'deine Fokuskarten'}. <small>${esc(q.why)}</small>`;
@@ -9751,7 +9913,7 @@ function renderDock() {
   }
   else if (g.phase === 'sage') { say = `Deine Clan-Geschichte: „${E.sageNow(g).kap.titel}“. <small>Entscheide dich, dann beginnt dein Zug.</small>`; B('Kapitel öffnen', 'sheet:sage', 'pri'); }
   else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; B('Zug beenden', 'end', 'pri'); }
-  else if (g.phase === 'over') { say = `${pname(g.winner)} gewinnt die Partie.`; B('Neue Partie', 'sheet:setup', 'pri'); }
+  else if (g.phase === 'over') { say = endText(); B('Neue Partie', 'sheet:setup', 'pri'); }
   else if (r) {
     const none = !E.hexOptions(g).length;
     const reinforce = name => {
@@ -9807,6 +9969,7 @@ function renderDock() {
   $('prompt').innerHTML = `<button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button><span class="say">${kw(say)}</span>`;
   $('acts').innerHTML = acts;
 }
+const endText = () => (g.sturm ? (g.sturm.ende === 'sieg' ? 'Ihr habt die Plünderer geschlagen.' : 'Die Plünderer behalten die Insel.') : `${pname(g.winner)} gewinnt die Partie.`);
 /** Was die anderen Geräte sehen, solange jemand anderes am Zug ist. */
 function waitText() {
   if (abgelaufen()) return `Die Zeit ist um. Die KI spielt für ${pname(E.actor(g))} weiter.`;
@@ -9856,7 +10019,7 @@ function save() {
   try { if (g.phase === 'over') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(g)); } catch (_) {}
 }
 function load() {
-  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o && o.v === 1 && o.hex && o.players ? o : null; } catch (_) { return null; }
+  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o && (o.v === 1 || o.v === 2) && o.hex && o.players ? o : null; } catch (_) { return null; }
 }
 function run(a) {
   if (preview) return;
@@ -9984,9 +10147,10 @@ function head(title, sub, badge) {
 const cardText = type => ({
   kultur: 'Lege Marker auf freie Felder neben deinen Städten oder Markern und dehne so dein Gebiet aus. Das Gelände darf höchstens so schwierig sein wie der Platz der Karte, ab Stufe III eine Stufe schwieriger. Marker auf Rohstofffeldern bringen dir den Rohstoff.',
   wissen: 'Rücke auf der Wissensscheibe vor. Auf bestimmten Feldern steigt eine deiner Fokuskarten auf eine höhere Stufe.',
-  handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.' + (g.x ? ' Mit seinem letzten Schritt kann ein Händler auch den Nebel lüften. Das bringt 1 Handelsmarker, und er bleibt davor stehen.' : ''),
+  handel: 'Schicke Händler über die Insel. Ein Freier Ort gibt 2 Handelsmarker und seine Bündniskarte, eine fremde Stadt 2 Handelsmarker und ein Handelsabkommen. Danach kehrt der Händler ins Lager zurück.' + (g.x ? ' Mit seinem letzten Schritt kann ein Händler auch den Nebel lüften. Das bringt 1 Handelsmarker, und er bleibt davor stehen.' : '') + (E.boats(g) ? ' Auf der Inselgruppe fährt er auch über Wasser.' : ''),
   bau: 'Gründe eine Stadt oder errichte ein Weltwunder. Für ein Wunder zählt: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff.',
-  wehr: g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Mit ihrem letzten Schritt kann sie den Nebel lüften. Das bringt 1 Handelsmarker.'
+  wehr: g.sturm ? (g.x ? 'Bewege deine Armeen gegen die Plünderer. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Felder deiner Verbündeten darf sie betreten. Schlägt sie Plünderer in ihrem Lager oder besetzt sie ein verlassenes, ist es zerstört. Mit ihrem letzten Schritt kann sie den Nebel lüften.' : 'Greife Plünderer oder Freie Orte an, oder befestige eigene Marker. Schlägst du Plünderer in ihrem Lager, ist es zerstört.') + (E.boats(g) && g.x ? ' Armeen fahren hier auch über Wasser.' : '')
+    : g.x ? 'Bewege deine Armeen. Jede zieht so viele Felder, wie der Platz der Karte zeigt, und startet in einer deiner Städte. Betritt sie ein Feld mit Plünderern, fremden Markern, Städten, Armeen, Freien Orten oder einer Festung, kommt es zum Kampf. Mit ihrem letzten Schritt kann sie den Nebel lüften. Das bringt 1 Handelsmarker.' + (E.boats(g) ? ' Auf der Inselgruppe fahren Armeen auch über Wasser.' : '')
     : 'Greife Plünderer, fremde Marker, Städte oder Freie Orte an, oder befestige eigene Marker. Befestigte Marker schützen sich und ihre Nachbarn.',
   land: 'Lege einen Bezirk auf ein freies Feld neben einer deiner Städte, oder befestige eigene Marker. Das Feld gehört dann dir. Jede Art baust du nur einmal. Bezirke werfen an jedem Markttag Handelsmarker ab; befestigte Marker schützen sich und ihre Nachbarn.',
 }[type]);
@@ -10061,7 +10225,7 @@ function openPlayer(pid) {
   const won = E.wondersOf(g, pid).map(wonderMini).join('');
   const dist = g.x ? distGuide(distHas(pid)) : '';
   show(`${banner(p.clan, `lore:p.${p.clan}`)}<div class="sh">${crestOf(pid, 'xl')}<div style="flex:1;min-width:0"><h2>${esc(p.name)}</h2><p class="sub">${p.name === c.name ? '' : c.name + '. '}${kw(c.text)}${g.x ? ' Sonderkarte: ' + c.unique.card.name + '.' : ''}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
-<div class="nums">${num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
+<div class="nums">${g.sturm ? num('p-camp', g.sturm.von[pid], 'Lager zerstört') : num('sieg', `${p.done.filter(Boolean).length}/${g.need || 3}`, 'Siegkarten')}${num('stadt', E.cityKeys(g, pid).length, 'Städte')}${num('erschl', E.matureCount(g, pid), 'davon erschlossen')}${num('feld', E.friendlyKeys(g, pid).length, 'Felder')}${num('haendler', p.car.length, `Händler, ${home(p.car)} im Lager`)}${g.x ? num('armee', p.arm.length, `Armeen, ${home(p.arm)} im Lager`) + num('p-fort', E.fortKeys(g, pid).length, 'Festungen') + num('nebel', p.explored, 'Gebiete entdeckt') : ''}${num('p-barb', p.kills, 'Plünderer vertrieben')}</div>
 <h3>Fokusleiste</h3><div class="mini${p.row.length > 5 ? ' six' : ''}">${p.row.map(t => cardFace(p, t)).join('')}</div>${p.gov ? `<p class="gline" style="margin-top:10px!important">${v('krone')}<span>${E.GOV[p.gov]}: ${tn(p.gov)} wirkt einen Platz stärker.</span></p>` : ''}
 <h3>Wissensscheibe</h3>${techTrack(p)}<h3>Rohstoffe</h3><div class="nums">${res}</div>${nats ? `<div class="minis" style="margin-top:8px">${nats}</div>` : ''}`
     + (dist ? `<h3>Bezirke</h3><p class="note">${E.districtKeys(g, pid).length ? `Bringen zusammen ${E.districtKeys(g, pid).reduce((n, k) => n + E.districtYield(g, k, g.hex[k].dist), 0)} Handelsmarker je Markttag.` : 'Noch keiner gebaut.'}</p>${dist}` : '') + (won ? `<h3>Weltwunder</h3><div class="minis">${won}</div>` : '') + (dip ? `<h3>Bündnisse</h3><div class="minis">${dip}</div>` : '') + sageStory(p), null, 'wide');
@@ -10218,12 +10382,13 @@ function chartAt(j) {
 function openStats() {
   if (preview) return;
   if (!g.stat) EilandStat.begin(g);
+  if (g.sturm && metric === 'sieg') metric = 'felder';
   const S = g.stat, ps = g.players;
   const line = (ic, label, val, txt = val) => { const vals = ps.map((p, i) => val(S.p[i], p)), hi = Math.max(...vals); return `<tr><th scope="row">${v(ic)}${label}</th>${ps.map((p, i) => `<td class="${hi > 0 && vals[i] === hi ? 'hi' : ''}"><b>${txt(S.p[i], p)}</b><i style="--w:${hi ? Math.round(vals[i] / hi * 100) : 0}%;--c:${col(i)}"></i></td>`).join('')}</tr>`; };
   const hd = `<thead><tr><td></td>${ps.map(p => `<th scope="col">${crestOf(p.id, 'sm')}<span>${pname(p.id)}</span></th>`).join('')}</tr></thead>`;
   const m = EilandStat.KEYS.indexOf(metric);
   show(head('Statistik', S.from > 1 ? `Aufgezeichnet ab Runde ${S.from}, jetzt Runde ${g.round}.` : `${g.phase === 'over' ? 'Die ganze Partie' : 'Die Partie bisher'}, ${plural(g.round, 'Runde', 'Runden')}.`, 'u-stat')
-    + `<div class="seg mseg" role="group" aria-label="Wert">${Object.entries(METRICS).map(([k, [n, ic]]) => `<button data-do="metric:${k}" aria-pressed="${k === metric}">${v(ic)}<span>${n}</span></button>`).join('')}</div>
+    + `<div class="seg mseg" role="group" aria-label="Wert">${Object.entries(METRICS).filter(([k]) => k !== 'sieg' || !g.sturm).map(([k, [n, ic]]) => `<button data-do="metric:${k}" aria-pressed="${k === metric}">${v(ic)}<span>${n}</span></button>`).join('')}</div>
 <p class="note" id="chround">Aktueller Stand</p>${chartHtml()}${S.rows.length < 2 ? '<p class="note">Die Kurven wachsen mit jeder Runde.</p>' : ''}
 <details class="tab"><summary>Als Tabelle zeigen</summary><div class="tw"><table class="cmp plain"><caption>${METRICS[metric][0]} je Runde</caption>${hd}<tbody>${S.rows.map(r => `<tr><th scope="row">Runde ${r.r}</th>${r.v.map(x => `<td>${x[m]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
 <h3>Kämpfe</h3><div class="tw"><table class="cmp">${hd}<tbody>${line('kampf', 'Angriffe gewonnen', s => s.won, s => `${s.won}<small>/${s.won + s.lost}</small>`)}${line('schutz', 'Angriffe abgewehrt', s => s.held, s => `${s.held}<small>/${s.held + s.fell}</small>`)}${line('p-barb', 'Plünderer vertrieben', (s, p) => p.kills)}${line('wuerfel', 'Würfelschnitt', mean, s => (s.rolls ? num1(mean(s)) : '–'))}</tbody></table></div>
@@ -10251,7 +10416,27 @@ function awards() {
   return list ? `<h3>Auszeichnungen</h3><div class="minis">${list}</div>` : '';
 }
 
+/** Ende der gemeinsamen Partie: ein Ergebnis für alle, dazu der Beitrag jedes Clans. */
+function openStormOver() {
+  const S = g.sturm, sieg = S.ende === 'sieg', why = sieg ? `Nach ${plural(g.round, 'Runde', 'Runden')} sind ${E.razed(g)} Lager zerstört.` : S.not >= S.max ? `Die Verwüstung hat ${S.max} erreicht. ${E.razed(g)} von ${S.ziel} Lagern waren zerstört.` : `Die Frist ist um. ${E.razed(g)} von ${S.ziel} Lagern waren zerstört.`;
+  const val = (ic, n, l) => `<span title="${l}">${v(ic, l)} ${n}</span>`;
+  const rows = g.players.slice().sort((a, b) => S.von[b.id] - S.von[a.id] || b.kills - a.kills).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700">${val('p-camp', S.von[p.id], 'Lager zerstört')}${val('p-barb', p.kills, 'Plünderer vertrieben')}${val('stadt', E.cityKeys(g, p.id).length, 'Städte')}${val('feld', E.friendlyKeys(g, p.id).length, 'Felder')}</span></div>`).join('');
+  show(`<div class="evhead${sieg ? '' : ' bad'}">${icon(sieg ? 'v-krone' : 'p-barb')}<div style="flex:1"><h2>${sieg ? 'Gemeinsam gewonnen' : 'Gemeinsam verloren'}</h2><p>${why}</p></div></div><div class="stack">${rows}</div>${awards()}<p class="note">Gemeinsame Partien zählen nicht für die Bestenliste.</p><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
+}
+/** Ziel, Gefahr und Frist der gemeinsamen Partie als Balken. */
+function stormBars() {
+  const S = g.sturm, bar = (ic, name, have, need, c, note) => `<div class="goal">${v(ic)}<span>${name}</span><div class="bars"><div class="bar" style="--c:${c};--w:${Math.min(100, Math.round(have / need * 100))}%"><i></i><b>${have}/${need}</b></div><small>${note}</small></div></div>`;
+  return `<div class="pc vc sturm"><div class="in">${bar('p-camp', 'Lager zerstören', E.razed(g), S.ziel, '#2f8f5b', 'Erreicht ihr das Ziel, gewinnt ihr sofort.')}${bar('p-barb', 'Verwüstung', S.not, S.max, '#d2454b', '+1 je überranntem Feld und je Überfall auf eine Hauptstadt, +2 je zerstörter Stadt. Ist der Balken voll, habt ihr verloren.')}${bar('u-uhr', 'Runde', Math.min(g.round, S.frist), S.frist, '#c98d10', `Am Ende von Runde ${S.frist} muss es geschafft sein.`)}</div></div>`;
+}
+function openStorm() {
+  const S = g.sturm;
+  show(head('Gemeinsam gegen die Plünderer', 'Alle Clans gewinnen oder verlieren zusammen.', 'p-camp') + `${stormBars()}
+<h3>So fällt ein Lager</h3><ul class="tipps"><li>Schlagt die Plünderer, während sie in ihrem Lager stehen.</li><li>Oder vertreibt sie unterwegs und besetzt danach ihr leeres Lager: mit ${g.x ? 'einer Armee, ' : ''}einem Marker oder einer Stadt.</li><li>Leere Lager füllen sich wieder, wenn „Plünderer kehren zurück“ kommt.</li></ul>
+<h3>Gut zu wissen</h3><ul class="tipps"><li>Plünderer ziehen auf das nächste Feld eines Clans zu. Befestigte Marker halten sie einmal auf${g.x ? ', und Feldern mit Armeen weichen sie aus' : ''}.</li>${g.x ? '<li>Einige Lager liegen im Nebel. Ihre Plünderer schlafen, bis ihr sie aufdeckt.</li>' : ''}<li>Clans greifen einander nicht an${g.x ? ', und Armeen dürfen durch das Gebiet der anderen' : ''}. Die Siegkarten zählen in dieser Partie nicht.</li></ul>
+<h3>Wer hat wie viele Lager zerstört?</h3><div class="minis">${g.players.map(p => `<div class="mw">${crestOf(p.id, 'sm')}<span>${pname(p.id)}<small>${S.von[p.id]} Lager, ${p.kills} Plünderer vertrieben</small></span></div>`).join('')}</div>`, null, 'wide');
+}
 function openOver() {
+  if (g.sturm) return openStormOver();
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
   show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">Neue Partie</button><button class="btn big" data-do="sheet:stats">Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">Insel ansehen</button></div>`, 'over');
@@ -10260,15 +10445,16 @@ const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders2: 'wunder', era3:
 /** Spielstand: Rangliste, nächste Ereignisse und Wege zu den Einzelheiten. */
 function openStand() {
   if (preview) return;
-  const seq = g.x ? E.EVENTS_X : E.EVENTS, a = g.phase === 'over' ? -1 : E.cur(g).id, val = (ic, n, l) => `<span title="${l}">${v(ic, l)}${n}</span>`;
-  const rows = g.players.slice().sort((x, y) => punkte(y) - punkte(x) || E.friendlyKeys(g, y.id).length - E.friendlyKeys(g, x.id).length).map(p => `<button class="strow${p.id === a ? ' on' : ''}" style="--c:${col(p.id)}" data-do="player:${p.id}">${crestOf(p.id)}<span class="snm"><b>${pname(p.id)}</b>${p.id === a ? '<small>ist am Zug</small>' : ''}</span><span class="scd" role="img" aria-label="${punkte(p)} von ${g.need} Siegkarten">${Array.from({ length: g.need }, (_, i) => `<i class="${i < punkte(p) ? 'ok' : ''}"></i>`).join('')}<b>${punkte(p)}/${g.need}</b></span><span class="svl">${val('stadt', E.cityKeys(g, p.id).length, 'Städte')}${val('feld', E.friendlyKeys(g, p.id).length, 'Felder')}${val('wunder', E.wondersOf(g, p.id).length, 'Weltwunder')}${val('wissen', p.tech, 'Feld auf der Wissensscheibe')}</span></button>`).join('');
-  const evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]).map((e, i) => `<li class="${i ? '' : 'nx'}">${icon(EV_ICON[e])}<span><small>${i ? `Ende von Runde ${g.round + i}` : 'Am Ende dieser Runde'}</small><b>${E.EVENT_NAME[e]}</b>${GLOSS['ev_' + e][2].replace('Ereignis am Rundenende: ', '')}</span></li>`).join('');
-  show(head(`Runde ${g.round}`, `Wer am Rundenende ${g.need} Siegkarten erfüllt hat, gewinnt.`, 'v-sieg') + `<div class="stack">${rows}</div><h3>Ereignisse am Rundenende</h3><ol class="evl">${evs}</ol>
-<div class="btns two" style="margin-top:14px"><button class="btn pri big" data-do="sheet:victory">Ziele ansehen</button><button class="btn big" data-do="sheet:stats">Statistik</button></div>`);
+  const seq = E.events(g), a = g.phase === 'over' ? -1 : E.cur(g).id, val = (ic, n, l) => `<span title="${l}">${v(ic, l)}${n}</span>`;
+  const rows = g.players.slice().sort((x, y) => (g.sturm ? g.sturm.von[y.id] - g.sturm.von[x.id] : punkte(y) - punkte(x)) || E.friendlyKeys(g, y.id).length - E.friendlyKeys(g, x.id).length).map(p => `<button class="strow${p.id === a ? ' on' : ''}" style="--c:${col(p.id)}" data-do="player:${p.id}">${crestOf(p.id)}<span class="snm"><b>${pname(p.id)}</b>${p.id === a ? '<small>ist am Zug</small>' : ''}</span>${g.sturm ? `<span class="scd">${v('p-camp', 'Lager zerstört')}<b>${g.sturm.von[p.id]}</b></span>` : `<span class="scd" role="img" aria-label="${punkte(p)} von ${g.need} Siegkarten">${Array.from({ length: g.need }, (_, i) => `<i class="${i < punkte(p) ? 'ok' : ''}"></i>`).join('')}<b>${punkte(p)}/${g.need}</b></span>`}<span class="svl">${val('stadt', E.cityKeys(g, p.id).length, 'Städte')}${val('feld', E.friendlyKeys(g, p.id).length, 'Felder')}${val('wunder', E.wondersOf(g, p.id).length, 'Weltwunder')}${val('wissen', p.tech, 'Feld auf der Wissensscheibe')}</span></button>`).join('');
+  const evs = Array.from({ length: 4 }, (_, i) => seq[(g.ev + i) % seq.length]).map((e, i) => `<li class="${i ? '' : 'nx'}">${icon(EV_ICON[e])}<span><small>${i ? `Ende von Runde ${g.round + i}` : 'Am Ende dieser Runde'}</small><b>${E.EVENT_NAME[e]}</b>${g.sturm && e === 'zug' ? 'Alle Plünderer ziehen ein Feld auf das nächste Gebiet zu und überrennen Unbefestigtes.' : GLOSS['ev_' + e][2].replace('Ereignis am Rundenende: ', '')}</span></li>`).join('');
+  show(head(`Runde ${g.round}`, g.sturm ? 'Alle Clans gewinnen oder verlieren zusammen.' : `Wer am Rundenende ${g.need} Siegkarten erfüllt hat, gewinnt.`, g.sturm ? 'p-camp' : 'v-sieg') + (g.sturm ? stormBars() : '') + `<div class="stack">${rows}</div><h3>Ereignisse am Rundenende</h3><ol class="evl">${evs}</ol>
+<div class="btns two" style="margin-top:14px"><button class="btn pri big" data-do="sheet:victory">${g.sturm ? 'So gewinnt ihr' : 'Ziele ansehen'}</button><button class="btn big" data-do="sheet:stats">Statistik</button></div>`);
 }
 const SHEETS = {
   stand: openStand,
   victory() {
+    if (g.sturm) return openStorm();
     const cards = g.victory.map((vi, i) => {
       const V = E.VICTORY[vi], done = g.players.filter(p => p.done[i]);
       return `<div class="pc vc"><div class="top"><h3>${V.name}</h3>${done.map(p => crestOf(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map(a => `<div class="goal">${v(AG_ICON[a] || 'sieg')}<span>${E.agendaText(g, a)}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
@@ -10311,6 +10497,8 @@ const SHEETS = {
     show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
 <h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
 <h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p><p>Vor der Partie wählst du ihre Länge: kurz, normal oder lang. Sie ändert nur, wie schwer die Ziele sind, zum Beispiel 4, 5 oder 7 Städte. Mit drei Clans dauert eine Partie etwa 8, 14 oder 23 Runden.</p>
+<h3>Inselformen</h3><p>Vor der Partie wählst du die Insel. Die Regeln bleiben gleich, mit einer Ausnahme.</p><ul>${Object.values(E.FORMEN).map(f => `<li><b>${f.name}:</b> ${f.text}</li>`).join('')}</ul><p>Auf der Inselgruppe zählt jedes Wasserfeld als ein Schritt. Niemand bleibt auf dem Wasser stehen, und von dort lüftet niemand den Nebel. Neue Städte dürfen am anderen Ufer liegen, wenn die Reichweite genügt. Plünderer rudern über ein einzelnes Wasserfeld. Weil hier alle Boote haben, ziehen Armeen von Haus Morgenflut 1 Feld weiter.</p>
+<h3>Gemeinsam gegen die Plünderer</h3><p>In diesem Szenario spielen alle Clans zusammen, auch die der KI. Ihr gewinnt sofort, wenn genug Lager zerstört sind. Ein Lager fällt, wenn ihr seine Plünderer dort schlagt oder es nach ihrer Vertreibung besetzt: mit einer Armee, einem Marker oder einer Stadt.</p><p>Ihr verliert, wenn die Frist abläuft oder die Verwüstung ihre Grenze erreicht. Sie steigt um 1 je überranntem Feld und je Überfall auf eine Hauptstadt und um 2 je zerstörter Stadt. Plünderer ziehen hier gezielt auf euer nächstes Feld zu, und sie ziehen öfter. Clans greifen einander nicht an. Siegkarten und Bestenliste zählen nicht. Die Partielänge bestimmt, wie viele Lager fallen müssen und wie viel Zeit ihr habt.</p>
 <h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
@@ -10351,8 +10539,28 @@ function syncSetup() {
 const tabsHtml = () => `<div class="seg tabs" role="group" aria-label="Spielart"><button data-do="tab:local" aria-pressed="${tab === 'local'}">Solo / ein Gerät</button><button data-do="tab:online" aria-pressed="${tab === 'online'}">Online</button></div>`;
 const xToggle = () => `<label class="tog"><input type="checkbox" id="xon"${setup.x ? ' checked' : ''}><span><b>Mit Erweiterung Neuland</b><small>Armeen, Nebel und Festungen, Bezirke, Regierungsformen, bis zu 5 Clans. Ohne Haken läuft das Grundspiel.</small></span></label>`;
 const sageToggle = () => `<label class="tog"><input type="checkbox" id="son"${setup.sagen ? ' checked' : ''}><span><b>Mit Clan-Geschichten</b><small>Dreimal in der Partie erlebt jeder Clan ein Kapitel seiner eigenen Geschichte und entscheidet, wie es weitergeht.</small></span></label>`;
+const LEN_STURM = { 1: 'Weniger Lager, etwa 10 Runden.', 2: 'Etwa 13 Runden.', 3: 'Mehr Lager, etwa 17 Runden.' };
+const lenText = () => (setup.sturm ? LEN_STURM : LEN_TEXT)[setup.len];
+/** Kleine Karten zur Auswahl der Inselform, gezeichnet aus echten Karten der Engine. */
+const formBild = {};
+function formSvg(f) {
+  if (formBild[f]) return formBild[f];
+  const m = E.newGame({ seed: 7, form: f, players: [{ clan: 'morgenflut' }, { clan: 'sturmwacht' }, { clan: 'kornmark' }] }), farbe = {}, R = m.R + .6;
+  let orte = '';
+  for (const k in m.hex) {
+    const h = m.hex[k], x = (h.q + h.r / 2) * 1.732, y = h.r * 1.5;
+    if (h.city) orte += `<circle cx="${x.toFixed(2)}" cy="${y}" r="1.050" fill="${col0(m.players[h.city.o].clan)}" stroke="#081c23" stroke-width=".45"/>`;
+    if (h.t === 'wasser') continue;
+    farbe[h.t] = (farbe[h.t] || '') + 'M' + [[0, -1], [.87, -.5], [.87, .5], [0, 1], [-.87, .5], [-.87, -.5]].map(([a, b]) => `${(x + a).toFixed(2)} ${(y + b).toFixed(2)}`).join('L') + 'Z';
+  }
+  return (formBild[f] = `<svg viewBox="${-R * 1.732} ${-R * 1.5} ${R * 3.464} ${R * 3}" aria-hidden="true">${Object.entries(farbe).map(([t, d]) => `<path d="${d}" fill="${TCOL[t]}"/>`).join('')}${orte}</svg>`);
+}
+const col0 = c => E.CLANS[c].color;
+const formHtml = () => `<h3>Welche Insel?</h3><div class="formen" role="group" aria-label="Inselform">${Object.entries(E.FORMEN).map(([f, d]) => `<button data-do="form:${f}" aria-pressed="${setup.form === f}">${formSvg(f)}<b>${d.name}</b></button>`).join('')}</div><p class="note" id="formtext">${E.FORMEN[setup.form].text}</p>`;
+const ZIEL = [['Wettstreit', 'Wer zuerst genug Siegkarten erfüllt, gewinnt.', 'v-sieg'], ['Gemeinsam', 'Alle Clans zusammen gegen die Plünderer. Zerstört ihre Lager, bevor die Insel verwüstet ist.', 'p-camp']];
+const zielHtml = () => `<h3>Worum geht es?</h3><div class="ziele" role="group" aria-label="Szenario">${ZIEL.map(([n, t, ic], i) => `<button data-do="sturm:${i}" aria-pressed="${setup.sturm === !!i}">${icon(ic)}<span><b>${n}</b><small>${t}</small></span></button>`).join('')}</div>`;
 const LEN_TEXT = { 1: 'Leichtere Ziele, etwa 8 Runden.', 2: 'Etwa 14 Runden.', 3: 'Schwerere Ziele, etwa 23 Runden.' };      // Mittelwerte aus Partien mit drei KI-Clans
-const lenSeg = () => `<div class="newrow"><span>Partielänge<small id="lentext">${LEN_TEXT[setup.len]}</small></span><div class="seg" role="group" aria-label="Partielänge">${Object.entries(E.LENGTHS).map(([n, t]) => `<button data-do="laenge:${n}" aria-pressed="${setup.len === +n}">${t}</button>`).join('')}</div></div>`;
+const lenSeg = () => `<div class="newrow"><span>Partielänge<small id="lentext">${lenText()}</small></span><div class="seg" role="group" aria-label="Partielänge">${Object.entries(E.LENGTHS).map(([n, t]) => `<button data-do="laenge:${n}" aria-pressed="${setup.len === +n}">${t}</button>`).join('')}</div></div>`;
 const countSeg = () => `<div class="seg" role="group" aria-label="Spielerzahl">${(setup.x ? [2, 3, 4, 5] : [2, 3, 4]).map(n => `<button data-do="count:${n}" aria-pressed="${n === setup.n}">${n}</button>`).join('')}</div>`;
 const uhrToggle = () => `<label class="tog"><input type="checkbox" id="uon"${setup.uhr ? ' checked' : ''}><span><b>Mit Zug-Countdown</b><small>Wer nicht rechtzeitig fertig wird, für den spielt die KI den Zug zu Ende. Ohne Haken wartet die Partie beliebig lange.</small></span></label>${setup.uhr ? `<div class="newrow"><span>Minuten je Zug</span><div class="seg" role="group" aria-label="Minuten je Zug">${EilandTische.FRISTEN.map(f => `<button data-do="frist:${f}" aria-pressed="${f === setup.frist}">${f / 60}</button>`).join('')}</div></div>` : ''}`;
 /** Eine Spielerzeile im Startdialog: Name, Wappenwahl, Clanvorteile. */
@@ -10375,7 +10583,8 @@ function openSetup() {
   const running = !preview && g.phase !== 'over';
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
   show(`<h2 class="hero">Ei<span>l</span>and</h2><p class="lead">Besiedelt gemeinsam eine unbekannte Insel.</p>${lehreTop()}${gallery()}${tabsHtml()}
-${xToggle()}${sageToggle()}${lenSeg()}
+${formHtml()}${zielHtml()}
+<h3>Was gehört dazu?</h3>${xToggle()}${sageToggle()}${lenSeg()}
 <h3>Wie viele spielen?</h3>${countSeg()}
 <h3>Wer tritt an?</h3><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="start">Insel besiedeln</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button>${lehreUnten()}${running ? '<button class="btn big" data-do="back">Zurück zur laufenden Partie</button>' : ''}</div>`, 'setup');
@@ -10392,7 +10601,7 @@ function gameCard(t, own) {
   const enterable = free && !own && net.be.canWrite;
   const label = here ? (lobby ? 'Zum Tisch' : 'Weiterspielen') : enterable ? (lobby ? 'Mitspielen' : 'Einsteigen') : lobby ? 'Ansehen' : 'Zuschauen';
   const info = lobby ? (free ? `${plural(free, 'Platz', 'Plätze')} frei` : 'voll besetzt, startet gleich') : `Runde ${t.round || 1}${free ? `, ${plural(free, 'Platz', 'Plätze')} frei` : ''}`;
-  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${E.lenOf(t) !== 2 ? `<span class="tag">${E.LENGTHS[t.len]}</span>` : ''}${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
+  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${t.sturm ? `<span class="tag">${icon('p-camp')}Gemeinsam</span>` : ''}${t.form ? `<span class="tag">${E.FORMEN[t.form].name}</span>` : ''}${E.lenOf(t) !== 2 ? `<span class="tag">${E.LENGTHS[t.len]}</span>` : ''}${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
 }
 function tablesHtml() {
   if (!net.tables) return '<p class="note">Spiele werden geladen …</p>';
@@ -10410,7 +10619,7 @@ function meHtml() {
   return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">Abmelden</button>'}</div>`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
-  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}${lenSeg()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
+  : `<h3>Neuen Tisch eröffnen</h3>${xToggle()}${uhrToggle()}${formHtml()}${zielHtml()}${lenSeg()}<div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">Tisch eröffnen</button></div>`);
 function lobbyHtml() {
   const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
   const rows = m.seats.map((s, i) => {
@@ -10421,7 +10630,7 @@ function lobbyHtml() {
     return `<div class="seat" style="--c:${c.color}"><div class="pn"><b>${esc(s.name)}</b>${me ? ' <small>(du)</small>' : ''}${s.uid === m.host ? ' <small>leitet den Tisch</small>' : ''}</div>${pick}<small>${c.text}</small></div>`;
   }).join('');
   const start = host ? `<button class="btn pri big" data-do="startOnline"${taken.length < 2 ? ' disabled' : ''}>${taken.length < 2 ? 'Es fehlt noch ein Mitspieler oder eine KI' : `Partie mit ${taken.length} Clans starten`}</button>` : `<p class="note">${seated ? 'Wer den Tisch leitet, startet die Partie.' : 'Du siehst diesem Tisch zu.'}</p>`;
-  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}, Partielänge ${E.LENGTHS[E.lenOf(m)].toLowerCase()}, ${m.frist ? 'Countdown: ' + fristText(m.frist) : 'ohne Countdown'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
+  return `<h3>Tisch ${m.code}</h3><p class="note">${m.x ? 'Mit Erweiterung Neuland' : 'Grundspiel'}, ${E.FORMEN[m.form || 'insel'].name}, ${m.sturm ? 'gemeinsam gegen die Plünderer' : 'Wettstreit'}, Partielänge ${E.LENGTHS[E.lenOf(m)].toLowerCase()}, ${m.frist ? 'Countdown: ' + fristText(m.frist) : 'ohne Countdown'}. Deine Mitspieler öffnen dieselbe Seite und finden den Tisch in der Liste der offenen Tische.</p><div class="stack">${rows}</div>
 <div class="btns" style="margin-top:12px">${start}<button class="btn big" data-do="leave">Zur Spieleliste</button>${seated ? '<button class="btn big" data-do="quit">Platz aufgeben</button>' : ''}${host && taken.length > 1 ? '<button class="btn big" data-do="dissolve">Tisch auflösen</button>' : ''}</div>`;
 }
 function openOnline() {
@@ -10592,7 +10801,7 @@ const tableOps = {
     });
   },
   logout() { return guard(async () => { await net.be.logout(); openSetup(); }); },
-  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0, len: setup.len })).code); }); },
+  create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0, len: setup.len, form: setup.form, sturm: setup.sturm })).code); }); },
   watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
   join(code) {
     if (!N.CODE.test(code) || !net.be) return;
@@ -10610,7 +10819,7 @@ const tableOps = {
     return guard(async () => {
       const m = net.meta, taken = m ? m.seats.filter(Boolean) : [];
       if (taken.length < 2) return;
-      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x, len: m.len, sagen: true });
+      const ng = E.newGame({ players: taken.map(s => ({ clan: s.clan, name: s.name })), x: m.x, len: m.len, form: m.form, sturm: m.sturm === true, sagen: true });
       await net.be.act(net.code, { t: 'start', rev: m.rev, state: { s: N.pack(ng), rev: net.srev + 1, by: N.cid } });
     });
   },
@@ -10639,7 +10848,7 @@ const geraet = () => { try { const o = JSON.parse(store.get(HALLE) || '[]'); ret
 const listenName = (p, allein) => (p.name !== E.CLANS[p.clan].name ? p.name : allein ? store.get('eiland.name') || 'Du' : p.name);
 /** Trägt eine beendete Partie an diesem Gerät ein, genau einmal. */
 function verbucheHier() {
-  if (preview || net.code || g.phase !== 'over' || g.ruhm || g.tut) return;
+  if (preview || net.code || g.phase !== 'over' || g.ruhm || g.tut || g.sturm) return;      // gemeinsame Partien haben keinen einzelnen Sieger und zählen nicht
   const leute = g.players.filter(p => !kiOf(p.id)), list = geraet(), da = new Set();
   g.ruhm = [];
   for (const p of leute) {
@@ -10754,7 +10963,7 @@ function openWer(i) {
 function startGame() {
   syncSetup();
   const players = setup.p.slice(0, setup.n).map(pl => ({ clan: pl.clan, name: pl.name.trim() || E.CLANS[pl.clan].name }));
-  beginGame({ players, x: setup.x, len: setup.len, sagen: setup.sagen }, setup.p.map(pl => pl.ki));
+  beginGame({ players, x: setup.x, len: setup.len, form: setup.form, sturm: setup.sturm, sagen: setup.sagen }, setup.p.map(pl => pl.ki));
 }
 /** Startet eine Partie an diesem Gerät. kis: KI-Stufe je Platz, tut: Stand der Einführung. */
 function beginGame(cfg, kis, tut) {
@@ -10765,8 +10974,11 @@ function beginGame(cfg, kis, tut) {
   if (tut) g.tut = tut;
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
   EilandTon.merke(g); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
+  if (g.sturm && $('sheet').hidden) openStorm();
 }
 
+/** Markiert in einer Auswahl den gewählten Knopf. */
+const gedrueckt = (name, wert) => document.querySelectorAll(`#panel [data-do^="${name}:"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.do === name + ':' + wert));
 const DO = {
   card: openCard,
   play(t) { hide(); run({ t: 'play', card: t }); },
@@ -10804,10 +11016,16 @@ const DO = {
   flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },
   zoom(d) { if (brett) return brett.zoom(+d > 0 ? 1.3 : 1 / 1.3); const b = svg.getBoundingClientRect(); zoomAt(+d > 0 ? 1.3 : 1 / 1.3, b.width / 2, b.height / 2); },
   fit, fitclose() { hide(); fit(); },
+  form(f) {
+    setup.form = E.FORMEN[f] ? f : 'insel'; gedrueckt('form', setup.form);
+    $('formtext').textContent = E.FORMEN[setup.form].text;
+    if (preview) { g = previewGame(setup.form); render(); fit(); }      // die Insel hinter dem Dialog zeigt die Wahl
+  },
+  sturm(i) { setup.sturm = i === '1'; gedrueckt('sturm', i); $('lentext').textContent = lenText(); },
   laenge(n) {
     setup.len = +n;
-    document.querySelectorAll('#panel [data-do^="laenge:"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.do === 'laenge:' + n));
-    $('lentext').textContent = LEN_TEXT[setup.len];
+    gedrueckt('laenge', n);
+    $('lentext').textContent = lenText();
   },
   frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
@@ -10836,7 +11054,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 
 // ---------- Start ----------
 function start(data) {
   const code = (data && data.table) || store.get('eiland.table');
-  const s = (data && data.g && data.g.v === 1 ? data.g : null) || (code ? null : load());
+  const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : load());
   if (s) {
     g = s; preview = false;
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };

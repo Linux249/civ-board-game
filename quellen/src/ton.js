@@ -127,7 +127,7 @@ function spiele(liste, vol = 1) {
 /** Der hörbare Teil eines Spielstands, klein genug für jeden Zug. */
 function bild(g, E) {
   const b = { runde: g.round, karte: g.res ? `${g.round}.${g.turn}.${g.res.type}` : '', kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, felder: 0, waelle: 0, bezirke: 0, staedte: 0, wunder: 0, nebel: 0,
-    marker: 0, stufen: 0, tech: g.players.map(p => p.tech).join(), ziele: g.players.map(p => p.done.filter(Boolean).length), reich: g.players.map(p => p.gov).join(), haendler: g.players.map(p => p.car.slice()), armeen: g.players.map(p => (p.arm || []).slice()), ende: g.phase === 'over', wer: E.actor(g) };
+    marker: 0, stufen: 0, tech: g.players.map(p => p.tech).join(), ziele: g.sturm ? g.sturm.von.slice() : g.players.map(p => p.done.filter(Boolean).length), reich: g.players.map(p => p.gov).join(), haendler: g.players.map(p => p.car.slice()), armeen: g.players.map(p => (p.arm || []).slice()), ende: g.phase === 'over', wer: E.actor(g) };
   for (const k in g.hex) { const h = g.hex[k]; if (h.owner != null) b.felder++; if (h.rf) b.waelle++; if (h.dist) b.bezirke++; if (h.city) { b.staedte++; if (h.city.w) b.wunder++; } if (h.fog) b.nebel++; }
   for (const p of g.players) for (const t of g.types) { b.marker += p.tok[t]; b.stufen += p.lvl[t]; }
   const c = g.res && g.res.combat;
@@ -160,7 +160,7 @@ function vergleich(a, b, g, meins) {
   if (b.reich !== a.reich) l.push('krone');
   if (ereignis) { l.push(EV[g.eventLog.ev] || 'markt'); if (b.staedte < a.staedte) l.push('einsturz'); }
   else if (b.marker > a.marker) l.push('muenzen');
-  if (b.ende && !a.ende) l.push(meins(g.winner) ? 'triumph' : 'abgesang');
+  if (b.ende && !a.ende) l.push((g.sturm ? g.sturm.ende === 'sieg' : meins(g.winner)) ? 'triumph' : 'abgesang');
   else {
     if (b.ziele.some((n, i) => n > a.ziele[i])) l.push('ziel');
     if (b.wer !== a.wer && meins(b.wer) && !meins(a.wer)) l.push('dran');

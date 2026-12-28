@@ -6,6 +6,7 @@
    Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
                    frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
                    len: Partielänge 1 kurz, 2 normal (auch fehlend), 3 lang; wirkt nur auf die Siegziele,
+                   form: Inselform, fehlt bei der gewohnten Insel; sturm: true, wenn alle gemeinsam gegen die Plünderer spielen,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
    Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
@@ -13,6 +14,7 @@ const EilandTische = (() => {
 'use strict';
 const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
+const FORMEN = ['insel', 'inseln', 'lagune', 'fjorde'];
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
@@ -85,13 +87,14 @@ function assertFree(metas, user, except) {
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
 function create(code, opt, user, now) {
-  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2;
+  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2, form = (opt && opt.form) || 'insel';
   if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
   if (frist && !FRISTEN.includes(frist)) fail('eingabe', 'Diese Bedenkzeit gibt es nicht.');
   if (![1, 2, 3].includes(len)) fail('eingabe', 'Diese Partielänge gibt es nicht.');
+  if (!FORMEN.includes(form)) fail('eingabe', 'Diese Inselform gibt es nicht.');
   const seats = Array(n).fill(null);
   seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
-  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len, ...(form !== 'insel' ? { form } : {}), ...(opt && opt.sturm === true ? { sturm: true } : {}) };
 }
 
 // ---------- Bedenkzeit ----------
@@ -368,6 +371,6 @@ function route(db, { method, parts, body, token, now, probe }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { CODE, CLANS, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { CODE, CLANS, FORMEN, FREI, KI, FRISTEN, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

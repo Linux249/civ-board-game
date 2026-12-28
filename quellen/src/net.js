@@ -6,7 +6,7 @@
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server) }
+                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -45,7 +45,7 @@ const fail = m => { throw new Error('Spielstand unlesbar (' + m + ')'); };
 
 function unpack(s) {
   const o = JSON.parse(s);
-  if (!o || o.v !== 1 || !o.hex || typeof o.hex !== 'object' || !Array.isArray(o.players)) fail('Form');
+  if (!o || (o.v !== 1 && o.v !== 2) || !o.hex || typeof o.hex !== 'object' || !Array.isArray(o.players)) fail('Form');
   const n = o.players.length; if (n < 2 || n > 5) fail('Spielerzahl');
   const x = o.x === true, types = x ? E.X_TYPES : E.TYPES;
   const pid = v => int(v, 0, n - 1, null);
@@ -65,7 +65,7 @@ function unpack(s) {
   towns.forEach((t, i) => { if (t.k) { hex[t.k].town = i; hex[t.k].owner = null; } });
   const nats = arr(o.nats).slice(0, 10).map(t => ({ def: int(t && t.def, 0, E.NATURALS.length - 1, 0), k: hk(t && t.k), holder: null }));
   nats.forEach((t, i) => { if (t.k) { hex[t.k].nat = i; t.holder = hex[t.k].owner; } });
-  const barbs = arr(o.barbs).slice(0, 20).map((b, i) => ({ id: i, home: hk(b && b.home), pos: hk(b && b.pos) })).filter(b => b.home);
+  const barbs = arr(o.barbs).slice(0, 20).map((b, i) => ({ id: i, home: hk(b && b.home), pos: hk(b && b.pos), ...(o.sturm && b && int(b.tot, 1, n, 0) ? { tot: b.tot } : {}) })).filter(b => b.home);
   const usedClans = new Set();
   const players = o.players.map((p, i) => {
     p = p || {};
@@ -130,6 +130,12 @@ function unpack(s) {
     eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
+  if (o.v === 2) {
+    g.v = 2;
+    if (E.FORMEN[o.form] && o.form !== 'insel') g.form = o.form;
+    const s = o.sturm;
+    if (s) g.sturm = { ziel: int(s.ziel, 1, 20, 4), frist: int(s.frist, 1, 99, 14), not: int(s.not, 0, 999, 0), max: int(s.max, 1, 99, 11), von: players.map((_, i) => barbs.filter(b => b.tot === i + 1).length), ende: ['sieg', 'niederlage'].includes(s.ende) ? s.ende : null };
+  }
   if (o.sagen === true) {
     const l = o.sageLog, own = l && pid(l.pid) != null ? players[l.pid] : null;
     g.sagen = true;
@@ -137,7 +143,7 @@ function unpack(s) {
   }
   // Der Zustand muss in sich schlüssig sein, sonst läuft die Engine ins Leere.
   if (phase === 'resolve' && !res) fail('Abwicklung');
-  if (phase === 'over' && g.winner == null) fail('Sieger');
+  if (phase === 'over' && g.winner == null && !(g.sturm && g.sturm.ende)) fail('Sieger');
   if (['token', 'upgrade', 'gov', 'sage'].includes(phase) && (!queue[0] || queue[0].k !== phase)) fail('Warteschlange');
   if (res && res.combat && res.combat.stage === 'def' && res.combat.def == null) fail('Kampf');
   if (res && armyModeBad(res, players[g.turn])) fail('Armeen');
@@ -166,7 +172,7 @@ function cleanMeta(m) {
     return ki ? Object.assign(seat, { ki }) : seat;
   });
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
-    len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
+    ...(T.FORMEN.includes(m.form) && m.form !== 'insel' ? { form: m.form } : {}), ...(m.sturm === true ? { sturm: true } : {}), len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;

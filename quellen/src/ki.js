@@ -25,6 +25,7 @@ function clone(g) {
     natUsed: p.natUsed.slice(), car: p.car.slice(), towns: p.towns.slice(), pacts: p.pacts.slice(), done: p.done.slice(), arm: p.arm && p.arm.slice() }));
   c.towns = g.towns.map(t => Object.assign({}, t)); c.nats = g.nats.map(t => Object.assign({}, t)); c.barbs = g.barbs.map(b => Object.assign({}, b));
   c.market = {}; for (const m in g.market) c.market[m] = g.market[m].slice();
+  if (g.sturm) c.sturm = Object.assign({}, g.sturm, { von: g.sturm.von.slice() });
   c.disc = Object.assign({}, g.disc); c.queue = g.queue.map(q => Object.assign({}, q)); c.log = [];
   if (g.res) { c.res = Object.assign({}, g.res); if (g.res.moved) c.res.moved = g.res.moved.slice(); if (g.res.mp) c.res.mp = g.res.mp.slice(); if (g.res.combat) c.res.combat = Object.assign({}, g.res.combat); }
   return c;
@@ -105,9 +106,21 @@ function victoryScore(g, p, a) {
   if (done >= g.need) s += 400;
   return s;
 }
+/** Gemeinsame Partie: Was dem ganzen Bund nützt, zählt für jeden Clan gleich. */
+function stormScore(g) {
+  const S = g.sturm, left = Math.max(1, S.ziel - E.razed(g)), own = Object.keys(g.hex).filter(k => g.hex[k].owner != null || g.hex[k].city);
+  let v = 110 * E.razed(g) - S.not * (5 + 10 * S.not / S.max);
+  const lairs = [];
+  for (const b of g.barbs) {
+    if (b.tot || g.hex[b.home].fog) continue;
+    lairs.push((b.pos == null ? 22 : 0) + 14 / (1 + Math.min(...own.map(k => E.dist(k, b.home)))));      // ein leeres Lager, an das unser Gebiet heranreicht, ist halb gewonnen
+  }
+  return v + lairs.sort((a, b) => b - a).slice(0, left).reduce((a, b) => a + b, 0);
+}
 /** Welche Ziele auf den ausliegenden Siegkarten für diesen Spieler noch offen sind. */
 function wanted(g, p) {
   const w = new Set();
+  if (g.sturm) return w;      // die Siegkarten zählen dann nicht
   g.victory.forEach((vi, i) => { if (!p.done[i] || E.VICTORY[vi].keep) for (const a of E.VICTORY[vi].ag) w.add(a); });
   return w;
 }
@@ -123,12 +136,26 @@ function weights(g, p) {
   if (has('cities5')) o.bau += 0.2;
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
   if (has('dist4', 'rich2')) o.land += 0.5;
+  if (g.sturm) { o.wehr += 0.7; o.kultur += 0.2; }
   if (g.x) o.wehr += 0.1;
   if (maxed && (weise || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
   return o;
 }
+/** Ziele in der gemeinsamen Partie: Plünderer, verlassene Lager und, solange sichtbare Lager nicht reichen, der Nebel. */
+function lairTargets(g) {
+  const out = []; let seen = 0;
+  for (const b of g.barbs) {
+    if (b.tot) continue;
+    if (!g.hex[b.home].fog) { seen++; if (b.pos == null) out.push([b.home, 11]); }
+    if (b.pos != null && !g.hex[b.pos].fog) out.push([b.pos, b.pos === b.home ? 10 : 8]);
+  }
+  const hidden = seen < g.sturm.ziel - E.razed(g);
+  for (const k in g.hex) { const h = g.hex[k]; if (h.fog && h.reg != null) out.push([k, hidden ? 7 : 1.5]); }
+  return out;
+}
 /** Lohnende Ziele für Armeen, mit Gewicht. Nebelfelder zählen nur als „unbekannt“. */
 function armyTargets(g, pid, w) {
+  if (g.sturm) return lairTargets(g);
   const out = [], p = g.players[pid], has = (...a) => a.some(x => w.has(x));
   const rush = p.done.filter(Boolean).length >= g.need - 1 ? 3 : 1;      // kurz vor dem Sieg zählt nur noch das letzte Ziel
   for (const k in g.hex) {
@@ -144,13 +171,13 @@ function armyTargets(g, pid, w) {
 function near(k, targets) { let m = 0; for (const [t, v] of targets) { const x = v / (1.5 + E.dist(k, t)); if (x > m) m = x; } return m; }
 
 function value(g, pid) {
-  if (g.winner != null) return g.winner === pid ? 1e5 : -1e5;
+  if (g.winner != null || (g.sturm && g.sturm.ende)) return E.won(g, pid) ? 1e5 : -1e5;
   const s = survey(g), p = g.players[pid], a = s[pid], w = wanted(g, p), wt = weights(g, p), late = Math.max(0.3, 1 - Math.max(0, g.round - 12) / 30);
   const maxed = E.T(g).every(t => p.lvl[t] >= 4);
   for (const x of g.players) s[x.id].ripe = s[x.id].cities.map(k => ripe(g, k)).sort((y, z) => z - y);
-  let v = victoryScore(g, p, a);
+  let v = g.sturm ? stormScore(g) : victoryScore(g, p, a);
   let foe = 0;
-  for (const x of g.players) if (x.id !== pid) foe = Math.max(foe, victoryScore(g, x, s[x.id]) + s[x.id].land * 0.8 + s[x.id].cities.length * 4);
+  if (!g.sturm) for (const x of g.players) if (x.id !== pid) foe = Math.max(foe, victoryScore(g, x, s[x.id]) + s[x.id].land * 0.8 + s[x.id].cities.length * 4);
   v -= 0.35 * foe;
   v += a.land * 0.9 + a.cities.length * 6 + a.wonders.length * 5 + a.nats * 3 + a.yield * (g.x ? 1.6 : 0) + a.lords * 4;
   for (const r of a.ripe) v += r * 4 + (r === 1 ? 3 : 0);

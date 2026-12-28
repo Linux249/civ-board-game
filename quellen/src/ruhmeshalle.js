@@ -8,7 +8,7 @@ const geraet = () => { try { const o = JSON.parse(store.get(HALLE) || '[]'); ret
 const listenName = (p, allein) => (p.name !== E.CLANS[p.clan].name ? p.name : allein ? store.get('eiland.name') || 'Du' : p.name);
 /** Trägt eine beendete Partie an diesem Gerät ein, genau einmal. */
 function verbucheHier() {
-  if (preview || net.code || g.phase !== 'over' || g.ruhm || g.tut) return;
+  if (preview || net.code || g.phase !== 'over' || g.ruhm || g.tut || g.sturm) return;      // gemeinsame Partien haben keinen einzelnen Sieger und zählen nicht
   const leute = g.players.filter(p => !kiOf(p.id)), list = geraet(), da = new Set();
   g.ruhm = [];
   for (const p of leute) {

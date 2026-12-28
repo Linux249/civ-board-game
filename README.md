@@ -9,6 +9,9 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   Kein Framework, kein Build-Werkzeug; für das Brett ist three.js eingebettet, und nur zwei Google-Schriften werden nachgeladen.
 - **Regel-Engine** (`quellen/src/engine.js`): ohne DOM. Der Spielzustand ist ein JSON-Objekt, jede Aktion
   ein kleines JSON-Objekt, der Zufall läuft über einen Seed im Zustand.
+- **Inselformen und gemeinsame Partie**: `newGame({ form, sturm })`. Die Formen stehen in `FORMEN` in der Engine, ihre Wasserfelder rechnet `sounds()`;
+  neue Formen auch in `FORMEN` in `tische.js` eintragen. Mit `sturm: true` spielen alle gegen die Plünderer: Stand und Ziel liegen in `g.sturm`, `g.winner` bleibt leer
+  (`Eiland.won(g, platz)` fragt nach dem Sieg), und die Partie zählt nicht für die Bestenliste. Solche Spielstände tragen `v: 2`.
 - **Tischregeln** (`quellen/src/tische.js`): Konten, Plätze, eine Partie pro Person. Dieselbe Datei läuft auf
   beiden Servern und in der Seite; `build.py` kopiert sie nach `node/` und `cloudflare/src/`.
 - **Bestenliste und Erfolge** (`quellen/src/erfolge.js`): liest aus dem Endstand, was eine Partie jedem gebracht hat. `build.py` setzt die
