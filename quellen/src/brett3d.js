@@ -119,7 +119,7 @@ function gelaende(k, h, e) {
     if (h.nat != null) { const f = NATUR[e.nat]; if (f) f(b); else berg(b, 0, 0, 0, .5, .9, 0); return; }
     if (h.t === 'weide') {
       streu(z, belegt ? 6 : 9, frei, .78, (x, y) => b.kegel(.028, .09, 4, z() > .5 ? '#7fae48' : '#8dbb52', x, 0, y));
-      if (!belegt && !frei) { if (z() > .45) streu(z, 3, .15, .6, (x, y) => { b.ball(.075, '#f7f4ea', x, .085, y, .8, z() * 6); b.ball(.035, '#3a322c', x + .075, .1, y, 1, 0, 0); }); else baum(b, .4, 0, -.3, .95, 1, '#7db552'); }
+      if (!belegt && !frei) { if (z() > .45) streu(z, 3, .54, .76, (x, y) => { b.ball(.075, '#f7f4ea', x, .085, y, .8, z() * 6); b.ball(.035, '#3a322c', x + .075, .1, y, 1, 0, 0); }); else baum(b, .4, 0, -.3, .95, 1, '#7db552'); }
     } else if (h.t === 'feld') {
       for (let i = -4; i <= 4; i++) { const zz = i * .16; for (let j = -4; j <= 4; j++) { const x = j * .15 + (i & 1) * .03; if (Math.hypot(x, zz) > .7 || Math.hypot(x, zz) < frei || (h.res && Math.hypot(x, zz - .34) < .28)) continue; b.weh = .02; b.rund(.028, .062, .13 + z() * .07, 5, z() > .5 ? '#f3d264' : '#dcae40', x + (z() - .5) * .04, 0, zz, z() * 6); b.weh = 0; } }
     } else if (h.t === 'wald') streu(z, belegt ? 7 : frei ? 9 : 11, frei || .3, .77, (x, y) => (Math.abs(x) < .34 && y > 0 && !frei) || baum(b, x, 0, y, .85 + z() * .5, z() * 6));
@@ -298,18 +298,86 @@ function bauwerk(h, e) {
 }
 
 // ---------- Figuren ----------
+const HAUT = '#f0cfa8';
+/** Stab oder Speer mit Neigung w um die Blickachse. */
+const stab = (b, x, y, z, h, f = HOLZ, d = .011, w = 0) => b.setz(form('k'), f, x, y, z, d * 2, h, d * 2, 0, 0, w);
+/** Ein Mensch: Rumpf und Kopf, den Hut setzt der Clan. */
+function mann(b, x, z, s, kleid, haut, hut) { b.bei(x, .07, z, 0, s, () => { b.rund(.045, .078, .21, 7, kleid).ball(.055, haut, 0, .26, 0); if (hut) hut(); }); }
+/** Vierbeiner, schaut nach +x. */
+function tier(b, x, z, s, f, kopf) { b.bei(x, .07, z, 0, s, () => {
+  for (const u of [-.1, .09]) for (const v of [-.035, .035]) b.kasten(.026, .13, .026, misch(f, '#000000', .25), u, 0, v);
+  b.kasten(.27, .11, .11, f, 0, .12, 0); b.setz(form('k'), f, .12, .17, 0, .06, .15, .07, 0, 0, -.5).kasten(.12, .07, .07, f, .22, .27, 0); b.setz(form('k'), misch(f, '#000000', .3), -.13, .2, 0, .02, .1, .02, 0, 0, 2.5); if (kopf) kopf(); }); }
+const geweih = b => { for (const v of [-1, 1]) for (const [x, y, h, w] of [[.18, .33, .15, .45], [.155, .39, .08, -.5], [.135, .43, .07, -.35]]) b.setz(form('k'), '#f3e3bd', x, y, v * (.025 + (y - .33) * .5), .016, h, .016, v * .45, 0, w); };
+const rad = (b, x, z, r, f = '#3a2b1c') => b.setz(form('rad', () => new T.CylinderGeometry(1, 1, 1, 9).rotateX(Math.PI / 2)), f, x, r, z, r, r, .026).setz(form('rad'), GOLD, x, r, z, r * .3, r * .3, .032);
+const scheibe = (b, x, y, z, r, f) => b.setz(form('rad', () => new T.CylinderGeometry(1, 1, 1, 9).rotateX(Math.PI / 2)), f, x, y, z, r, r, .02).setz(form('rad'), GOLD, x, y, z, r * .35, r * .35, .03);
+/** Fuß jeder Figur: breiter Rand in der Clanfarbe, damit der Besitzer auch von Weitem klar ist. */
+const fuss = (b, f, innen) => { b.rund(.3, .32, .05, 16, DUNKEL); b.leucht(() => b.rund(.285, .285, .012, 16, f, 0, .05, 0)); b.rund(.205, .205, .012, 14, innen, 0, .06, 0); };
+
+/** Armeen: jeder Clan mit eigener Truppe, das große Banner trägt immer die Clanfarbe. */
+const ARMEE = {
+  morgenflut(b, f) {      // Seesoldaten mit Dreispitz, Dreizack und Rundschild
+    fuss(b, f, '#d9c9a0'); for (const [x, z] of [[-.11, .1], [.12, .09], [0, -.08]]) {
+      mann(b, x, z, 1, f, HAUT, () => b.rund(.095, .06, .035, 3, '#17305e', 0, .295, 0, .5).rund(.04, .055, .035, 6, '#17305e', 0, .32, 0)); scheibe(b, x - .02, .19, z + .075, .06, '#fbf8f0');
+      stab(b, x + .085, .07, z, .42); b.kasten(.09, .018, .018, '#e8edf0', x + .085, .47, z); for (const u of [-.036, 0, .036]) b.kegel(.012, .08, 4, '#e8edf0', x + .085 + u, .485, z); }
+  },
+  hainbund(b, f) {      // Bogenschützen mit spitzen Kapuzen, die Anführerin reitet einen Hirsch
+    fuss(b, f, '#7f9a58'); tier(b, 0, -.06, 1, '#a8714e', () => geweih(b)); b.bei(-.03, .17, -.06, 0, .85, () => mann(b, 0, 0, 1, f, HAUT, () => b.kegel(.075, .17, 7, f, 0, .26, 0)));
+    for (const x of [-.12, .13]) { mann(b, x, .13, .95, '#4b8a50', HAUT, () => b.kegel(.075, .16, 7, f, 0, .26, 0)); b.setz(form('bogen', () => new T.TorusGeometry(1, .09, 4, 9, Math.PI).rotateZ(-Math.PI / 2)), '#5b3d26', x + .04, .2, .19, .1, .13, .12); stab(b, x + .04, .07, .19, .26, '#f7f4ea', .003); }
+  },
+  erzsippe(b, f) {      // Zwerge mit Goldhelm und Hammer, dazu eine Bombarde
+    fuss(b, f, '#6b7480'); for (const [x, z] of [[-.13, .1], [.14, .12]]) { b.bei(x, .07, z, 0, 1.05, () => { b.rund(.075, .095, .15, 7, '#565e69').ball(.055, HAUT, 0, .19, 0).setz(form('unten6', () => new T.CylinderGeometry(1, 0, 1, 6).translate(0, -.5, 0)), '#c9793a', 0, .185, .03, .055, .11, .055).rund(.04, .066, .06, 7, GOLD, 0, .21, 0); }); stab(b, x + .1, .07, z, .27); b.kasten(.12, .07, .07, '#8794a6', x + .1, .32, z); }
+    b.setz(form('rohr', () => new T.CylinderGeometry(1, .7, 1, 8).translate(0, .5, 0)), '#3f4650', -.09, .17, -.08, .085, .3, .085, 0, 0, -1.1).setz(form('rohr'), GOLD, .16, .295, -.08, .095, .03, .095, 0, 0, -1.1); rad(b, -.04, -.17, .085); rad(b, -.04, .01, .085);
+  },
+  kornmark(b, f) {      // Landwehr mit Strohhut und Heugabel
+    fuss(b, f, '#d8bd72'); for (const [x, z, k] of [[-.12, .1, '#6f8f45'], [.12, .1, '#a5673f'], [0, -.08, f]]) {
+      mann(b, x, z, 1, k, HAUT, () => b.rund(.115, .125, .016, 10, '#f3d264', 0, .285, 0).rund(.045, .062, .06, 8, '#f3d264', 0, .3, 0).rund(.063, .064, .016, 8, f, 0, .3, 0)); stab(b, x + .09, .07, z, .37); b.kasten(.085, .014, .014, '#8794a6', x + .09, .44, z); for (const u of [-.036, 0, .036]) b.kasten(.012, .1, .012, '#8794a6', x + .09 + u, .45, z); }
+  },
+  sturmwacht(b, f) {      // Sturmreiter: Anführer zu Pferd, Krieger mit Hörnerhelm und Axt
+    const helm = () => { b.rund(.03, .063, .06, 7, '#59626f', 0, .275, 0); for (const v of [-1, 1]) b.setz(form('horn', () => new T.CylinderGeometry(0, 1, 1, 5).translate(0, .5, 0)), '#efe6d2', v * .05, .29, 0, .02, .12, .02, 0, 0, -v * .6); };
+    const axt = (x, y, z) => { stab(b, x, y, z, .32); b.kasten(.1, .09, .018, '#c9d0d6', x + .035, y + .24, z); };
+    fuss(b, f, '#94795f'); tier(b, 0, -.07, 1.1, '#3a2b26'); b.bei(-.03, .19, -.07, 0, .9, () => mann(b, 0, 0, 1, f, HAUT, helm)); axt(.07, .3, -.02);
+    for (const x of [-.14, .11]) { mann(b, x, .14, .95, '#5b3f2c', HAUT, helm); scheibe(b, x - .03, .17, .215, .065, f); axt(x + .085, .07, .15); }
+  },
+  sternleser(b, f) {      // Sternmagier in langen Roben, Stäbe mit leuchtenden Kugeln, darüber ein Himmelsring
+    fuss(b, f, '#d3dce8'); for (const [x, z, h] of [[-.12, .1, .36], [.12, .1, .36], [0, -.07, .46]]) { b.kegel(.115, .3, 8, z < 0 ? f : '#f7f4ff', x, .07, z).ball(.052, HAUT, x, .34, z).kegel(.066, .17, 7, f, x, .365, z).rund(.09, .09, .012, 9, GOLD, x, .365, z); stab(b, x + .09, .07, z + .02, h, GOLD, .008); b.leucht(() => b.ball(.04, '#fff3b0', x + .09, .09 + h, z + .02)); }
+    b.leucht(() => b.setz(form('ring', () => new T.RingGeometry(.92, 1, 26)), GOLD, .02, .33, .03, .27, .27, .27, 1.35, .15, 0));
+  },
+};
+/** Händler: jeder Clan mit eigenem Gefährt. Plane, Segel oder Hülle trägt die Clanfarbe. */
+const plane = (b, f, x, y, z, l, h, t) => b.setz(form('plane', () => new T.CylinderGeometry(1, 1, 1, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2)), f, x, y, z, l, h, t);
+const HAENDLER = {
+  morgenflut(b, f) {      // Boot auf Rädern unter vollem Segel
+    fuss(b, f, '#d9c9a0'); for (const x of [-.12, .11]) for (const z of [-.11, .11]) b.bei(0, .07, 0, 0, 1, () => rad(b, x, z, .06));
+    b.setz(form('rumpf', () => new T.CylinderGeometry(1, .55, 1, 6)), '#a8653a', 0, .21, 0, .29, .13, .125).setz(form('rumpf'), '#fbf8f0', 0, .275, 0, .3, .025, .135).kasten(.09, .08, .08, '#c08a4d', -.14, .28, 0); stab(b, 0, .25, 0, .52, '#3a2b1c', .012);
+    b.leucht(() => b.setz(form('segel', () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, .25, 0, 1, 0]), 3)); return g; }), f, .02, .33, 0, .26, .4, .3).setz(form('segel'), '#fff8ea', -.02, .33, 0, -.2, .33, .3)); b.ball(.022, GOLD, 0, .78, 0, 1, 0, 0);
+  },
+  hainbund(b, f) {      // Hirsch mit Packtaschen und Laternen
+    fuss(b, f, '#7f9a58'); tier(b, 0, 0, 1.45, '#a8714e', () => geweih(b)); b.kasten(.2, .035, .2, f, -.03, .405, 0).kasten(.14, .14, .08, f, -.03, .27, .115).kasten(.14, .14, .08, f, -.03, .27, -.115).rund(.055, .055, .2, 7, '#d9c49a', -.03, .44, 0).ball(.07, '#7db552', -.09, .47, .03).ball(.05, '#e5394d', .05, .46, -.04);
+    b.leucht(() => b.ball(.034, '#ffd873', -.03, .24, .175).ball(.034, '#ffd873', -.03, .24, -.175));
+  },
+  erzsippe(b, f) {      // Lore voller Gold und Erz auf einem Stück Gleis
+    fuss(b, f, '#6b7480'); for (const z of [-.085, .085]) b.kasten(.52, .02, .022, '#aab4c0', 0, .085, z); for (let i = -2; i <= 2; i++) b.kasten(.045, .015, .25, HOLZ, i * .11, .07, 0);
+    for (const x of [-.09, .09]) for (const z of [-.095, .095]) b.bei(0, .1, 0, 0, 1, () => rad(b, x, z, .05)); b.setz(form('barren', () => new T.CylinderGeometry(.72, 1, 1, 4).rotateY(Math.PI / 4)), '#4a525e', 0, .25, 0, .25, .19, .19, Math.PI).kasten(.38, .045, .29, f, 0, .325, 0);
+    b.ball(.095, GOLD, -.06, .37, .03, .8, 0, 0).ball(.08, '#8794a6', .08, .37, -.04, .9, 1, 0).ball(.065, '#ffdf7e', .06, .4, .06, .9, 2, 0).ball(.06, '#5d6875', -.08, .41, -.06, 1, 0, 0);
+  },
+  kornmark(b, f) {      // Ochse vor dem Heuwagen
+    fuss(b, f, '#d8bd72'); b.kasten(.3, .05, .2, HOLZ, -.1, .15, 0); for (const x of [-.2, 0]) for (const z of [-.12, .12]) b.bei(0, .07, 0, 0, 1, () => rad(b, x, z, .075));
+    b.ball(.15, '#ecc956', -.1, .25, 0, .8).ball(.1, '#f3d264', -.03, .31, .03, .8); plane(b, f, -.13, .26, 0, .2, .17, .14);
+    tier(b, .2, 0, .82, '#8a6242', () => { for (const v of [-1, 1]) b.setz(form('k'), '#f3e3bd', .22, .33, v * .03, .018, .09, .018, v * .9, 0, 0); });
+  },
+  sturmwacht(b, f) {      // Packpferd mit Schilden und Fellen vor dem Schlitten
+    fuss(b, f, '#94795f'); tier(b, .13, 0, 1.1, '#3a2b26'); for (const z of [-.09, .09]) b.setz(form('k'), '#5b3f2c', -.25, .085, z, .3, .025, .025).setz(form('k'), '#5b3f2c', .0, .09, z, .02, .14, .02, 0, 0, -.6);
+    b.setz(form('k'), '#5b3f2c', -.15, .11, 0, .26, .03, .24).dach(.28, .26, .26, f, -.15, .14, 0); for (const z of [-.135, .135]) scheibe(b, -.15, .22, z, .075, '#efe6d2');
+    for (const w of [-.5, .5]) b.setz(form('k'), '#efe6d2', -.02, .35, 0, .016, .13, .016, w, 0, 0);
+  },
+  sternleser(b, f) {      // Ballon mit Korb, von Sternen begleitet
+    fuss(b, f, '#d3dce8'); b.ball(.215, f, 0, .67, 0, 1.08, 0, 2).rund(.2, .1, .13, 10, f, 0, .47, 0); b.leucht(() => { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, y = i % 3 * .07; b.ball(.02, '#fff3b0', Math.cos(a) * (.212 - y * .35), .72 + y, Math.sin(a) * (.212 - y * .35), 1, 0, 0); } }); b.rund(.218, .218, .025, 12, GOLD, 0, .65, 0);
+    b.rund(.085, .07, .1, 8, '#a8714e', 0, .22, 0).rund(.092, .092, .018, 8, GOLD, 0, .31, 0); for (const [x, z] of [[-.07, 0], [.07, 0], [0, .07], [0, -.07]]) stab(b, x, .32, z, .16, '#5b3d26', .005); b.leucht(() => b.kegel(.028, .08, 5, '#ffb45c', 0, .37, 0)); stab(b, 0, .07, 0, .16, '#5b3d26', .005);
+  },
+};
 const FIGUR = {
-  armee(b, f) {
-    b.rund(.25, .27, .05, 14, DUNKEL).rund(.23, .23, .02, 14, f, 0, .05, 0);
-    for (const [x, z] of [[-.1, .08], [.11, .08], [0, -.09]]) b.rund(.045, .07, .2, 7, f, x, .07, z).ball(.05, '#f0cfa8', x, .31, z).kegel(.056, .07, 7, '#c9d0d6', x, .325, z).rund(.008, .008, .4, 4, HOLZ, x + .075, .07, z).kegel(.02, .06, 4, '#e8edf0', x + .075, .47, z);
-    b.fahne(f, 0, .07, -.16, .72, .3);
-  },
-  haendler(b, f) {
-    b.rund(.27, .29, .05, 14, DUNKEL).rund(.25, .25, .02, 14, f, 0, .05, 0); b.kasten(.28, .07, .19, HOLZ, -.05, .13, 0);
-    b.setz(form('plane', () => new T.CylinderGeometry(1, 1, 1, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2)), f, -.05, .19, 0, .3, .13, .115);
-    for (const x of [-.15, .06]) for (const z of [-.11, .11]) b.setz(form('rad', () => new T.CylinderGeometry(1, 1, 1, 9).rotateX(Math.PI / 2)), '#3a2b1c', x, .13, z, .065, .065, .025);
-    b.kasten(.14, .09, .08, '#8a6242', .19, .13, 0).ball(.045, '#8a6242', .28, .23, 0); for (const z of [-.025, .025]) b.kasten(.02, .06, .02, '#6b4a30', .15, .07, z).kasten(.02, .06, .02, '#6b4a30', .24, .07, z);
-  },
+  armee(b, f, stil) { (ARMEE[stil] || ARMEE.morgenflut)(b, f); b.fahne(f, -.02, .07, -.2, .88, .38); },
+  haendler(b, f, stil) { (HAENDLER[stil] || HAENDLER.kornmark)(b, f); },
   pluenderer(b) {
     b.rund(.3, .32, .05, 14, DUNKEL); b.leucht(() => b.rund(.28, .28, .012, 14, '#ff5252', 0, .05, 0)); b.rund(.09, .19, .34, 7, '#2c2125', 0, .062, 0).ball(.12, '#3b2c30', 0, .48, 0);
     for (const s of [-1, 1]) { b.setz(form('r0.000/5', () => new T.CylinderGeometry(0, 1, 1, 5).translate(0, .5, 0)), '#efe6d2', s * .09, .54, 0, .035, .19, .035, 0, 0, -s * .7); b.leucht(() => b.ball(.022, '#ff5252', s * .045, .49, .105, 1, 0, 0)); }
@@ -471,17 +539,17 @@ function create(el, haken) {
 
   function setzeFiguren(neu) {
     const soll = new Map(), je = {};
-    const leg = (id, art, f, k) => { if (k == null || !g.hex[k] || (g.hex[k].fog && art !== 'armee')) return; (je[k] = je[k] || []).push(id); soll.set(id, { art, f, k }); };
+    const leg = (id, art, f, k, stil) => { if (k == null || !g.hex[k] || (g.hex[k].fog && art !== 'armee')) return; (je[k] = je[k] || []).push(id); soll.set(id, { art, f, k, stil }); };
     g.barbs.forEach((b, i) => leg('b' + i, 'pluenderer', '', b.pos));
-    g.players.forEach(p => { (p.arm || []).forEach((k, i) => leg('a' + p.id + '.' + i, 'armee', opt.farbe(p.id), k)); p.car.forEach((k, i) => leg('c' + p.id + '.' + i, 'haendler', opt.farbe(p.id), k)); });
+    g.players.forEach(p => { (p.arm || []).forEach((k, i) => leg('a' + p.id + '.' + i, 'armee', opt.farbe(p.id), k, opt.stil && opt.stil(p.id))); p.car.forEach((k, i) => leg('c' + p.id + '.' + i, 'haendler', opt.farbe(p.id), k, opt.stil && opt.stil(p.id))); });
     for (const [id, f] of figuren) if (!soll.has(id)) { figuren.delete(id); const q = f.q; if (neu) weg(q); else bewege(320, v => { q.scale.setScalar(Math.max(.01, 1.3 * (1 - v))); if (v >= 1) weg(q); }); }
     for (const [id, s] of soll) {
       const h = g.hex[s.k], [x, z] = ORT(h), n = je[s.k], i = n.indexOf(id), bebaut = h.city || h.town != null || h.fort || h.nat != null || h.dist || h.spawn != null;
       const m = n.length === 1 && !bebaut ? { huegel: [.3, .56], berg: [.04, .58], wald: [0, .3] }[h.t] || [0, .12] : [[.42, .5], [-.42, .5], [0, .62], [.66, .08], [-.66, .08], [.36, -.5], [-.36, -.5]][i % 7];
-      const zu = [x + m[0], HOEHE[h.t], z + m[1]];
+      const zu = [x + m[0], HOEHE[h.t] + (h.t === 'feld' && n.length === 1 && !bebaut ? .11 : 0), z + m[1]];
       let f = figuren.get(id);
       if (f && (f.art !== s.art || f.f !== s.f)) { weg(f.q); f = null; }
-      if (!f) { const b = new Bau(); FIGUR[s.art](b, s.f); const q = gruppe(b.fertig()); q.scale.setScalar(1.3); q.position.set(...zu); welt.add(q); f = { q, art: s.art, f: s.f, k: s.k, zu }; figuren.set(id, f); if (!neu) bewege(380, v => q.scale.setScalar(Math.max(.01, 1.3 * feder(v)))); continue; }
+      if (!f) { const b = new Bau(); FIGUR[s.art](b, s.f, s.stil); const q = gruppe(b.fertig()); q.scale.setScalar(1.3); q.position.set(...zu); welt.add(q); f = { q, art: s.art, f: s.f, k: s.k, zu }; figuren.set(id, f); if (!neu) bewege(380, v => q.scale.setScalar(Math.max(.01, 1.3 * feder(v)))); continue; }
       if (f.zu.every((v, j) => Math.abs(v - zu[j]) < 1e-3)) continue;
       const von = f.q.position.toArray(), q = f.q; f.zu = zu; f.k = s.k; f.lauf = (f.lauf || 0) + 1; const lauf = f.lauf, weit = Math.hypot(zu[0] - von[0], zu[2] - von[2]);
       if (neu) { q.position.set(...zu); continue; }
