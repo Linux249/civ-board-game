@@ -684,7 +684,7 @@ function renderDock() {
     B(p.gov ? `${E.GOV[p.gov]} behalten` : 'Keine ausrufen', 'gov:');
   }
   else if (g.phase === 'sage') { say = `Deine Clan-Geschichte: „${E.sageNow(g).kap.titel}“. <small>Entscheide dich, dann beginnt dein Zug.</small>`; B('Kapitel öffnen', 'sheet:sage', 'pri'); }
-  else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; B('Zug beenden', 'end', 'pri'); }
+  else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; }
   else if (g.phase === 'over') { say = endText(); B('Neue Partie', 'sheet:setup', 'pri'); }
   else if (r) {
     const none = !E.hexOptions(g).length;
@@ -739,6 +739,7 @@ function renderDock() {
     }
   }
   if (canUndo()) B(icon('u-undo', 'v') + 'Zurücknehmen', 'undo');
+  if (my && g.phase === 'confirm') B('Zug beenden', 'end', 'pri aussen');      // immer ganz rechts außen
   $('prompt').innerHTML = `<button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button><span class="say">${kw(say)}</span>`;
   $('acts').innerHTML = acts;
 }

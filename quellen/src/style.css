@@ -135,6 +135,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #prompt .say{flex:1 1 100%;min-width:0;color:var(--foam);font-size:15px;line-height:1.35}
 #prompt .say small{color:var(--mist);font-size:13.5px}
 #acts{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 9px}
+#acts .aussen{margin-left:auto}
 #acts:empty{display:none}
 #row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 10px 10px}
 #row.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
