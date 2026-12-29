@@ -1104,14 +1104,14 @@ let kino = 0;      // Uhr, solange ein Dialog auf die Karte wartet
 /** Ziehen oder kehren Plünderer zurück, tritt die Karte kurz zurück und nur die Plünderer leuchten, solange sie sich bewegen. */
 function pluenderSpot() {
   const e = g.eventLog; if (!e || e.id <= spotEv) return; spotEv = e.id;
-  if (!(e.ev === 'zug' || e.ev === 'rueck') || !g.barbs.some(b => b.pos != null && g.hex[b.pos] && !g.hex[b.pos].fog)) return;
+  if (!(e.ev === 'zug' || (e.ev === 'rueck' && e.wo)) || !g.barbs.some(b => b.pos != null && g.hex[b.pos] && !g.hex[b.pos].fog)) return;
   scheinwerfer(true); clearTimeout(spotT);
   spotT = setTimeout(() => scheinwerfer(false), Math.min(4500, Math.max(2600, bewegtBis - performance.now() + 1200)));
 }
 /** an: alles außer den Plünderern abdunkeln, in 3D und auf der flachen Karte. */
 function scheinwerfer(an) {
   if (!an) clearTimeout(spotT);
-  if (brett) brett.scheinwerfer(an);
+  const b = an ? brett : brett3d; if (b) b.scheinwerfer(an);      // ausschalten auch, wenn gerade die flache Karte zu sehen ist
   $('map').classList.toggle('pspot', !!an);
 }
 const quiet = (a, d) => kiOf(a) && (d == null || kiOf(d));        // Kämpfe unter KI-Gegnern brauchen keinen Dialog

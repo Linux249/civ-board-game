@@ -734,7 +734,7 @@ function create(el, haken) {
     for (const [id, f] of figuren) if (id[0] === 'b') hebe(f.q, true);
     const p = s * (ruhig() ? .7 : .5 + .5 * Math.sin(z * 5)), w = 1 + .9 * p;      // das Rot (#ff5252) wird heller, fast weißglühend
     zwilling(glanz).color.setRGB(1, w, w);
-    schleier.visible = true; schleierMat.uniforms.a.value = .62 * s;
+    schleier.visible = true; schleierMat.uniforms.a.value = .5 * s;
     return true;
   }
   const zb = new Bau(); ringBand(zb, .9, .97, 0, '#ffffff'); zeiger = gruppe(zb.fertig()); zeiger.visible = false; szene.add(zeiger);

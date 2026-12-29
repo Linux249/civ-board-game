@@ -950,7 +950,7 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 .verb{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:6px}.verb>svg{width:22px;height:22px;flex:none}.verb span{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--mist);font-size:14px;font-weight:600}.verb span svg{width:16px;height:16px}
 /* Plünderer ziehen: ein Schleier legt sich über die flache Karte, nur die Plünderer liegen darüber und leuchten rot */
 .pschleier{fill:#020f14;opacity:0;pointer-events:none;transition:opacity .45s}
-#map.pspot .pschleier{opacity:.62}
+#map.pspot .pschleier{opacity:.5}
 #map.pspot [data-fig^="b"]{animation:pglut 1.1s ease-in-out infinite alternate}
 @keyframes pglut{from{filter:drop-shadow(0 0 3px #ff5a3c) drop-shadow(0 0 6px #ff5a3c)}to{filter:drop-shadow(0 0 6px #ff7a4a) drop-shadow(0 0 14px #ff3b2e)}}
 @media (prefers-reduced-motion:reduce){.pschleier{transition:none}#map.pspot [data-fig^="b"]{animation:none;filter:drop-shadow(0 0 6px #ff5a3c)}}
@@ -10058,7 +10058,7 @@ function create(el, haken) {
     for (const [id, f] of figuren) if (id[0] === 'b') hebe(f.q, true);
     const p = s * (ruhig() ? .7 : .5 + .5 * Math.sin(z * 5)), w = 1 + .9 * p;      // das Rot (#ff5252) wird heller, fast weißglühend
     zwilling(glanz).color.setRGB(1, w, w);
-    schleier.visible = true; schleierMat.uniforms.a.value = .62 * s;
+    schleier.visible = true; schleierMat.uniforms.a.value = .5 * s;
     return true;
   }
   const zb = new Bau(); ringBand(zb, .9, .97, 0, '#ffffff'); zeiger = gruppe(zb.fertig()); zeiger.visible = false; szene.add(zeiger);
@@ -11395,14 +11395,14 @@ let kino = 0;      // Uhr, solange ein Dialog auf die Karte wartet
 /** Ziehen oder kehren Plünderer zurück, tritt die Karte kurz zurück und nur die Plünderer leuchten, solange sie sich bewegen. */
 function pluenderSpot() {
   const e = g.eventLog; if (!e || e.id <= spotEv) return; spotEv = e.id;
-  if (!(e.ev === 'zug' || e.ev === 'rueck') || !g.barbs.some(b => b.pos != null && g.hex[b.pos] && !g.hex[b.pos].fog)) return;
+  if (!(e.ev === 'zug' || (e.ev === 'rueck' && e.wo)) || !g.barbs.some(b => b.pos != null && g.hex[b.pos] && !g.hex[b.pos].fog)) return;
   scheinwerfer(true); clearTimeout(spotT);
   spotT = setTimeout(() => scheinwerfer(false), Math.min(4500, Math.max(2600, bewegtBis - performance.now() + 1200)));
 }
 /** an: alles außer den Plünderern abdunkeln, in 3D und auf der flachen Karte. */
 function scheinwerfer(an) {
   if (!an) clearTimeout(spotT);
-  if (brett) brett.scheinwerfer(an);
+  const b = an ? brett : brett3d; if (b) b.scheinwerfer(an);      // ausschalten auch, wenn gerade die flache Karte zu sehen ist
   $('map').classList.toggle('pspot', !!an);
 }
 const quiet = (a, d) => kiOf(a) && (d == null || kiOf(d));        // Kämpfe unter KI-Gegnern brauchen keinen Dialog
