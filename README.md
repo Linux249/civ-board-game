@@ -1,12 +1,74 @@
 # Eiland
 
 Ein rundenbasiertes Aufbauspiel für 2 bis 5 Clans auf einer Insel aus Hexfeldern.
-Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
+Spielbar an einem Gerät (Hot-Seat), gegen KI-Gegner oder online an gemeinsamen Tischen.
+
+**▶ Jetzt spielen: [eiland.julian-libor.workers.dev](https://eiland.julian-libor.workers.dev)**
+
+Das Spiel läuft im Browser, am Rechner wie am Handy, zu installieren ist nichts. Ein Konto aus Benutzername und Passwort
+braucht nur, wer online spielt. Den Einstieg erklären Tutorial und Regelübersicht im Spiel.
+
+| Was | Wo |
+| --- | --- |
+| Das Spiel, immer der Stand von `main` | <https://eiland.julian-libor.workers.dev> |
+| Der Quellcode | <https://github.com/Linux249/civ-board-game> |
+| Fehler melden, Ideen vorschlagen | [Issues](https://github.com/Linux249/civ-board-game/issues) |
+| Selbst mitentwickeln | [Mitmachen](#mitmachen) |
+
+## Mitmachen
+
+Alle können mitmachen, auch ohne zu programmieren: Fehler und Ideen gehören in ein
+[Issue](https://github.com/Linux249/civ-board-game/issues/new). Bei einem Fehler hilft es zu wissen, was du getan hast, was passiert ist
+und auf welchem Gerät und in welchem Browser. Größere Änderungen am besten auch zuerst dort absprechen.
+
+### Lokal starten
+
+Du brauchst Git, Python 3 und Node.js ab Version 18. Weitere Pakete sind nicht nötig.
+
+```
+git clone https://github.com/Linux249/civ-board-game.git
+cd civ-board-game
+python3 quellen/build.py      # baut die Seite aus quellen/
+node node/server.js           # danach http://localhost:8080 öffnen
+```
+
+Damit läuft auch das Online-Spiel, mit eigenen Konten und Tischen nur auf deinem Rechner (in `node/data/`).
+Wer ohne Schreibrecht mitmacht, erstellt zuerst auf GitHub einen Fork und klont diesen.
+
+### Etwas ändern
+
+1. Einen Branch von `main` anlegen: `git switch -c mein-thema`
+2. Nur in `quellen/` ändern. `index.html`, `tische.js` und `push.js` in den anderen Ordnern erzeugt der Build, Änderungen dort gehen verloren.
+   Von Hand gepflegt sind außerdem die Server selbst: `node/server.js` und `cloudflare/src/worker.js`.
+3. `python3 quellen/build.py` laufen lassen, die Seite neu laden und die Änderung ausprobieren, auch in Handybreite.
+   Automatische Tests liegen nicht im Repo.
+4. Quellen und erzeugte Dateien zusammen committen, pushen und einen Pull Request auf `main` öffnen.
+
+Titel und Beschreibung des Pull Requests sind auf Deutsch und sagen zuerst, was sich im Spiel ändert. Zu grafischen Änderungen gehören
+Bilder, bei Bewegung möglichst ein kurzes Video. Die Vorlage erscheint beim Anlegen von selbst. Wer mit Claude arbeitet: Dieselben Regeln
+stehen in [CLAUDE.md](CLAUDE.md), Claude Code liest sie automatisch.
+
+Nach dem Merge ist die Änderung von selbst live, siehe [Veröffentlichen](#veröffentlichen).
+
+### Wo finde ich was?
+
+| Ich möchte ändern | Datei in `quellen/src/` |
+| --- | --- |
+| Spielregeln | `engine.js`, dazu die Regelübersicht in `regeln.js` |
+| Oberfläche und Aussehen | `ui.js`, `page.html`, `style.css` |
+| Spielbrett in 3D | `brett3d.js` |
+| KI-Gegner | `ki.js` |
+| Clans und ihre Geschichten | `clans.js`, `clans.html`, `geschichten.js`, `szenen.html` |
+| Tutorial | `einfuehrung.js` |
+| Töne und Musik | `ton.js` |
+| Online-Tische und Konten | `tische.js`, `net.js` |
+
+Mehr zu den einzelnen Teilen steht unter [Aufbau](#aufbau) und [Weiterentwickeln](#weiterentwickeln).
 
 ## Aufbau
 
 - **Eine Seite, eine Datei:** `index.html` enthält Regel-Engine, Sync-Schicht und Oberfläche.
-  Kein Framework, kein Build-Werkzeug; für das Brett ist three.js eingebettet, und nur zwei Google-Schriften werden nachgeladen.
+  Kein Framework, zum Bauen genügt ein kleines Python-Skript; für das Brett ist three.js eingebettet, und nur zwei Google-Schriften werden nachgeladen.
 - **Regel-Engine** (`quellen/src/engine.js`): ohne DOM. Der Spielzustand ist ein JSON-Objekt, jede Aktion
   ein kleines JSON-Objekt, der Zufall läuft über einen Seed im Zustand.
 - **Inselformen und gemeinsame Partie**: `newGame({ form, sturm })`. Die Formen stehen in `FORMEN` in der Engine, ihre Wasserfelder rechnet `sounds()`;
@@ -89,7 +151,7 @@ von selbst live. Vor dem Push immer `python3 quellen/build.py` laufen lassen, de
 Datei `cloudflare/public/index.html`.
 
 Andere Branches lassen sich vorher ausprobieren: Mit [Worker Previews](https://developers.cloudflare.com/workers/previews/) bekommt jeder
-gepushte Branch eine eigene Adresse mit eigenen, anfangs leeren Konten und Tischen (Abschnitt `previews` in `cloudflare/wrangler.jsonc`).
+gepushte Branch dieses Repos eine eigene Adresse mit eigenen, anfangs leeren Konten und Tischen (Abschnitt `previews` in `cloudflare/wrangler.jsonc`).
 Die Live-Seite bleibt davon unberührt. Die Adresse ist `https://<branch>-eiland.julian-libor.workers.dev`, Schrägstriche im Namen werden zu
 Bindestrichen; bei einem Pull Request verlinkt Cloudflare die Vorschau dort als Kommentar. Einzustellen ist dafür nichts, der Branch muss nur den
 Abschnitt `previews` enthalten, also auf einem aktuellen `main` aufsetzen. Die Vorschau-Adressen sind öffentlich.
@@ -103,4 +165,3 @@ nach 7 Tagen ohne Besuch frei, wenn sie an keinem Tisch sitzen. Der Server prüf
 sitzt, schreibt Züge, und jeder sitzt höchstens an einem Tisch. Zuschauen kann jeder, der die Adresse kennt.
 Ob ein Zug den Spielregeln entspricht, prüft der Server nicht; das tun die Geräte der Mitspieler. Wer am Tisch sitzt, könnte also
 auch einen falschen Endstand für die Bestenliste schicken. Einträge dort hängen am Konto.
-# civ-board-game
