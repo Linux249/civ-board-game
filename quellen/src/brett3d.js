@@ -472,7 +472,23 @@ function create(el, haken) {
       bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="152" height="152" viewBox="${s.getAttribute('viewBox')}" style="color:${tinte}">${s.innerHTML}</svg>`); }
     return m;
   }
-  const marke = (q, m, x, y, z, s) => { const sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, 1); sp.userData.s = s; schilder.add(sp); sp.renderOrder = 5; sp.userData.geteilt = true; q.add(sp); };
+  /** Schildchen „Münze +n, Karte“. was: Symbol der Karte oder null (freie Wahl); hell: jetzt zu holen. */
+  function lohnschild(n, was, hell) {
+    const kk = 'lohn' + n + was + hell; if (schildMat.has(kk)) return schildMat.get(kk);
+    const w = was ? 214 : 150, c = document.createElement('canvas'), x = c.getContext('2d'), tex = new T.CanvasTexture(c); c.width = w; c.height = 100; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+    const f = hell ? '#081c23' : '#eef4ef'; x.beginPath(); x.arc(50, 50, 44, Math.PI / 2, Math.PI * 1.5); x.arc(w - 50, 50, 44, -Math.PI / 2, Math.PI / 2); x.closePath(); x.fillStyle = hell ? '#ffc83d' : '#081c23'; x.fill(); x.lineWidth = 7; x.strokeStyle = hell ? '#081c23' : '#ffc83d'; x.stroke();
+    x.fillStyle = f; x.font = '700 50px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText('+' + n, 76, 53);
+    const m = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }); schildMat.set(kk, m);
+    for (const [id, px, gr] of [['v-marker', 18, 56], ...(was ? [[was, 142, 54]] : [])]) { const s = document.getElementById(id); if (!s) continue; const bild = new Image(); bild.onload = () => { x.drawImage(bild, px, 50 - gr / 2, gr, gr); tex.needsUpdate = true; anstoss(); };
+      bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="${s.getAttribute('viewBox')}" style="color:${f}">${s.innerHTML}</svg>`); }
+    m.userData.b = w / 100; return m;
+  }
+  let lohnQ = null, lohnSig = '';
+  function setzeLohn() {
+    const L = opt.lohn || new Map(), sig = JSON.stringify([...L]); if (sig === lohnSig && lohnQ) return; lohnSig = sig; weg(lohnQ); lohnQ = new T.Group(); welt.add(lohnQ);
+    for (const [k, l] of L) { const h = g.hex[k]; if (!h) continue; const [x, z] = ORT(h); marke(lohnQ, lohnschild(l.n, l.t ? 'i-' + l.t : null, l.hell), x, hoch(h) + (h.fog ? .62 : h.dist ? .3 : .14), z + (h.fog ? 0 : .66), l.hell ? .46 : .38); }
+  }
+  const marke = (q, m, x, y, z, s) => { const sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, 1); sp.userData.s = s; sp.userData.b = m.userData.b || 1; schilder.add(sp); sp.renderOrder = 5; sp.userData.geteilt = true; q.add(sp); };
 
   // Bewegungen: kleine Zeitleisten; die Schatten laufen mit, außer bei reinem Licht (still)
   function bewege(ms, fn, spaeter = 0, still = false) { if (ruhig() || (opt && opt.knapp && !ambient.an)) { fn(1); return; } fn(0); laeuft.push({ t0: performance.now() + spaeter, ms, fn, still }); anstoss(); }
@@ -611,7 +627,7 @@ function create(el, haken) {
       if (h.city && WUNDER[h.city.w]) q.add(wunder = gruppe(wunderbau(h.city.w)));
       if (h.res) rohstoff(q, h.res, .02, GIPFEL[h.t] * .55 + .42, .34, 1.2, true);
       if (h.nat != null) rohstoff(q, opt.nat(h.nat).res, 0, .62, .6, 1.15, true);
-      if (h.town != null) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, .14, .7, .44);
+      if (h.town != null && e.herr) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, .14, .7, .44);
       if (h.dist) marke(q, schild('i-' + h.dist, e.farbe, opt.tinte(h.owner), '#081c23'), 0, .66, 0, .4);
       const sinkt = hat('einsturz', 'lager', 'erobert'), warte = Math.max(0, ...was.filter(t => t.art !== 'res' && t.art !== 'bruch').map(t => t.warte));
       stueck.set(k, { s, sig, q }); welt.add(q);
@@ -705,7 +721,7 @@ function create(el, haken) {
     g = spiel; opt = o; vorher = []; tat = new Map(); const taten = neu ? [] : o.taten || [];
     for (const t of taten) { if (!tat.has(t.k)) tat.set(t.k, []); tat.get(t.k).push(t); }
     if (neu) { stuecke.clear(); fertigK = ''; for (const c of stueck.values()) weg(c.q); stueck.clear(); for (const f of figuren.values()) weg(f.q); figuren.clear(); laeuft = []; brocken = []; while (spuk.children.length) weg(spuk.children[0]); grund(); }
-    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeMarken(); const jetzt = performance.now(); if (!ruhig() && !(o.knapp && !ambient.an) && !(o.knapp && jetzt - zuletzt < 160)) for (const t of taten) zeige(t); zuletzt = jetzt; schatten = true; anstoss();
+    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeMarken(); setzeLohn(); const jetzt = performance.now(); if (!ruhig() && !(o.knapp && !ambient.an) && !(o.knapp && jetzt - zuletzt < 160)) for (const t of taten) zeige(t); zuletzt = jetzt; schatten = true; anstoss();
   }
   /** Andere Insel? Gelände ändert sich in einer Partie nie. */
   function anders(s) { for (const k in s.hex) if (!g.hex[k] || g.hex[k].t !== s.hex[k].t) return true; return false; }
@@ -795,7 +811,7 @@ function create(el, haken) {
   }
   function zeichne() {
     const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .1 + puls * .85;
-    const weit = klemm(ist.d / 15, .85, 1.7); for (const s of schilder) { if (!s.parent || !s.parent.parent) schilder.delete(s); else s.scale.set(s.userData.s * weit, s.userData.s * weit, 1); }
+    const weit = klemm(ist.d / 15, .85, 1.7); for (const s of schilder) { if (!s.parent || !s.parent.parent) schilder.delete(s); else s.scale.set(s.userData.s * weit * s.userData.b, s.userData.s * weit, 1); }
     for (const o of schweber) { if (!o.parent || !o.parent.parent) { schweber.delete(o); continue; } const u = o.userData.schwebt, w = u.gr * klemm(ist.d / 15, .85, 1.6); o.scale.setScalar(w); o.position.y = u.y + (w - .9) * .2 + Math.sin(z * 1.6 + u.f) * .035; o.rotation.y = u.pendel ? Math.sin(z * .8 + u.f) * .7 + ist.w : z * .7 + u.f; }
     if (nebel) nebel.userData.setz(z); if (auswahl) { const f = auswahl.userData.f; if (f) auswahl.position.set(f.q.position.x, f.q.position.y + .02, f.q.position.z); auswahl.rotation.y = z * .9; }
     if (schatten) { r.shadowMap.needsUpdate = true; schatten = false; }

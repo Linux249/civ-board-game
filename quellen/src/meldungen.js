@@ -47,7 +47,7 @@ const meldungen = (() => {
     if (e) {
       const l = taten.filter(t => t.von == null && t.r === e.round && t.id < e.id); taten = taten.filter(t => !l.includes(t));
       neu({ seq: e.id, r: e.round, art: 'ereignis', ev: e.ev, titel: e.name + (e.dir != null ? ' nach ' + E.DIR_NAME[e.dir] : ''), taten: l, rest: LANG,
-        zeilen: e.lines.map((t, i) => (l.some(x => x.z === i) ? null : zeileVon(e, t, i))).filter(Boolean) });
+        zeilen: e.lines.flatMap((t, i) => (l.some(x => x.z === i) ? [] : zeileVon(e, t, i))) });
     }
     for (const l of buendel(taten)) neu({ seq: l[0].id, r: l[0].r, art: 'taten', taten: l });
     for (const k in b.hex) {
@@ -61,7 +61,10 @@ const meldungen = (() => {
   }
   /** Eine Zeile des Ereignisses, die niemandem geschadet hat. */
   function zeileVon(e, t, i) {
-    if (e.ev === 'markt' && i < g.players.length) return { t, i: 'v-marker', pid: i, eigen: i, ks: E.districtKeys(g, i) };
+    if (e.ev === 'markt' && i < g.players.length) {      // beim eigenen Clan steht dabei, woher die Handelsmarker kommen
+      const bez = isMine(i) ? (g.her || []).filter(h => h.pid === i && h.why === 'Markttag' && h.k && h.r === e.round) : [];
+      return [{ t, i: 'v-marker', pid: i, eigen: i, s: isMine(i) ? marktLohn(i).map(([, n, x]) => `${n} ${x}`).join(', ') + '.' : '' }, ...bez.map(h => ({ t: `${E.DISTRICTS[h.t].name}: ${h.n} Handelsmarker auf ${tn(h.t)}`, i: 'i-' + h.t, eigen: i, ks: h.k }))];
+    }
     if (/Weltwunder|rückt nach/.test(t)) return { t, i: 'v-wunder' };
     return { t, i: EV_ICON[e.ev] || 'v-sieg', ks: (e.wo && i === 0 ? e.wo : []) };
   }
@@ -99,11 +102,11 @@ const meldungen = (() => {
   function zeilen(m) {
     const b = betrachter(), du = p => !geteilt() && b.includes(p);
     const l = m.taten.map(t => ({ t: (du(t.an) ? EilandTische.tatSatz(t, tatVon(t)) : satzUeber(t)) + '.', s: du(t.an) ? tatFolgen(t) : folgenFuer(t), i: TAT_ICON[t.art], ks: [t.k, t.bei], pid: du(t.an) ? t.von : t.an, barb: du(t.an) && t.von == null, mein: b.includes(t.an), ab: t.ab }));
-    for (const z of m.zeilen) { const ich = z.eigen != null && du(z.eigen); l.push(Object.assign({}, z, { mein: z.eigen != null && b.includes(z.eigen), t: ich ? z.t.replace(g.players[z.eigen].name + ' erhält', 'Du erhältst') : z.t })); }
+    for (const z of m.zeilen) { const ich = z.eigen != null && du(z.eigen); l.push(Object.assign({}, z, { mein: z.eigen != null && b.includes(z.eigen), s: b.includes(z.eigen) ? z.s : '', t: ich ? z.t.replace(g.players[z.eigen].name + ' erhält', 'Du erhältst') : z.t })); }
     if (m.wurf && l.length) l[0].s = [l[0].s, `Kampf ${m.wurf[0]} gegen ${m.wurf[1]}.`].filter(Boolean).join(' ');
     return l.map((z, i) => Object.assign(z, { n: i, ks: orte(z.ks) })).sort((x, y) => !!y.mein - !!x.mein);
   }
-  const text = t => esc(t).replace(/(\d+) Handelsmarker(?=[ .,]|$)/g, (_, n) => `<b class="mz">${n}${v('marker')}</b><span class="vh"> Handelsmarker</span>`);
+  const text = t => esc(t).replace(/(\d+) Handelsmarker(?=[ .,]|$)/g, (_, n) => `<b class="mhm">${n}${v('marker')}<span class="vh"> Handelsmarker</span></b>`);
   function zeileHtml(m, z) {
     const wer = z.barb ? v('p-barb', 'Plünderer') : z.pid != null ? crestOf(z.pid, 'sm') : '', inn = `${v(z.i)}<span><b>${text(z.t)}</b>${z.s ? `<small>${text(z.s)}</small>` : ''}</span>${wer}`, cls = 'mzl' + (z.mein && m.taten.length ? (z.ab ? ' gut' : ' weh') : '');
     return z.ks.length ? `<button class="${cls}" data-do="meldOrt:${m.id}.${z.n}" title="Auf der Karte zeigen">${inn}<i class="hin">${icon('u-auge')}<span class="vh">Auf der Karte zeigen</span></i></button>` : `<div class="${cls}">${inn}</div>`;
@@ -115,7 +118,7 @@ const meldungen = (() => {
   const klein = () => innerWidth < 900 || innerHeight < 620;
   function karte(m) {
     let l = zeilen(m); const alle = l.length; if (m.ev === 'markt' && l.some(z => z.mein)) l = l.filter(z => z.mein || z.eigen == null);
-    const max = klein() ? 2 : 4, kopf = m.titel || (alle > 1 ? (m.art === 'kampf' ? 'Kampf' : m.taten.some(t => t.von == null) ? 'Plünderer' : 'Angriff') : ''), mehr = alle - Math.min(max, l.length);
+    const max = klein() ? 3 : 4, kopf = m.titel || (alle > 1 ? (m.art === 'kampf' ? 'Kampf' : m.taten.some(t => t.von == null) ? 'Plünderer' : 'Angriff') : ''), mehr = alle - Math.min(max, l.length);
     return `${kopf ? `<div class="mk">${icon(m.ev ? EV_ICON[m.ev] || 'v-sieg' : 'v-kampf')}<b>${esc(kopf)}</b><small>Runde ${m.r}</small></div>` : ''}${l.slice(0, max).map(z => zeileHtml(m, z)).join('')}${mehr > 0 ? `<button class="mmehr" data-do="sheet:meldungen">${mehr} weitere ansehen</button>` : ''}<button class="x" data-do="meldWeg:${m.id}" aria-label="Meldung schließen">×</button>`;
   }
   function zeichne() {
@@ -135,8 +138,8 @@ const meldungen = (() => {
     let n = aktiv.length - vorn.length, voll = false; [...el.children].filter(e => !e.classList.contains('geht')).forEach((e, i) => { voll = voll || (i > 0 && e.offsetTop + e.offsetHeight > el.clientHeight - 4); e.style.visibility = voll ? 'hidden' : ''; if (voll) n++; });
     const k = $('glocke'); k.querySelector('b').textContent = n ? '+' + n : ''; k.setAttribute('aria-label', n ? `Meldungen, ${n} weitere` : 'Meldungen');
   }
-  /** Die Leiste beginnt unter der Rundenanzeige, die Glocke steht daneben. */
-  function lege() { const w = $('when'), y = w.offsetTop + w.offsetHeight + 8; $('meldungen').style.top = y + 'px'; $('glocke').style.left = w.offsetLeft + w.offsetWidth + 8 + 'px'; }
+  /** Die Leiste beginnt unter der Rundenanzeige. */
+  function lege() { const w = $('when'), y = w.offsetTop + w.offsetHeight + 8; $('meldungen').style.top = y + 'px'; }
   const maus = matchMedia('(hover:hover)');      // am Handy bliebe ein Tippen sonst als „darüber“ stehen
   const ruht = () => draussen || preview || !!film || document.hidden || !$('sheet').hidden || $('meldungen').matches(maus.matches ? ':hover,:focus-within' : ':focus-within');
   setInterval(() => { if (!aktiv.length || ruht()) return; let weg = false; for (const m of [...aktiv]) if (!offen(m) && (m.rest -= 500) <= 0) { aktiv.splice(aktiv.indexOf(m), 1); weg = true; } if (weg) zeichne(); }, 500);

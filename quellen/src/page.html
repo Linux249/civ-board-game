@@ -39,12 +39,12 @@
     <svg id="map" role="img" aria-label="Inselkarte"><g id="world"><g id="hexes"></g><g id="ghost" class="nopt"></g><g id="fx" class="nopt"></g><polygon id="cursor" display="none"/></g></svg>
     <div id="when"></div>
     <div id="uhr" role="timer" hidden><svg aria-hidden="true"><use href="#u-uhr"/></svg><span id="uhrt"></span></div>
-    <div id="zoom"><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen (Karte verschieben: ziehen oder W, A, S, D)"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
+    <div id="zoom"><button id="glocke" data-do="sheet:meldungen" aria-label="Meldungen" title="Meldungen" hidden><svg aria-hidden="true"><use href="#u-glocke"/></svg><b></b></button><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen (Karte verschieben: ziehen oder W, A, S, D)"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
     <button id="vorrat" hidden></button>
     <div id="zeiger" aria-hidden="true"></div>
     <div id="orte" aria-hidden="true"></div>
-    <button id="glocke" data-do="sheet:meldungen" aria-label="Meldungen" title="Meldungen" hidden><svg aria-hidden="true"><use href="#u-glocke"/></svg><b></b></button>
     <div id="meldungen" role="log" aria-label="Meldungen"></div>
+    <div id="lohn" role="status"></div>
     <div id="toast" role="status"></div>
     <div id="filmtext" hidden></div>
   </main>

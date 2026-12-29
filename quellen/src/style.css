@@ -907,9 +907,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .mzl>.v{width:24px;height:24px} .mzl b{font-weight:700} .mzl small{display:block;font-size:13px;font-weight:500;color:var(--ink2)} .mzl .hin svg{display:block;width:19px;height:19px;opacity:.6}
 .meld .mzl.weh{background:rgba(255,100,100,.24)} .meld .mzl.gut{background:rgba(76,145,89,.2)}
 button.mzl:hover{background:var(--paper2)} button.mzl:hover .hin svg{opacity:1}
-.mz{white-space:nowrap} .mz .v{width:1.25em;height:1.25em;margin-left:.15em}
+.mhm{white-space:nowrap} .mhm .v{width:1.25em;height:1.25em;margin-left:.15em}
 .mmehr{border:0;background:none;padding:4px 7px 7px 39px;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
-#glocke{position:absolute;top:10px;display:flex;align-items:center;gap:3px;min-width:38px;height:38px;padding:0 9px;border:0;border-radius:10px;background:rgba(8,28,35,.88)} #glocke:hover{background:var(--raised)} #glocke[hidden]{display:none} #glocke svg{width:20px;height:20px} #glocke b:not(:empty){color:var(--buoy);font-size:14px}
+#zoom #glocke{position:relative} #glocke b:not(:empty){position:absolute;right:-5px;top:-5px;background:var(--buoy);color:var(--ink);border-radius:99px;padding:3px 6px;font:800 12px/1 var(--body)}
 .mliste2{display:grid;gap:6px} .mgr{background:var(--raised);border-radius:11px;padding:3px} .mgr .mk{padding:6px 8px 2px} .mgr .mzl small{color:var(--mist)} .mgr .mzl.weh{box-shadow:inset 4px 0 0 var(--blood)} .mgr .mzl.gut{box-shadow:inset 4px 0 0 var(--foam)} .mgr button.mzl:hover{background:var(--line)}
 .draussen #meldungen,.draussen #glocke,.draussen #orte,.imfilm #meldungen,.imfilm #glocke,.imfilm #orte{display:none}
 #orte{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1} .ort{--w:60px;position:absolute;left:0;top:0}
@@ -919,3 +919,12 @@ button.mzl:hover{background:var(--paper2)} button.mzl:hover .hin svg{opacity:1}
 @media (max-width:899px){#meldungen{width:min(300px,calc(100% - 66px));bottom:58px;gap:5px}.meld{font-size:13.5px;line-height:1.2}.mzl{padding:5px 6px;gap:7px}.mzl small{font-size:12.5px}.mk b{font-size:17px}}
 @media (max-width:899px),(max-height:619px){.ortda #meldungen{visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .2s}.ortda #meldungen .meld{pointer-events:none}}
 .meld:has(>.mk){padding-right:3px}.meld>.mk{padding-right:36px;min-height:34px} #toast{z-index:3}
+/* Woher Handelsmarker kommen */
+#hexes .ln{font:700 14px var(--body,system-ui),sans-serif}
+#lohn{position:absolute;left:50%;bottom:12px;transform:translate(-50%,10px);z-index:4;display:grid;gap:5px;width:max-content;max-width:calc(100% - 20px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}#lohn.on{opacity:1;transform:translate(-50%,0)}
+#lohn div{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 13px;font-size:15px;line-height:1.25;box-shadow:0 0 0 2.5px var(--buoy),0 8px 22px rgba(0,0,0,.45)}#lohn .v{width:20px;height:20px;flex:none}#lohn i{font-style:normal;display:flex}#lohn i .v{width:15px;height:15px}
+@media (max-width:899px){#lohn{bottom:62px}}
+.flug.muenze{width:30px;height:30px}.flug.muenze svg{width:100%;height:100%;filter:drop-shadow(0 0 7px rgba(255,200,61,.8))}
+.lqs{display:grid;gap:6px;margin-bottom:14px}
+.lq{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:10px;background:var(--raised);color:var(--foam);padding:8px 11px;text-align:left;font-size:15px}.lq>.v{width:22px;height:22px;flex:none}.lq>span{flex:1;min-width:0}.lq b{display:block}.lq small{display:block;font-size:13px;opacity:.85;line-height:1.25}.lq em{font-style:normal;font-weight:700;color:var(--buoy);display:flex;align-items:center;gap:4px}.lq em .v{width:18px;height:18px}
+button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:.7}
