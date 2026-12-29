@@ -74,7 +74,7 @@ Mehr zu den einzelnen Teilen steht unter [Aufbau](#aufbau) und [Weiterentwickeln
 - **Inselformen und gemeinsame Partie**: `newGame({ form, sturm })`. Die Formen stehen in `FORMEN` in der Engine, ihre Wasserfelder rechnet `sounds()`;
   neue Formen auch in `FORMEN` in `tische.js` eintragen. Mit `sturm: true` spielen alle gegen die Plünderer: Stand und Ziel liegen in `g.sturm`, `g.winner` bleibt leer
   (`Eiland.won(g, platz)` fragt nach dem Sieg), und die Partie zählt nicht für die Bestenliste. Solche Spielstände tragen `v: 2`.
-- **Tischregeln** (`quellen/src/tische.js`): Konten, Plätze, eine Partie pro Person. Dieselbe Datei läuft auf
+- **Tischregeln** (`quellen/src/tische.js`): Konten, Plätze, bis zu zehn Partien gleichzeitig pro Person (`MAX_PARTIEN`). Dieselbe Datei läuft auf
   beiden Servern und in der Seite; `build.py` kopiert sie nach `node/` und `cloudflare/src/`.
 - **Bestenliste und Erfolge** (`quellen/src/erfolge.js`): liest aus dem Endstand, was eine Partie jedem gebracht hat. `build.py` setzt die
   Datei auf den Servern vor `tische.js`. Online-Partien zählen in die gemeinsame Liste auf dem Server, sobald am Ende mindestens zwei Personen
@@ -166,7 +166,7 @@ Kennung des Kontos gespeichert, keine E-Mail-Adresse. Vom Passwort liegt nur ein
 8 Fehlversuchen ist ein Name für eine Minute gesperrt. Es gibt noch keine E-Mail-Adresse, kein Zurücksetzen und kein Ändern des
 Passworts. Namen aus der Zeit davor gelten in ihrem Browser weiter, bis dort ein Passwort festgelegt ist; ohne Passwort werden sie
 nach 7 Tagen ohne Besuch frei, wenn sie an keinem Tisch sitzen. Der Server prüft jede Änderung: Nur wer am Tisch
-sitzt, schreibt Züge, und jeder sitzt höchstens an einem Tisch. Zuschauen kann jeder, der die Adresse kennt.
+sitzt, schreibt Züge, und jeder sitzt höchstens an zehn Tischen gleichzeitig. Zuschauen kann jeder, der die Adresse kennt.
 Ob ein Zug den Spielregeln entspricht, prüft der Server nicht; das tun die Geräte der Mitspieler. Wer am Tisch sitzt, könnte also
 auch einen falschen Endstand für die Bestenliste schicken. Einträge dort hängen am Konto.
 

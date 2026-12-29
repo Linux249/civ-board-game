@@ -102,13 +102,14 @@ const meldungen = (() => {
   function zeilen(m) {
     const b = betrachter(), du = p => !geteilt() && b.includes(p);
     const l = m.taten.map(t => ({ t: (du(t.an) ? EilandTische.tatSatz(t, tatVon(t)) : satzUeber(t)) + '.', s: du(t.an) ? tatFolgen(t) : folgenFuer(t), i: TAT_ICON[t.art], ks: [t.k, t.bei], pid: du(t.an) ? t.von : t.an, barb: du(t.an) && t.von == null, mein: b.includes(t.an), ab: t.ab }));
-    for (const z of m.zeilen) { const ich = z.eigen != null && du(z.eigen); l.push(Object.assign({}, z, { mein: z.eigen != null && b.includes(z.eigen), s: b.includes(z.eigen) ? z.s : '', t: ich ? z.t.replace(g.players[z.eigen].name + ' erhält', 'Du erhältst') : z.t })); }
+    for (const z of m.zeilen) { const ich = z.eigen != null && du(z.eigen); l.push(Object.assign({}, z, { mein: z.eigen != null && b.includes(z.eigen), s: z.tu || b.includes(z.eigen) ? z.s : '', t: ich ? z.t.replace(g.players[z.eigen].name + ' erhält', 'Du erhältst') : z.t })); }
     if (m.wurf && l.length) l[0].s = [l[0].s, `Kampf ${m.wurf[0]} gegen ${m.wurf[1]}.`].filter(Boolean).join(' ');
     return l.map((z, i) => Object.assign(z, { n: i, ks: orte(z.ks) })).sort((x, y) => !!y.mein - !!x.mein);
   }
   const text = t => esc(t).replace(/(\d+) Handelsmarker(?=[ .,]|$)/g, (_, n) => `<b class="mhm">${n}${v('marker')}<span class="vh"> Handelsmarker</span></b>`);
   function zeileHtml(m, z) {
     const wer = z.barb ? v('p-barb', 'Plünderer') : z.pid != null ? crestOf(z.pid, 'sm') : '', inn = `${v(z.i)}<span><b>${text(z.t)}</b>${z.s ? `<small>${text(z.s)}</small>` : ''}</span>${wer}`, cls = 'mzl' + (z.mein && m.taten.length ? (z.ab ? ' gut' : ' weh') : '');
+    if (z.tu) return `<button class="${cls}" data-do="${z.tu}">${inn}<i class="hin">${icon('u-los')}</i></button>`;
     return z.ks.length ? `<button class="${cls}" data-do="meldOrt:${m.id}.${z.n}" title="Auf der Karte zeigen">${inn}<i class="hin">${icon('u-auge')}<span class="vh">Auf der Karte zeigen</span></i></button>` : `<div class="${cls}">${inn}</div>`;
   }
 
@@ -171,5 +172,7 @@ const meldungen = (() => {
     const runden = [...new Set(verlauf.map(m => m.r))].sort((a, b) => b - a);
     show(head('Meldungen', 'Tippe auf eine Zeile mit Auge, und die Karte zeigt dir den Ort.', 'u-glocke') + (runden.length ? runden.map(r => `<h3>Runde ${r}</h3><div class="mliste2">${verlauf.filter(m => m.r === r).reverse().map(m => `<div class="mgr">${m.titel ? `<div class="mk"><b>${esc(m.titel)}</b></div>` : ''}${zeilen(m).map(z => zeileHtml(m, z)).join('')}</div>`).join('')}</div>`).join('') : '<p class="note">Noch ist nichts geschehen.</p>'), 'meldungen');
   }
-  return { sieh, beginne, zurueck, nachtrag, zeichne, schliesse, zumOrt, dialog };
+  /** Eine andere eigene Online-Partie wartet jetzt auf den Spieler. */
+  function ruf(t) { neu({ art: 'tisch', rest: LANG, zeilen: [{ t: `Du bist an Tisch ${t.code} dran.`, s: `Runde ${t.round || 1}, antippen zum Wechseln`, i: 'u-leute', tu: 'watch:' + t.code }] }); zeichne(); }
+  return { ruf, sieh, beginne, zurueck, nachtrag, zeichne, schliesse, zumOrt, dialog };
 })();
