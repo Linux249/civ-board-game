@@ -738,12 +738,14 @@ function renderDock() {
   box.innerHTML = p.row.map(type => {
     const slot = E.rawSlot(g, p, type), lvl = p.lvl[type], gov = p.gov === type;
     let cls = '', act = `card:${type}`, up = 0, to = 0;
-    if (!my) { if (live && r && g.phase === 'resolve') cls = r.type === type ? 'act' : 'dim'; }
+    if (preview) cls = '';
+    else if (!my) cls = live && r && g.phase === 'resolve' && r.type === type ? 'act' : 'dim';
     else if (g.phase === 'choose') cls = 'can';
     else if (g.phase === 'token') { if (p.tok[type] < cap) { cls = 'can'; act = `token:${type}`; } else cls = 'dim'; }
     else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = to = q.level; } else cls = 'dim'; }
     else if (g.phase === 'gov') { if (govs.includes(type)) { cls = 'can'; act = `gov:${type}`; } else cls = 'dim'; }
     else if (r) { cls = r.type === type ? 'act' : 'dim'; up = ups.find(l => lvl < l) || 0; if (up && cls === 'dim') cls = 'bald'; }
+    else cls = 'dim';      // Zug abgewickelt: keine Karte ist mehr spielbar
     return cardFace(p, type, { tag: 'button', cls, up, to, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]}${up ? `, kann auf Stufe ${E.ROMAN[up]} steigen,` : ''} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
   }).join('');
   if (!calm() && !preview) box.querySelectorAll('.fc').forEach((el, i) => {      // Karten gleiten auf ihren neuen Platz; beim Spielerwechsel wird neu ausgeteilt
