@@ -1081,6 +1081,7 @@ function doAct(g, a) {
       if (r.type === 'kultur') { h.owner = pid; h.rf = false; r.left--; takeSpace(g, pid, k); autoFinish(g); return; }
       if (r.type === 'handel') {
         const i = r.sel, info = traderInfo(g, pid, i, r).get(k);
+        if (h.town != null || (h.city && h.city.o !== pid)) g.fahrt = { id: ++g.seq, pid, i, von: p.car[i], k };      // letzte Handelsfahrt, nur für die Anzeige
         if (info.kind === 'explore') {
           scout(g, pid, info.from); reveal(g, h.reg);
           gainFree(g, pid, 1, 'Entdeckerlohn');

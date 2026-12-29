@@ -28,6 +28,8 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   Wer am Zug ist, eine Rückfrage beantworten muss oder angegriffen wurde, bekommt nach zehn Sekunden eine Nachricht, wenn er sie auf dem Gerät eingeschaltet hat und den Tisch
   nicht gerade vor sich hat. Auf iPhone und iPad geht das nur, wenn Eiland auf dem Home-Bildschirm liegt und von dort geöffnet ist. Das Schlüsselpaar (VAPID)
   erzeugt der Server beim ersten Start und legt es in seine Ablage; ins Repo gehört es nicht, und einzurichten ist nichts.
+- **Bewegung auf der Karte**: `bewegung.js` vergleicht den gezeigten mit dem neuen Spielstand und nennt, was sich geändert hat. `brett3d.js` und die flache Karte spielen das ab,
+  gleich ob der Zug vom eigenen Gerät, von der KI oder vom Online-Tisch kommt. Wer im System weniger Bewegung eingestellt hat, sieht nur das Ergebnis.
 - **Hinweis bei Angriffen**: Die Engine schreibt jede Tat gegen einen Clan nach `g.taten` (Aufbau bei `tat()`). `ui.js` zeigt sie dem Betroffenen im Kampf- oder
   Ereignisdialog oder gesammelt, wenn er zurückkommt; `tatSatz()` in `tische.js` liefert den Satz dazu, auch für die Push-Nachricht.
 - **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die

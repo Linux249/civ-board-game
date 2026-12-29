@@ -135,6 +135,7 @@ function unpack(s) {
       for (const [f, hi] of [['n', 9], ['a', 9], ['z', 99]]) if (int(t[f], 0, hi, null) != null) c[f] = t[f];
       return c;
     }),
+    ...(o.fahrt && hk(o.fahrt.k) && pid(o.fahrt.pid) != null ? { fahrt: { id: int(o.fahrt.id, 0, 1e9, 0), pid: o.fahrt.pid, i: int(o.fahrt.i, 0, 9, 0), von: hk(o.fahrt.von), k: o.fahrt.k } } : {}),
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
   if (o.v === 2) {

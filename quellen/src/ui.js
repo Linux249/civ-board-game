@@ -103,8 +103,28 @@ const EDGE = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]];      // Nachb
 const corner = (i, s) => { const a = Math.PI / 180 * (60 * i - 90); return [s * Math.cos(a), s * Math.sin(a)]; };
 const ownerOf = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
 let lastSig = null, brett = null, brett3d = null;      // brett: das 3D-Brett, solange es zu sehen ist
+/** Neuer, geladener oder zurückgenommener Stand: nichts davon als Zug vertonen oder abspielen. */
+function gemerkt() { EilandTon.merke(g); EilandBewegt.vergiss(); unterwegs = {}; bewegtBis = 0; clearTimeout(kino); kino = 0; }
+let bewegtBis = 0;      // so lange läuft auf der Karte noch etwas
+const flugzielEl = (pid, was) => (!film && pid === vorratPid() && !$('vorrat').hidden ? $('vorrat').querySelector(`[data-r="${was}"]`) : $('chips').children[pid]);
+/** Hier kommt ein Rohstoff an: beim eigenen Clan im Vorrat, sonst am Wappen. */
+function angekommen(pid, was) {
+  if (film || !g || !g.players[pid]) return;
+  if (pid === vorratPid()) { if (unterwegs[was]) unterwegs[was]--; renderVorrat(); const e = $('vorrat').querySelector(`[data-r="${was}"]`); if (e && e.animate && !calm()) e.animate([{ transform: 'none' }, { transform: 'scale(1.55)', offset: .3 }, { transform: 'none' }], { duration: 480, easing: 'ease-out' }); if (e) EilandBewegt.gutschrift(e, 'r-' + was, col(pid)); }
+  else EilandBewegt.gutschrift($('chips').children[pid], 'r-' + was, col(pid));
+}
+const resVon = t => t.was || E.NATURALS[g.nats[t.nat].def].res;
+/** Was seit dem letzten Zeichnen geschah, zum Abspielen auf der Karte. */
+function neueBewegung() {
+  const n = EilandBewegt.sieh(g); if (!n.liste.length || calm() || document.hidden) return [];
+  bewegtBis = performance.now() + n.dauer;
+  if (!film) for (const t of n.liste) if (t.art === 'res' && !t.bleibt && t.pid === vorratPid()) { unterwegs[t.was] = (unterwegs[t.was] || 0) + 1; const u = unterwegs; setTimeout(() => { if (u === unterwegs && u[t.was]) { u[t.was] = 0; renderVorrat(); } }, 3500); }      // die Zahl springt erst, wenn der Rohstoff da ist
+  renderVorrat();
+  return n.liste;
+}
 function renderMap() {
   if (filmFremd()) return;
+  const taten = neueBewegung();
   const my = !preview && mine(), r = g.res, me = E.cur(g), opts = new Set(my ? E.hexOptions(g) : []);
   const atk = r && r.type === 'wehr' && r.mode === 'attack';
   const info = my && armyMode(r) && r.sel != null && !r.combat ? E.armyInfo(g, me.id, r.sel, r) : null;
@@ -117,7 +137,7 @@ function renderMap() {
   if (brett) {
     const felder = new Map([...opts].map(k => [k, g.hex[k].fog ? 'nebel' : atk || (info && info.get(k) && info.get(k).kind === 'attack') ? 'angriff' : 'ziel']));
     ghostOf = null;
-    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
+    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], taten, knapp: !!film, wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
     if (hoverK) hoverHex(g.hex[hoverK] ? hoverK : null);
     return;
   }
@@ -162,16 +182,59 @@ function renderMap() {
     if (h.fort) s += `<use href="#p-fort" x="-22" y="-25" width="44" height="44" style="color:${h.city ? col(h.city.o) : '#8b97a4'}"/>`;
     else if (h.city) s += `<use href="#${h.city.cap ? 'p-cap' : 'p-city'}" x="${h.city.cap ? -24 : -20}" y="${h.city.cap ? -28 : -23}" width="${h.city.cap ? 48 : 40}" height="${h.city.cap ? 48 : 40}" style="color:${col(h.city.o)}"/>`;
     if (h.city && h.city.w) s += `<circle cx="17" cy="13" r="11" fill="#081c23"/><use href="#v-wunder" x="8.500" y="4" width="17" height="17"/>`;
-    if (E.barbAt(g, k)) s += `<use href="#p-barb" x="-18" y="-22" width="36" height="36"/>`;
-    (carts[k] || []).forEach((c, j) => { s += `<use href="#p-cart" x="${-3 - j * 12}" y="7" width="27" height="22" style="color:${col(c.pid)}"/>`; });
-    (arms[k] || []).forEach((a, j) => { s += `<use href="#p-army" x="${-30 + j * 11}" y="-31" width="27" height="32" style="color:${col(a.pid)}"/>`; });
-    sig[k] = `${h.owner}|${h.rf}|${h.dist}|${h.city ? h.city.o + (h.city.w || '') : ''}|${(arms[k] || []).length}|${(carts[k] || []).length}|${h.town != null ? g.towns[h.town].lord : ''}|${!!E.barbAt(g, k)}`;
-    if (s) pieces += `<g ${at}><g${lastSig && lastSig[k] !== undefined && lastSig[k] !== sig[k] ? ' class="pop"' : ''}>${s}</g></g>`;
+    if (E.barbAt(g, k)) s += `<use data-fig="b${g.barbs.findIndex(b => b.pos === k)}" href="#p-barb" x="-18" y="-22" width="36" height="36"/>`;
+    (carts[k] || []).forEach((c, j) => { s += `<use data-fig="c${c.pid}.${c.i}" href="#p-cart" x="${-3 - j * 12}" y="7" width="27" height="22" style="color:${col(c.pid)}"/>`; });
+    (arms[k] || []).forEach((a, j) => { s += `<use data-fig="a${a.pid}.${a.i}" href="#p-army" x="${-30 + j * 11}" y="-31" width="27" height="32" style="color:${col(a.pid)}"/>`; });
+    sig[k] = `${h.owner}|${h.rf}|${h.dist}|${h.city ? h.city.o + (h.city.w || '') : ''}|${h.town != null ? g.towns[h.town].lord : ''}`;
+    if (s) pieces += `<g ${at}><g data-teile="${k}"${lastSig && lastSig[k] !== undefined && lastSig[k] !== sig[k] ? ' class="pop"' : ''}>${s}</g></g>`;
     if (selHex === k) marks += `<polygon ${at} class="selc" points="${P_IN}"/>`;
   }
   lastSig = sig;
+  const vorherBild = new Map(taten.filter(t => t.art === 'einsturz' || t.art === 'lager').map(t => { const e = $('hexes').querySelector(`[data-teile="${t.k}"]`); return [t.k, e ? e.innerHTML.replace(/ data-fig="[^"]*"/g, '') : '']; }));
   $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}</g>`;
+  flachBewegen(taten, vorherBild);
   ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
+}
+
+let flachWo = {};
+/** Bewegung auf der flachen Karte: Figuren laufen, dazu Ringe, Brocken und Zeichen. */
+function flachBewegen(taten, vorherBild) {
+  const alt = flachWo, wege = {}, ort = k => hx(g.hex[k]); flachWo = EilandBewegt.bild(g).fig;
+  if (taten.length || Object.keys(alt).length) for (const id in flachWo) { const a = alt[id], b = flachWo[id]; if (!b || a === b || !g.hex[b] || lastSpiel !== spielId()) continue;
+    if (a && g.hex[a]) { const [x0, y0] = ort(a), [x1, y1] = ort(b); wege[id] = [x0 - x1, y0 - y1, Math.min(900, 200 + Math.hypot(x0 - x1, y0 - y1) * 4)]; } else wege[id] = [0, 0, 350]; }
+  lastSpiel = spielId();
+  for (const t of taten) if ((t.art === 'anprall' || (t.art === 'kampf' && t.zurueck)) && t.fig && flachWo[t.fig]) { const [x0, y0] = ort(flachWo[t.fig]), [x1, y1] = ort(t.k); wege[t.fig] = [(x1 - x0) * .6, (y1 - y0) * .6, 520, true]; }
+  if (calm() || document.hidden) return;
+  EilandBewegt.laufe($('hexes'), wege);
+  EilandBewegt.flach(taten, { ebene: $('fx'), ort, farbe: col, ecken: P_FULL, alt: k => vorherBild.get(k), resVon, flug: flachFlug });
+}
+let lastSpiel = '';
+const spielId = () => (film ? 'film' : (net.code || 'hier') + Object.keys(g.hex).length);
+/** Der Rohstoff hüpft vom Feld zum Vorrat oder Wappen. */
+function flachFlug(was, k, pid) {
+  const el = flugzielEl(pid, was); if (film || brett || !el || !g.hex[k]) return;
+  const b = svg.getBoundingClientRect(), z = el.getBoundingClientRect(), [x, y] = hx(g.hex[k]), x0 = b.left + view.x + x * view.s - 17, y0 = b.top + view.y + y * view.s - 17, x1 = z.left + Math.min(z.width / 2, 60) - 17, y1 = z.top + z.height / 2 - 17, d = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  d.setAttribute('class', 'flug'); d.innerHTML = `<use href="#r-${was}"/>`; document.body.append(d);
+  d.animate([{ transform: `translate(${x0}px,${y0}px) scale(.6)` }, { transform: `translate(${x0}px,${y0 - 34}px) scale(1.5)`, offset: .38, easing: 'ease-in' }, { transform: `translate(${x1}px,${y1}px) scale(.7)` }], { duration: 950, easing: 'ease-out' }).onfinish = () => { d.remove(); angekommen(pid, was); };
+}
+
+// ---------- Eigener Vorrat an Rohstoffen ----------
+let unterwegs = {};      // Rohstoffe, die noch zum Vorrat fliegen
+/** Wessen Vorrat dieses Gerät zeigt: online der eigene, an einem gemeinsamen Gerät der Clan am Zug, solange ein Mensch ihn führt. */
+let vorratZuletzt = 0;
+function vorratPid() {
+  if (!g || preview) return null;
+  const l = g.players.map(p => p.id).filter(isMine); if (!l.length) return null;
+  if (l.length > 1) { const a = E.cur(g).id; if (l.includes(a)) vorratZuletzt = a; if (l.includes(vorratZuletzt)) return vorratZuletzt; }
+  return l[0];
+}
+function renderVorrat() {
+  const el = $('vorrat'), pid = film ? null : vorratPid(); el.hidden = pid == null; if (el.hidden) return;
+  const p = g.players[pid], viele = g.players.filter(q => isMine(q.id)).length > 1, nat = r => g.nats.filter(n => n.holder === pid && E.NATURALS[n.def].res === r).length;
+  const zahl = r => Math.max(0, p.res[r] - (unterwegs[r] || 0)), text = Object.keys(E.RES).map(r => `${zahl(r)} ${E.RES[r].name}${nat(r) ? `, dazu ${nat(r)} je Zug vom Naturwunder` : ''}`);
+  const html = `${viele ? crestOf(pid, 'sm') : ''}${Object.keys(E.RES).map(r => `<span data-r="${r}" class="${zahl(r) || nat(r) ? '' : 'leer'}">${v('r-' + r)}<b>${zahl(r)}</b>${nat(r) ? `<i>+${nat(r)}</i>` : ''}</span>`).join('')}`;
+  if (el.dataset.h === html) return;
+  el.dataset.h = html; el.dataset.do = 'player:' + pid; el.innerHTML = html; el.title = 'Rohstoffe: ' + text.join(' · '); el.setAttribute('aria-label', `Rohstoffe von ${p.name}: ${text.join(', ')}`);
 }
 
 // ---------- Hover: Felder, Vorschau, Begriffe ----------
@@ -342,6 +405,8 @@ function setBrett(an) {
   if (an && !brett3d) brett3d = EilandBrett.create(el, {
     tippen: k => tapHex(k),
     zeigen(k, e) { if (e) tipXY = [e.clientX, e.clientY - (e.pointerType === 'touch' ? 40 : 0)]; if (k !== hoverK) hoverHex(k); else if (k) placeTip(...tipXY); },
+    wappen(pid, was) { const e = flugzielEl(pid, was); if (!e) return null; const z = e.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: z.left + Math.min(z.width / 2, 60) - b.left, y: z.top + z.height / 2 - b.top }; },
+    angekommen,
     verloren() { setTimeout(() => { if (brett && brett3d.verloren()) { setBrett(false); render(); fit(); } }, 4000); },
   });
   brett = an ? brett3d : null;
@@ -615,7 +680,7 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { if (film) film.zeichne(); renderTop(); renderMap(); renderDock(); renderCoach(); }
+function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); }
 
 // ---------- Einführungspartie ----------
 let coachSig = '';
@@ -671,10 +736,21 @@ function run(a) {
 /** Hält den neuen Stand fest: im Browser oder am Tisch. */
 function commit() { if (net.code) { net.rev++; push(); } else { verbucheHier(); save(); } }
 /** Zeigt den nächsten Pflichtdialog (Kampf, Ereignis, Spielende) oder gibt die Karte frei. */
-function pending() { if (!preview && !draussen) { EilandTon.sieh(g); nextDialog(); kiSoon(); } }
+function pending() {
+  if (preview || draussen) return;
+  EilandTon.sieh(g); const w = erstZusehen();
+  if (w > 60) { if (modal === 'combat') hide(); clearTimeout(kino); kino = setTimeout(() => { kino = 0; if (!preview && !draussen) nextDialog(); }, w); } else if (!kino) nextDialog();
+  kiSoon();
+}
+let kino = 0;      // Uhr, solange ein Dialog auf die Karte wartet
+const quiet = (a, d) => kiOf(a) && (d == null || kiOf(d));        // Kämpfe unter KI-Gegnern brauchen keinen Dialog
+/** Ein Ergebnis kommt erst als Dialog, wenn es auf der Karte zu sehen war. Rückgabe: Wartezeit in Millisekunden. */
+function erstZusehen() {
+  const l = g.combatLog, neu = (l && l.id > seen.combat && !quiet(l.att, l.def)) || (g.eventLog && g.eventLog.id > seen.event) || (g.phase === 'over' && !seen.over);
+  return neu ? Math.min(1500, Math.max(0, bewegtBis - performance.now())) : 0;
+}
 function nextDialog() {
   const r = g.res;
-  const quiet = (a, d) => kiOf(a) && (d == null || kiOf(d));        // Kämpfe unter KI-Gegnern brauchen keinen Dialog
   if (r && r.combat && !quiet(E.cur(g).id, r.combat.def)) return openCombat(r.combat, false);
   if (g.combatLog && g.combatLog.id > seen.combat) {
     if (!quiet(g.combatLog.att, g.combatLog.def)) return openCombat(g.combatLog, true);
@@ -762,6 +838,7 @@ function kiSoon() {
 }
 function kiStep() {
   if (preview || draussen || g.phase === 'over' || !kiStufe(E.actor(g)) || kiRang() < 0) return;
+  if (kino) { kiTimer = setTimeout(kiStep, 120); return; }
   if (['setup', 'event', 'sageEnd', 'combatEnd', 'taten', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
   if (kiRang() > 0) kiHier = true;
   const a = EilandKI.choose(g, kiStufe(E.actor(g)));
@@ -1021,12 +1098,13 @@ function imFilm(fn) { const echt = g; g = filmBild; try { fn(); } finally { g = 
 function filmStart() {
   if (preview || film || g.phase !== 'over' || !EilandFilm.lohnt(g)) return;
   hide(); seen.over = true; lastSig = null; document.body.classList.add('imfilm');
-  let nebel = -1;
+  let nebel = -1, filmStelle = -9; EilandBewegt.vergiss(); renderVorrat();
   film = { zeichne() {} };
   film = EilandFilm.spiele($('film'), $('filmtext'), g, {
     name: pname, farbe: col, wappen: pid => crestOf(pid, 'sm'), symbol: id => v(id), ruhig: calm(), ende: openOver,
-    zeige(b) {
-      filmBild = b;
+    zeige(b, i) {
+      if (i !== filmStelle + 1) EilandBewegt.vergiss();      // gesprungen statt abgespielt
+      filmBild = b; filmStelle = i;
       const n = Object.values(b.hex).filter(h => h.fog).length, neu = n !== nebel; nebel = n;
       imFilm(() => { renderTop(); renderMap(); if (neu && !(brett ? brett.nutzer : view.user)) fit(); });      // taucht Neuland auf, rückt es mit ins Bild
     },
@@ -1038,7 +1116,7 @@ function filmStart() {
 }
 function filmAus() {
   if (!film) return;
-  film.aus(); film = filmBild = null; lastSig = null; document.body.classList.remove('imfilm');
+  film.aus(); film = filmBild = null; EilandBewegt.vergiss(); lastSig = null; document.body.classList.remove('imfilm');
   render(); if (!(brett ? brett.nutzer : view.user)) fit();
 }
 const filmKnopf = () => (g.phase === 'over' && EilandFilm.lohnt(g) ? `<button class="btn big" data-do="film">${v('u-los')}Zeitraffer ansehen</button>` : '');
@@ -1402,7 +1480,7 @@ function dropTable() {
 function holeLokal() {
   const s = load();
   undo = null;
-  if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = E.actor(g); EilandTon.merke(g); }
+  if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = E.actor(g); gemerkt(); }
   else { g = previewGame(); preview = true; }
 }
 /** Zurück vom Tisch in die Spieleliste. */
@@ -1445,7 +1523,7 @@ function onTable(d) {
   kiHier = false; g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
     watchList(false);
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; EilandTon.merke(g);
+    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; gemerkt();
     geheRein();
   }
   render(); if (first) fit(); pending(); tick();
@@ -1559,7 +1637,7 @@ function beginGame(cfg, kis, tut) {
   if (tut) g.tut = tut;
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
   store.set(tatenKey(), JSON.stringify({ spiel: 'hier', ids: [] }));
-  EilandTon.merke(g); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
+  gemerkt(); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
   if (g.sturm && $('sheet').hidden) openStorm();
 }
 
@@ -1580,7 +1658,7 @@ const DO = {
   wonder(id) { hide(); run({ t: 'wonder', id }); },
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
   attack() { hide(); run({ t: 'hex', k: spot }); },
-  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; EilandTon.merke(g); commit(); render(); toast('Zug zurückgenommen.'); },
+  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; gemerkt(); commit(); render(); toast('Zug zurückgenommen.'); },
   seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter,
   teil(n) { teil = TEILE[n] ? n : 'clans'; gedrueckt('teil', teil); document.querySelectorAll('#panel [data-teil]').forEach(x => { x.hidden = x.dataset.teil !== teil; }); $('panel').scrollTop = 0; },
   neuOffen() { syncSetup(); neuOffen = !neuOffen; $('newbox').innerHTML = newTableHtml(); },
@@ -1652,7 +1730,7 @@ function start(data) {
   if (s) {
     g = s; preview = false;
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };
-    lastActor = E.actor(g); EilandTon.merke(g);
+    lastActor = E.actor(g); gemerkt();
     if (drin || (data && data.g)) { merkeOrt(); render(); fit(); pending(); }
     else { render(); zuSeite(''); }
   } else {

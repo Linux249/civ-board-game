@@ -75,6 +75,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @keyframes march{to{stroke-dashoffset:-18}}
 #cursor{fill:#fff;fill-opacity:.13;stroke:#fff;stroke-width:3;stroke-linejoin:round;pointer-events:none}
 .pop{transform-box:fill-box;transform-origin:50% 70%;animation:pop .42s cubic-bezier(.2,1.6,.4,1)}
+.plus1{position:fixed;z-index:9;display:flex;align-items:center;gap:4px;padding:2px 9px 2px 10px;border-radius:99px;background:var(--deep);box-shadow:0 0 0 2px var(--c),0 0 22px 3px var(--c);pointer-events:none} .plus1 b{font:700 18px/1.4 var(--display);color:var(--buoy)} .plus1 svg{width:22px;height:22px}
+#vorrat{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:4px;border:0;border-radius:12px;padding:5px 9px;background:rgba(8,28,35,.93)} #vorrat[hidden]{display:none} #vorrat:hover{background:var(--raised)}
+#vorrat span{display:flex;align-items:center;gap:4px;padding:0 3px} #vorrat .v{width:25px;height:25px} #vorrat b{font:800 19px/1 var(--body);font-variant-numeric:tabular-nums;min-width:11px;text-align:left} #vorrat i{font:700 13px/1 var(--body);color:var(--buoy)} #vorrat .leer{opacity:.5}
+.imfilm #vorrat,.draussen #vorrat{display:none}
+.flug{position:fixed;z-index:9;left:0;top:0;width:34px;height:34px;pointer-events:none}
+#fx .plus{font:700 19px var(--display);fill:var(--buoy);stroke:var(--deep);stroke-width:4;paint-order:stroke}
+#fx rect,#fx polygon{stroke-linejoin:round} [data-fig]{transform-box:fill-box;transform-origin:50% 80%}
 @keyframes pop{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
 #when{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:10px;background:rgba(8,28,35,.88);border-radius:12px;padding:6px 11px;font-size:13px;font-weight:600}
 #when b{font-family:var(--display);font-size:20px;font-weight:700;line-height:1}
@@ -87,6 +94,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #zoom button:hover{background:var(--raised)}
 #zoom svg{width:19px;height:19px}
 #toast{position:absolute;left:50%;bottom:12px;transform:translate(-50%,8px);max-width:calc(100% - 32px);background:var(--paper);color:var(--ink);border-radius:10px;padding:9px 16px;font-weight:700;font-size:15px;text-align:center;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 6px 0 rgba(4,14,18,.5)}
+@media (max-width:899px){#toast{bottom:62px}}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- Schwebende Info ---------- */

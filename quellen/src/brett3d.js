@@ -255,15 +255,26 @@ function ringBand(b, innen, aussen, y, f, kanten = 63) {
     for (const v of [[ax * innen, az * innen], [bx * innen, bz * innen], [bx * aussen, bz * aussen], [ax * innen, az * innen], [bx * aussen, bz * aussen], [ax * aussen, az * aussen]]) { o.p.push(v[0], y, v[1]); o.c.push(...c); o.w.push(0); } }
 }
 /** Alles, was Spieler auf ein Feld bauen: Marker, Mauern, Bezirk, Stadt, Ort, Festung, Lager. */
+/** Befestigung rund um ein Feld; eigenes Teil, damit sie allein emporwachsen kann. */
+function wallbau(e) {
+  const b = new Bau(), st = stilVon(e);
+  for (let i = 0; i < 6; i++) { const [ax, az] = ECKE[i], [bx, bz] = ECKE[i + 1], r = .84, w = -Math.atan2(bz - az, bx - ax), [f1, f2, pfahl] = st.wehr, an = (t, fn) => fn((ax + (bx - ax) * t) * r, (az + (bz - az) * t) * r);
+      if (pfahl) { for (let j = 1; j < 8; j++) an(j / 8, (x, z) => b.rund(.035, .04, .13 + j % 2 * .025, 5, f1, x, 0, z).kegel(.042, .07, 5, f2, x, .13 + j % 2 * .025, z)); an(.5, (x, z) => b.kasten(.76, .025, .025, f2, x, .07, z, w)); }
+      else { an(.5, (x, z) => b.kasten(.72, .13, .07, f1, x, 0, z, w)); for (const t of [.25, .5, .75]) an(t, (x, z) => b.kasten(.09, .055, .075, f1, x, .13, z, w)); }
+      b.rund(.075, .085, .2, 6, f2, ax * r, 0, az * r).kegel(.1, .11, 6, e.farbe, ax * r, .2, az * r); }
+  return b.fertig();
+}
+/** Weltwunder neben der Stadt, ebenfalls ein eigenes Teil. */
+function wunderbau(id) {
+  const b = new Bau(), [art, epoche] = WUNDERART[id];
+  b.bei(.36, 0, -.2, -.1, 1.22, () => { for (let i = 0; i < epoche; i++) b.rund(.37 - i * .035, .39 - i * .035, .035, epoche === 1 ? 14 : epoche === 2 ? 8 : 6, i % 2 ? '#fff8ea' : art, 0, i * .035, 0); b.leucht(() => b.rund(.41, .41, .012, 14, GOLD)); b.bei(0, epoche * .035, 0, 0, .95, () => WUNDER[id](b)); });
+  return b.fertig();
+}
 function bauwerk(h, e) {
   const b = new Bau();
   if (e.farbe) {
     ringBand(b, .76, .95, .016, DUNKEL, e.kanten); ringBand(b, .79, .92, .022, e.farbe, e.kanten);
     const st = stilVon(e);
-    if (h.rf) for (let i = 0; i < 6; i++) { const [ax, az] = ECKE[i], [bx, bz] = ECKE[i + 1], r = .84, w = -Math.atan2(bz - az, bx - ax), [f1, f2, pfahl] = st.wehr, an = (t, fn) => fn((ax + (bx - ax) * t) * r, (az + (bz - az) * t) * r);
-      if (pfahl) { for (let j = 1; j < 8; j++) an(j / 8, (x, z) => b.rund(.035, .04, .13 + j % 2 * .025, 5, f1, x, 0, z).kegel(.042, .07, 5, f2, x, .13 + j % 2 * .025, z)); an(.5, (x, z) => b.kasten(.76, .025, .025, f2, x, .07, z, w)); }
-      else { an(.5, (x, z) => b.kasten(.72, .13, .07, f1, x, 0, z, w)); for (const t of [.25, .5, .75]) an(t, (x, z) => b.kasten(.09, .055, .075, f1, x, .13, z, w)); }
-      b.rund(.075, .085, .2, 6, f2, ax * r, 0, az * r).kegel(.1, .11, 6, e.farbe, ax * r, .2, az * r); }
     if (h.dist && BEZIRK[h.dist]) { b.bei(0, 0, 0, 0, 1.12, () => BEZIRK[h.dist](b, e.farbe)); b.bei(-.46, 0, .16, .5, 1, () => st.haus(b, e.farbe, .9)); b.bei(.44, 0, .22, -.6, 1, () => st.haus(b, e.farbe, .8)); }
     else if (!h.city && h.town == null && !h.fort) b.fahne(e.farbe, -.5, h.t === 'huegel' ? .02 : 0, .34, .42, .22);
   }
@@ -289,8 +300,7 @@ function bauwerk(h, e) {
     };
     if (!w) kern();
     else {      // Das Wunder steht groß neben der Stadt; Stufen nach Epoche, Sockel nach Art
-      b.bei(-.24, 0, .1, 0, h.city.cap ? .8 : .84, kern); const [art, epoche] = WUNDERART[h.city.w];
-      b.bei(.36, 0, -.2, -.1, 1.22, () => { for (let i = 0; i < epoche; i++) b.rund(.37 - i * .035, .39 - i * .035, .035, epoche === 1 ? 14 : epoche === 2 ? 8 : 6, i % 2 ? '#fff8ea' : art, 0, i * .035, 0); b.leucht(() => b.rund(.41, .41, .012, 14, GOLD)); b.bei(0, epoche * .035, 0, 0, .95, () => WUNDER[h.city.w](b)); });
+      b.bei(-.24, 0, .1, 0, h.city.cap ? .8 : .84, kern);
       b.fahne(f, .7, 0, .08, .45, .16);
     }
   }
@@ -464,9 +474,77 @@ function create(el, haken) {
   }
   const marke = (q, m, x, y, z, s) => { const sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, 1); sp.userData.s = s; schilder.add(sp); sp.renderOrder = 5; sp.userData.geteilt = true; q.add(sp); };
 
-  // Bewegungen: kleine Zeitleisten, die Schatten laufen mit
-  function bewege(ms, fn, spaeter = 0) { if (ruhig() || !ambient.an) { fn(1); return; } fn(0); laeuft.push({ t0: performance.now() + spaeter, ms, fn }); anstoss(); }
+  // Bewegungen: kleine Zeitleisten; die Schatten laufen mit, außer bei reinem Licht (still)
+  function bewege(ms, fn, spaeter = 0, still = false) { if (ruhig() || (opt && opt.knapp && !ambient.an)) { fn(1); return; } fn(0); laeuft.push({ t0: performance.now() + spaeter, ms, fn, still }); anstoss(); }
+  const dann = (ms, fn) => bewege(1, v => { if (v >= 1) fn(); }, ms, true);
   const feder = t => (t >= 1 ? 1 : 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2)), sanft = t => t * t * (3 - 2 * t);
+
+  // ---------- Effekte: Staub, Funken, Ringe, Licht, Zeichen ----------
+  let tat = new Map();      // Feld → was dort gerade geschah
+  const spuk = new T.Group(); welt.add(spuk);      // alles Vergängliche
+  const MAX = 220, kiesel = new T.IcosahedronGeometry(1, 0); let brocken = [];
+  const schwarm = mat => { const m = new T.InstancedMesh(kiesel, mat, MAX); m.count = 0; m.frustumCulled = false; m.visible = false; m.setColorAt(0, new T.Color('#ffffff')); szene.add(m); return m; };
+  const staubnetz = schwarm(new T.MeshStandardMaterial({ roughness: .95, metalness: 0 })), funkennetz = schwarm(new T.MeshBasicMaterial({ toneMapped: false, fog: false }));
+  const zufall = (a, b) => a + Math.random() * (b - a);
+  /** n Teilchen ab (x, y, z). o: r Startkreis, weit, hoch, gross, ms, licht (Funken statt Staub), schwer, warte */
+  function stiebe(x, y, z, n, farben, o = {}) {
+    if (!ambient.an || guete || opt.knapp) n = Math.ceil(n * .55);
+    for (let i = 0; i < n && brocken.length < MAX; i++) { const a = zufall(0, TAU), q = Math.sqrt(Math.random()), w = (o.weit || 1) * zufall(.4, 1), r0 = (o.r || .3) * q;
+      brocken.push({ x: x + Math.cos(a) * r0, y: y + .05, z: z + Math.sin(a) * r0, vx: Math.cos(a) * w, vy: (o.hoch || 1.6) * zufall(.5, 1), vz: Math.sin(a) * w, b: y + .03, s: (o.gross || .07) * zufall(.55, 1.2), t: 0, l: (o.ms || 800) / 1000 * zufall(.7, 1.1), g: o.schwer == null ? 5 : o.schwer, d: zufall(-6, 6), f: new T.Color(farben[i % farben.length]), licht: !!o.licht }); }
+    anstoss();
+  }
+  const pM = new T.Matrix4(), pQ = new T.Quaternion(), pE = new T.Euler(), pV = new T.Vector3(), pS = new T.Vector3();
+  function fliegen(dt) {
+    let a = 0, b = 0; brocken = brocken.filter(p => (p.t += dt) < p.l);
+    for (const p of brocken) { p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < p.b) { p.y = p.b; p.vy *= -.3; p.vx *= .6; p.vz *= .6; }
+      const v = p.t / p.l, s = p.s * (p.licht ? 1 - v : v < .15 ? v / .15 : 1 - Math.pow((v - .15) / .85, 3)) + 1e-4; pQ.setFromEuler(pE.set(p.d * p.t, p.d * p.t * .7, 0)); pM.compose(pV.set(p.x, p.y, p.z), pQ, pS.set(s, s, s));
+      const m = p.licht ? funkennetz : staubnetz, i = p.licht ? b++ : a++; m.setMatrixAt(i, pM); m.setColorAt(i, p.f); }
+    for (const [m, n] of [[staubnetz, a], [funkennetz, b]]) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } }
+  }
+  const lichtMat = f => new T.MeshBasicMaterial({ color: f, vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false });
+  /** Sechseck als flacher Ring (y = 0) oder als Lichtwand mit Höhe 1; der Rand verläuft ins Nichts. */
+  const lichtform = (wand, innen = .62) => { const p = [], c = []; for (let i = 0; i < 6; i++) { const A = ECKE[i], B = ECKE[i + 1]; for (const [E, o] of [[A, 0], [B, 0], [B, 1], [A, 0], [B, 1], [A, 1]]) { const q = wand ? 1 : o ? 1 : innen; p.push(E[0] * q, wand ? o : 0, E[1] * q); c.push(1, 1, 1, wand ? .75 * (1 - o) : o); } }
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); q.setAttribute('color', new T.BufferAttribute(new Float32Array(c), 4)); return q; };
+  const RING = lichtform(false), WELLE = lichtform(false, .84), WAND = lichtform(true);
+  function leuchte(form3, x, y, z, f, ms, warte, fn) { const m = new T.Mesh(form3, lichtMat(f)); m.userData.geteilt = true; m.position.set(x, y, z); m.renderOrder = 4; m.visible = false; spuk.add(m); bewege(ms, v => { m.visible = v > 0; m.material.opacity = 1 - v * v; fn(m, 1 - Math.pow(1 - v, 3)); if (v >= 1) { spuk.remove(m); m.material.dispose(); } }, warte, true); }
+  const ring = (x, y, z, f, warte = 0, bis = 1.15, ms = 620) => leuchte(bis > 1.3 ? WELLE : RING, x, y + .06, z, f, ms, warte, (m, v) => { m.material.depthTest = bis <= 1.3; const s = .2 + (bis - .2) * v; m.scale.set(s, 1, s); });
+  const saeule = (x, y, z, f, warte = 0, h = 3, ms = 1300) => leuchte(WAND, x, y + .03, z, f, ms, warte, (m, v) => { const s = .92 - v * .35; m.scale.set(s, .05 + h * v, s); });
+  /** Ein Symbol steigt über dem Feld auf und verblasst. */
+  function zeichen(id, x, y, z, warte = 0, f = '#eef4ef', gr = .62) { const m = schild(id, '#081c23', f, f).clone(), s = new T.Sprite(m); s.renderOrder = 6; s.userData.geteilt = true; s.visible = false; spuk.add(s);
+    bewege(1150, v => { s.visible = v > 0; const w = gr * klemm(ist.d / 13, .9, 2) * (v < .22 ? feder(v / .22) : 1); s.scale.set(w, w, 1); s.position.set(x, y + .75 + sanft(Math.min(1, v * 1.4)) * .5, z); m.opacity = v < .7 ? 1 : 1 - (v - .7) / .3; if (v >= 1) { spuk.remove(s); m.dispose(); } }, warte, true); }
+  const ERDSTAUB = { weide: ['#8fbf5a', '#c8b083', '#a98d62'], feld: ['#e0b449', '#c8a05a', '#a98d62'], wald: ['#3f8f4a', '#7a5b3a', '#a98d62'], huegel: ['#c9703f', '#a5542e', '#dba27c'], berg: ['#8b96a3', '#aeb7c0', '#6d7884'], wasser: ['#bfe8ea', '#8fd0d8', '#eef4ef'] }, TRUEMMER = ['#a9b0b8', '#7a5434', '#5b4632', '#c8b083'], GLUT = ['#ffc83d', '#ff8a3c', '#fff3b0'];
+  /** Der Rohstoff steigt auf, dreht sich und fliegt zum Wappen des Clans. */
+  function flug(art, k, pid, warte) {
+    const R = ROHSTOFF[art]; if (!R) return; const h = g.hex[k], [x, z] = ORT(h), y = HOEHE[h.t] + (h.nat != null ? .62 : GIPFEL[h.t] * .55 + .42), b = new Bau(); R.bau(b);
+    const q = gruppe(b.fertig()), sp = new T.Sprite(schein(R.licht)); q.children.forEach(m => { m.castShadow = false; }); sp.scale.set(1.3, 1.3, 1); sp.userData.geteilt = true; sp.renderOrder = 1; q.add(sp); q.visible = false; spuk.add(q);
+    const gr = 1.2 * klemm(ist.d / 15, .85, 1.6), oben = new T.Vector3(x, y + 1.05, z), hin = new T.Vector3(), unten = [x + (h.nat != null ? 0 : .02), y, z + (h.nat != null ? .6 : .34)]; let spur = 0, an = false;
+    if (opt.knapp) { bewege(420, v => { q.visible = v > 0 && v < 1; q.position.set(unten[0], y + sanft(v) * .9, unten[2]); q.scale.setScalar(gr * (1 - v * .9)); if (v >= 1) weg(q); }, warte, true); return; }
+    bewege(1080, v => {
+      if (v > 0 && !an) { an = true; ring(x, HOEHE[h.t], z, R.licht, 0, .8, 450); stiebe(unten[0], y, unten[2], 12, [R.licht, '#ffffff'], { licht: true, r: .12, weit: 1.1, hoch: 1.8, gross: .05, schwer: 2.5, ms: 650 }); }
+      q.visible = v > 0; q.rotation.y = v * v * 16;
+      if (v < .42) { const t = feder(v / .42); q.position.set(unten[0] + (oben.x - unten[0]) * t, unten[1] + 1.05 * t, unten[2] + (oben.z - unten[2]) * t); q.scale.setScalar(gr * (1 + .35 * t)); }
+      else { const t = Math.pow((v - .42) / .58, 1.8), wo = haken.wappen && haken.wappen(pid, art);
+        if (wo) { const s = ziel(klemm(wo.x, 24, breite - 24), wo.y), d = ist.d * .45; hin.copy(s.origin).addScaledVector(s.direction, d); } else hin.set(x, y + 4, z);
+        q.position.lerpVectors(oben, hin, t); q.position.y += Math.sin(t * Math.PI) * .5; q.scale.setScalar(gr * 1.35 * (1 - t * .78)); if (v - spur > .06) { spur = v; stiebe(q.position.x, q.position.y - .05, q.position.z, 2, [R.licht, '#ffffff'], { licht: true, r: .08, weit: .3, hoch: .3, gross: .045, schwer: .6, ms: 420 }); } }
+      if (v >= 1) { weg(q); if (haken.angekommen) haken.angekommen(pid, art); }
+    }, warte, true);
+  }
+  /** Spielt, was auf einem Feld geschah. Bauten und Figuren bewegen setzeBauten und setzeFiguren. */
+  function zeige(t) {
+    const h = g.hex[t.k]; if (!h) return; const [x, z] = ORT(h), y = HOEHE[h.t], w = t.warte, f = t.pid != null ? opt.farbe(t.pid) : '#eef4ef', erde = ERDSTAUB[h.t] || ERDSTAUB.weide;
+    const staub = (n, o, wann = w) => dann(wann, () => stiebe(x, y, z, n, erde, { r: .6, weit: 1.1, hoch: 1.3, gross: .075, ...o }));
+    if (t.art === 'res') flug(t.was || opt.nat(t.nat).res, t.k, t.pid, w);
+    else if (t.art === 'marker') { ring(x, y, z, f, w); staub(6, { weit: .7, gross: .05 }); }
+    else if (t.art === 'bezirk' || t.art === 'fest') { ring(x, y, z, f, w); staub(t.art === 'fest' ? 16 : 13, { r: t.art === 'fest' ? .85 : .5 }); }
+    else if (t.art === 'stadt') { ring(x, y, z, f, w, 1.9, 800); saeule(x, y, z, f, w, 1.8, 900); staub(20, { weit: 1.5 }); }
+    else if (t.art === 'wunder') { saeule(x, y, z, '#ffd766', w, 5, 1700); ring(x, y, z, '#ffd766', w, 2.6, 1100); staub(16); for (const s of [250, 700, 1100]) dann(w + s, () => stiebe(x + .36, y + .3, z - .2, 12, GLUT, { licht: true, r: .3, weit: .9, hoch: 2.6, gross: .05, schwer: 2, ms: 1100 })); }
+    else if (t.art === 'erobert') { ring(x, y, z, f, w, 1.7, 800); saeule(x, y, z, f, w, 1.6, 900); staub(12); }
+    else if (t.art === 'einsturz' || t.art === 'lager') { const n = t.gross || t.art === 'lager' ? 1 : .5; dann(w + 60, () => { stiebe(x, y + .1, z, 26 * n, TRUEMMER, { r: .45, weit: 1.5, hoch: 2.4, gross: .085 }); stiebe(x, y, z, 14 * n, erde, { r: .7, weit: 1.2, hoch: .8, schwer: 1.2, gross: .11, ms: 1000 }); if (t.gross || t.art === 'lager') stiebe(x, y + .2, z, 14, GLUT, { licht: true, weit: 1.2, hoch: 2.6, gross: .05, schwer: 3 }); }); if (t.art === 'lager') { ring(x, y, z, '#ffc83d', w + 80, 2, 800); zeichen('p-camp', x, y, z, w, '#ffc83d'); } }
+    else if (t.art === 'bruch') { dann(w, () => stiebe(x, y, z, 18, TRUEMMER, { r: .9, weit: .9, hoch: 1.6, gross: .06 })); zeichen('v-schutz', x, y, z, w, f); }
+    else if (t.art === 'kampf' || t.art === 'anprall') { const def = t.art === 'anprall' ? f : t.def != null ? opt.farbe(t.def) : '#ff6464', wann = w + 210; ring(x, y, z, t.win ? '#ff4d4d' : def, wann, 1.3, 520); dann(wann, () => stiebe(x, y + .4, z, 22, GLUT, { licht: true, r: .2, weit: 2, hoch: 2.2, gross: .055, ms: 550 })); zeichen(t.art === 'anprall' ? (t.n ? 'v-marker' : 'v-schutz') : t.win ? 'v-kampf' : 'v-schutz', x, y, z, wann, t.win || t.n ? '#ff8a7a' : def, .74); }
+    else if (t.art === 'handel') { const wann = w + 430; ring(x, y, z, '#ffc83d', wann, 1.2); dann(wann, () => stiebe(x, y + .4, z, 14, ['#ffc83d', '#ffe08a', '#e0a52a'], { r: .2, weit: .9, hoch: 2.6, gross: .06, ms: 900 })); zeichen('v-marker', x, y, z, wann, '#ffc83d'); }
+    else if (t.art === 'ertrag') { dann(w, () => stiebe(x, y + .3, z, 6, ['#ffc83d', '#ffe08a'], { r: .2, weit: .5, hoch: 2.2, gross: .05 })); zeichen('i-' + t.was, x, y, z, w, f, .5); }
+  }
 
   const besitz = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
   function eigenschaften(h) {
@@ -526,15 +604,32 @@ function create(el, haken) {
       if (besitz(h) == null && !h.city && h.town == null && !h.fort && h.spawn == null && !h.res && h.nat == null) continue;
       const e = eigenschaften(h), s = JSON.stringify([h.owner, h.rf, h.city, h.town, h.fort, h.dist, h.res, h.spawn != null, e]); da.add(k);
       const c = stueck.get(k); if (c && c.s === s) continue;
+      const was = tat.get(k) || [], hat = (...a) => was.find(t => a.includes(t.art)), sig = JSON.stringify([h.owner, h.city, h.town, h.fort, h.dist, h.spawn != null, e.herr]);      // sig: ohne Grenzen und Wall, die wechseln still
       const q = gruppe(bauwerk(h, e)), [x, z] = ORT(h), H = HOEHE[h.t]; q.position.set(x, H, z);
+      let wall = null, wunder = null;
+      if (h.rf && e.farbe) q.add(wall = gruppe(wallbau(e)));
+      if (h.city && WUNDER[h.city.w]) q.add(wunder = gruppe(wunderbau(h.city.w)));
       if (h.res) rohstoff(q, h.res, .02, GIPFEL[h.t] * .55 + .42, .34, 1.2, true);
       if (h.nat != null) rohstoff(q, opt.nat(h.nat).res, 0, .62, .6, 1.15, true);
       if (h.town != null) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, .14, .7, .44);
       if (h.dist) marke(q, schild('i-' + h.dist, e.farbe, opt.tinte(h.owner), '#081c23'), 0, .66, 0, .4);
-      if (c) weg(c.q); stueck.set(k, { s, q }); welt.add(q);
-      if (!neu) bewege(480, v => { const w = feder(v); q.scale.set(.6 + .4 * w, Math.max(.01, w), .6 + .4 * w); });
+      const sinkt = hat('einsturz', 'lager', 'erobert'), warte = Math.max(0, ...was.filter(t => t.art !== 'res' && t.art !== 'bruch').map(t => t.warte));
+      stueck.set(k, { s, sig, q }); welt.add(q);
+      if (neu) { if (c) weg(c.q); continue; }
+      const nurWunder = c && wunder && hat('wunder'), nurWall = c && wall && hat('fest'), offen = !c && tat.size && !was.length;      // offen: eben aus dem Nebel aufgetaucht
+      if (c && (warte || sinkt)) abgang(c.q, warte, sinkt); else if (c) weg(c.q);
+      if (nurWunder) { wunder.scale.setScalar(.01); bewege(1200, v => { const t = sanft(v); wunder.scale.set(.7 + .3 * t, Math.max(.01, t), .7 + .3 * t); wunder.rotation.y = 0; wunder.position.x = v < 1 ? Math.sin(v * 60) * .012 * (1 - v) : 0; }, warte); if (warte) spaeter(q, warte); }
+      else if (nurWall) bewege(480, v => wall.scale.set(1, Math.max(.01, feder(v)), 1), warte);
+      else if (!c || c.sig !== sig) bewege(hat('stadt') ? 650 : 480, v => { q.visible = v > 0 || !(warte || sinkt); const w = feder(v); q.scale.set(.6 + .4 * w, Math.max(.01, w), .6 + .4 * w); }, offen ? zufall(200, 650) : warte + (sinkt ? 300 : 0));
+      else if (warte) spaeter(q, warte);
     }
-    for (const [k, c] of stueck) if (!da.has(k)) { weg(c.q); stueck.delete(k); }
+    for (const [k, c] of stueck) if (!da.has(k)) { const t = (tat.get(k) || []).find(q => q.art === 'einsturz' || q.art === 'lager'); if (neu || !t) weg(c.q); else abgang(c.q, t.warte, true); stueck.delete(k); }
+  }
+  const spaeter = (q, ms) => bewege(1, v => { q.visible = v > 0; }, ms);
+  /** Ein altes Bauwerk bleibt, bis es an der Reihe ist, und verschwindet dann; sinkt: es bebt und stürzt ein. */
+  function abgang(q, warte, sinkt) {
+    spuk.add(q); const { x, y, z } = q.position;
+    bewege(sinkt ? 620 : 1, v => { if (sinkt) { const t = v * v; q.position.set(x + Math.sin(v * 70) * .035 * (1 - v), y - t * .25, z + Math.cos(v * 55) * .03 * (1 - v)); q.rotation.set(Math.sin(v * 9) * .05, 0, t * .16); q.scale.set(1 + t * .1, Math.max(.01, 1 - t), 1 + t * .1); } if (v >= 1) weg(q); }, warte);
   }
 
   function setzeFiguren(neu) {
@@ -542,19 +637,39 @@ function create(el, haken) {
     const leg = (id, art, f, k, stil) => { if (k == null || !g.hex[k] || (g.hex[k].fog && art !== 'armee')) return; (je[k] = je[k] || []).push(id); soll.set(id, { art, f, k, stil }); };
     g.barbs.forEach((b, i) => leg('b' + i, 'pluenderer', '', b.pos));
     g.players.forEach(p => { (p.arm || []).forEach((k, i) => leg('a' + p.id + '.' + i, 'armee', opt.farbe(p.id), k, opt.stil && opt.stil(p.id))); p.car.forEach((k, i) => leg('c' + p.id + '.' + i, 'haendler', opt.farbe(p.id), k, opt.stil && opt.stil(p.id))); });
-    for (const [id, f] of figuren) if (!soll.has(id)) { figuren.delete(id); const q = f.q; if (neu) weg(q); else bewege(320, v => { q.scale.setScalar(Math.max(.01, 1.3 * (1 - v))); if (v >= 1) weg(q); }); }
+    const alle = [...tat.values()].flat(), wegen = (art, id) => alle.find(t => t.art === art && t.fig === id), schlag = alle.find(t => t.art === 'kampf');
+    const heimat = (f, k) => { const h = g.hex[k]; let b = null, n = 1e9; for (const j in g.hex) { const c = g.hex[j]; if (!c.city || c.fog || opt.farbe(c.city.o) !== f) continue; const d = Math.hypot(...ORT(c).map((v, i) => v - ORT(h)[i])); if (d < n) { n = d; b = c; } } return b && n > .1 ? [ORT(b)[0], HOEHE[b.t] + .1, ORT(b)[1]] : null; };
+    const figur = s => { const b = new Bau(); FIGUR[s.art](b, s.f, s.stil); const q = gruppe(b.fertig()); q.scale.setScalar(1.3); return q; };
+    const platz = k => { const h = g.hex[k], [x, z] = ORT(h); return [x, HOEHE[h.t] + (h.city || h.town != null || h.fort ? .1 : .03), z]; };
+    /** Weg von a nach b, ein Hüpfer je Feld. */
+    const gehe = (q, von, zu, t, huepf, hoch) => q.position.set(von[0] + (zu[0] - von[0]) * t, von[1] + (zu[1] - von[1]) * t + Math.abs(Math.sin(t * huepf * Math.PI)) * hoch, von[2] + (zu[2] - von[2]) * t);
+    /** Vorstoß auf Feld k und wieder zurück. */
+    const stoss = (q, von, k, danach) => { const zu = platz(k), z = [0, 1, 2].map(i => von[i] + (zu[i] - von[i]) * .62); bewege(560, v => { const t = v < .4 ? Math.pow(v / .4, 2) : 1 - sanft((v - .4) / .6); gehe(q, von, z, t, 1, .3); if (v >= 1 && danach) danach(); }); };
+    /** Besiegt: kippt um und versinkt. */
+    const falle = (q, warte = 0) => { const y = q.position.y; bewege(520, v => { const t = v * v; q.rotation.z = -1.5 * Math.min(1, v * 1.7); q.position.y = y + Math.sin(Math.min(1, v * 1.7) * Math.PI) * .25 - t * .25; q.scale.setScalar(Math.max(.01, 1.3 * (1 - t * t))); if (v >= 1) weg(q); }, warte); };
+    /** Händler am Ziel: hinlaufen, abladen, verschwinden. */
+    const liefere = (q, von, k) => { const zu = platz(k), n = Math.max(1, Math.round(Math.hypot(zu[0] - von[0], zu[2] - von[2]) / W3)); bewege(450, v => gehe(q, von, zu, sanft(v), n, .45)); bewege(300, v => { if (v > 0) q.scale.setScalar(Math.max(.01, 1.3 * (1 - v))); if (v >= 1) weg(q); }, 520); };
+    for (const [id, f] of figuren) if (!soll.has(id)) {
+      figuren.delete(id); const q = f.q; if (neu) { weg(q); continue; } spuk.add(q); f.lauf = (f.lauf || 0) + 1; const t = wegen('handel', id), a = wegen('kampf', id);
+      if (t) liefere(q, q.position.toArray(), t.k); else if (a) stoss(q, q.position.toArray(), a.k, () => falle(q)); else falle(q, schlag && schlag.k === f.k ? 230 : id[0] === 'b' || !alle.length ? 0 : 330);
+    }
+    for (const t of alle) if (t.art === 'handel' && t.von == null && !neu && !soll.has(t.fig)) { const f = opt.farbe(t.pid), von = heimat(f, t.k); if (von) { const q = figur({ art: 'haendler', f, stil: opt.stil && opt.stil(t.pid) }); q.position.set(...von); spuk.add(q); liefere(q, von, t.k); } }      // direkt aus dem Lager zum Markt
     for (const [id, s] of soll) {
       const h = g.hex[s.k], [x, z] = ORT(h), n = je[s.k], i = n.indexOf(id), bebaut = h.city || h.town != null || h.fort || h.nat != null || h.dist || h.spawn != null;
       const m = n.length === 1 && !bebaut ? { huegel: [.3, .56], berg: [.04, .58], wald: [0, .3] }[h.t] || [0, .12] : [[.42, .5], [-.42, .5], [0, .62], [.66, .08], [-.66, .08], [.36, -.5], [-.36, -.5]][i % 7];
       const zu = [x + m[0], HOEHE[h.t] + (h.t === 'feld' && n.length === 1 && !bebaut ? .11 : 0), z + m[1]];
       let f = figuren.get(id);
       if (f && (f.art !== s.art || f.f !== s.f)) { weg(f.q); f = null; }
-      if (!f) { const b = new Bau(); FIGUR[s.art](b, s.f, s.stil); const q = gruppe(b.fertig()); q.scale.setScalar(1.3); q.position.set(...zu); welt.add(q); f = { q, art: s.art, f: s.f, k: s.k, zu }; figuren.set(id, f); if (!neu) bewege(380, v => q.scale.setScalar(Math.max(.01, 1.3 * feder(v)))); continue; }
-      if (f.zu.every((v, j) => Math.abs(v - zu[j]) < 1e-3)) continue;
+      if (!f) {      // Neue Figuren kommen aus der nächsten eigenen Stadt, Plünderer aus dem Boden
+        const q = figur(s), von = !neu && s.f ? heimat(s.f, s.k) : null; q.position.set(...(von || zu)); welt.add(q); f = { q, art: s.art, f: s.f, k: s.k, zu: von || zu }; figuren.set(id, f);
+        if (!neu) bewege(380, v => q.scale.setScalar(Math.max(.01, 1.3 * feder(v)))); if (!von) continue;
+      }
+      const vor = !neu && (wegen('anprall', id) || (wegen('kampf', id) || {}).zurueck && wegen('kampf', id));
+      if (f.zu.every((v, j) => Math.abs(v - zu[j]) < 1e-3)) { if (vor) { f.lauf = (f.lauf || 0) + 1; f.q.position.set(...zu); stoss(f.q, zu, vor.k); } continue; }
       const von = f.q.position.toArray(), q = f.q; f.zu = zu; f.k = s.k; f.lauf = (f.lauf || 0) + 1; const lauf = f.lauf, weit = Math.hypot(zu[0] - von[0], zu[2] - von[2]);
       if (neu) { q.position.set(...zu); continue; }
       const huepf = Math.max(1, Math.round(weit / W3));
-      bewege(klemm(weit * 300, 260, 1100), v => { if (f.lauf !== lauf) return; const t = sanft(v); q.position.set(von[0] + (zu[0] - von[0]) * t, von[1] + (zu[1] - von[1]) * t + Math.abs(Math.sin(t * huepf * Math.PI)) * (weit > .9 ? .55 : .1), von[2] + (zu[2] - von[2]) * t); });
+      bewege(klemm(weit * 300, 260, 1100), v => { if (f.lauf === lauf) gehe(q, von, zu, sanft(v), huepf, weit > .9 ? .55 : .1); });
     }
   }
 
@@ -578,12 +693,14 @@ function create(el, haken) {
   }
   const zb = new Bau(); ringBand(zb, .9, .97, 0, '#ffffff'); zeiger = gruppe(zb.fertig()); zeiger.visible = false; szene.add(zeiger);
 
-  /** o: farbe(pid), tinte(pid), nat(i), ort(i), felder: Map Feld → 'ziel' | 'angriff' | 'nebel', wahl: Feld, wahlFarbe, wahlArt */
+  /** o: farbe(pid), tinte(pid), nat(i), ort(i), felder: Map Feld → 'ziel' | 'angriff' | 'nebel', wahl: Feld, wahlFarbe, wahlArt, taten: was seit dem letzten Mal geschah (bewegung.js), knapp: ohne Rohstoffflug */
+  let zuletzt = 0;      // im schnellen Zeitraffer bleibt keine Zeit für Effekte
   function update(spiel, o) {
     const neu = !g || spiel.R !== g.R || Object.keys(spiel.hex).length !== Object.keys(g.hex).length || anders(spiel);
-    g = spiel; opt = o; vorher = [];
-    if (neu) { stuecke.clear(); fertigK = ''; for (const c of stueck.values()) weg(c.q); stueck.clear(); for (const f of figuren.values()) weg(f.q); figuren.clear(); laeuft = []; grund(); }
-    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeMarken(); schatten = true; anstoss();
+    g = spiel; opt = o; vorher = []; tat = new Map(); const taten = neu ? [] : o.taten || [];
+    for (const t of taten) { if (!tat.has(t.k)) tat.set(t.k, []); tat.get(t.k).push(t); }
+    if (neu) { stuecke.clear(); fertigK = ''; for (const c of stueck.values()) weg(c.q); stueck.clear(); for (const f of figuren.values()) weg(f.q); figuren.clear(); laeuft = []; brocken = []; while (spuk.children.length) weg(spuk.children[0]); grund(); }
+    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeMarken(); const jetzt = performance.now(); if (!ruhig() && !(o.knapp && !ambient.an) && !(o.knapp && jetzt - zuletzt < 160)) for (const t of taten) zeige(t); zuletzt = jetzt; schatten = true; anstoss();
   }
   /** Andere Insel? Gelände ändert sich in einer Partie nie. */
   function anders(s) { for (const k in s.hex) if (!g.hex[k] || g.hex[k].t !== s.hex[k].t) return true; return false; }
@@ -647,14 +764,16 @@ function create(el, haken) {
   function anstoss() { dreck = true; if (!lauf && zeigt) lauf = requestAnimationFrame(bild); }
   function bild(jetzt) {
     lauf = 0; if (!zeigt || document.hidden) return;
-    const dt = Math.min(.1, (jetzt - letzte) / 1000 || .016); let rege = laeuft.length > 0;
+    const dt = Math.min(.1, (jetzt - letzte) / 1000 || .016); let rege = laeuft.length > 0 || brocken.length > 0;
     if (kreist && ambient.an) { soll.w += dt * .045; ist.w += dt * .045; }
     for (const a of ['x', 'z', 'd', 'w', 'n']) { const u = soll[a] - ist[a]; if (Math.abs(u) > 1e-3) { ist[a] += u * (ambient.an ? 1 - Math.exp(-dt * 11) : 1); rege = true; } else ist[a] = soll[a]; }
     if (!rege && !dreck && jetzt - letzte < 30) { lauf = requestAnimationFrame(bild); return; }    // im Ruhezustand reichen rund 30 Bilder pro Sekunde
     // Zu langsam? Erst weniger Bildpunkte, dann nur noch zeichnen, wenn sich etwas ändert
     if (ambient.an && letzte && jetzt - letzte < 1500) { langsam = jetzt - letzte > 75 ? langsam + 1 : Math.max(0, langsam - 1); if (langsam > 14) { langsam = 0; if (!guete) { guete = 1; groesse(); } else { ambient.an = false; Object.assign(ist, soll); } } }
     if (ambient.an) uhr.value += dt; letzte = jetzt; dreck = false;
-    if (laeuft.length) { const jt = performance.now(); laeuft = laeuft.filter(a => { const v = klemm((jt - a.t0) / a.ms, 0, 1); a.fn(v); return v < 1; }); schatten = true; }
+    if (laeuft.length) { const jt = performance.now(), alt = laeuft; laeuft = [];      // fn darf neue Bewegungen anstoßen
+      for (const a of alt) { const v = klemm((jt - a.t0) / a.ms, 0, 1); if (jt >= a.t0) { a.fn(v); if (!a.still && (v >= 1 || (ambient.an && !opt.knapp))) schatten = true; } if (v < 1) laeuft.push(a); } }
+    if (brocken.length) fliegen(dt);
     zeichne();
     if (ambient.an || rege) lauf = requestAnimationFrame(bild);
   }
@@ -671,8 +790,9 @@ function create(el, haken) {
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (haken.verloren) haken.verloren(); }); el.addEventListener('webglcontextrestored', () => { schatten = true; anstoss(); });
   groesse();
   return { update, vorschau(ks) { if (!g || (!ks.length && !vorher.length)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
+    get bewegt() { return laeuft.length + brocken.length; },
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
-    probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; laeuft.forEach(a => a.fn(1)); laeuft = []; Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };
+    probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };
 }
 return { create };
 })();

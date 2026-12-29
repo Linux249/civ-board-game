@@ -11,7 +11,7 @@ page = page.replace("/*ENGINE*/", (src / "engine.js").read_text(encoding="utf-8"
 ruhm = (src / "erfolge.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandRuhm;\n", "")
 rules = ruhm + (src / "tische.js").read_text(encoding="utf-8")      # Erfolge und Tischregeln laufen auch auf den Servern
 page = page.replace("/*NET*/", rules.replace("if (typeof module !== 'undefined') module.exports = EilandTische;\n", "") + (src / "net.js").read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandNet;\n", ""))
-for mark, name, var in (("/*GESCHICHTEN*/", "geschichten.js", "EilandSagen"), ("/*CLANS*/", "clans.js", "EilandClans"), ("/*ZEITRAFFER*/", "zeitraffer.js", "EilandFilm"), ("/*STATISTIK*/", "statistik.js", "EilandStat"), ("/*TON*/", "ton.js", "EilandTon"), ("/*EINFUEHRUNG*/", "einfuehrung.js", "EilandLehre")):
+for mark, name, var in (("/*GESCHICHTEN*/", "geschichten.js", "EilandSagen"), ("/*CLANS*/", "clans.js", "EilandClans"), ("/*ZEITRAFFER*/", "zeitraffer.js", "EilandFilm"), ("/*STATISTIK*/", "statistik.js", "EilandStat"), ("/*TON*/", "ton.js", "EilandTon"), ("/*BEWEGUNG*/", "bewegung.js", "EilandBewegt"), ("/*EINFUEHRUNG*/", "einfuehrung.js", "EilandLehre")):
     page = page.replace(mark, (src / name).read_text(encoding="utf-8").replace(f"if (typeof module !== 'undefined') module.exports = {var};\n", ""))
 ki = src / "ki.js"          # KI-Gegner, sobald es die Datei gibt
 page = page.replace("/*KI*/", ki.read_text(encoding="utf-8").replace("if (typeof module !== 'undefined') module.exports = EilandKI;\n", "") if ki.exists() else "")

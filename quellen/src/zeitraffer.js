@@ -173,7 +173,7 @@ function spiele(el, tafel, g, haken) {
   }
   function zeichne() {
     const s = S[i]; regler.value = i; regler.setAttribute('aria-valuetext', `Runde ${s.r}`); rest.style.left = i / N * 100 + '%';
-    haken.zeige(bild(g, s.m, s.r, s.pid)); haken.markiere(s.ev.filter(e => e.gross && e.k).map(e => e.k)); text(); beschrifte();
+    haken.zeige(bild(g, s.m, s.r, s.pid), i); haken.markiere(s.ev.filter(e => e.gross && e.k).map(e => e.k)); text(); beschrifte();
   }
   function weiter() { clearTimeout(uhr); if (!laeuft) return; uhr = setTimeout(() => { if (i < N) i++; if (i >= N) laeuft = false; zeichne(); weiter(); }, (!i ? 700 : istGross.has(i) ? halt : sonst) / tempo); }
   function lauf(an) { laeuft = an; if (an && i >= N) { i = 0; zeichne(); } beschrifte(); weiter(); }
