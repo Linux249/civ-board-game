@@ -7,7 +7,7 @@ const GAME = { seed: 9, x: false, story: false, players: [{ clan: 'hainbund', na
 const LEVELS = [0, 1];      // Platz 1 Mensch, Platz 2 leichte KI
 
 const TOUR = [
-  { title: 'Willkommen auf Eiland', text: 'Ich bin Eskil vom Hainbund und zeige dir die ersten fünf Züge. Das violette Feld ist deine Hauptstadt, von hier aus wächst dein Reich. Zieh an der Karte, um dich umzusehen.' },
+  { title: 'Willkommen auf Eiland', text: 'Ich bin Eskil vom Hainbund und zeige dir die ersten fünf Züge. Das violette Feld ist deine Hauptstadt, von hier aus wächst dein Reich. Zieh an der Insel, um dich umzusehen.' },
   { title: 'So gewinnst du', text: 'Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Du kannst sie jederzeit oben ansehen.', aim: '#tools [data-do="sheet:victory"]' },
   { title: 'Deine fünf Karten', text: 'In jedem Zug spielst du genau eine Karte. Ganz rechts auf Platz 5 ist sie am stärksten. Danach wandert sie nach links auf Platz 1, und die anderen rücken auf. Warten macht Karten also stärker.', aim: '#row' },
 ];
@@ -66,7 +66,7 @@ function tip(g) {
   const done = played(g), rest = g.players[ME].row.slice().reverse().filter(t => !done.includes(t));
   if (!rest.length) return { title: 'Du bist bereit', text: 'Du hast alle fünf Karten gespielt und kennst damit das Grundspiel. Schau nach, welche Siegkarten in Reichweite sind, und spiel diese Partie zu Ende. Oder starte gleich eine eigene.', end: true, aim: '#tools [data-do="sheet:victory"]' };
   const t = rest[0], ev = g.eventLog && g.eventLog.round === g.round - 1 ? EVENT[g.eventLog.ev] + ' ' : '';
-  return { title: PLAY[t][0], text: `${ev}${PLAY[t][1]} Tippe die Karte ${E.TYPE_NAME[t].replace('\u00AD', '')} an und dann auf „Karte ausspielen“.`, aim: card(t) };
+  return { title: PLAY[t][0], text: `${ev}${PLAY[t][1]} Zieh die Karte ${E.TYPE_NAME[t].replace('\u00AD', '')} auf die Insel${t === 'wissen' ? '' : ', am besten auf ein leuchtendes Feld'}. Antippen zeigt dir, was sie kann.`, aim: card(t) };
 }
 return { GAME, LEVELS, TOUR, start, played, tip };
 })();

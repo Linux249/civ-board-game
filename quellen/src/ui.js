@@ -262,30 +262,125 @@ function hoverHex(k) {
   t.className = ''; t.innerHTML = hexHead(k) + `<div class="hx-b">${hexFacts(k, false)}${reachBy(k)}${distBy(k)}${a ? `<div class="act${a.ok ? a.atk ? ' atk' : '' : ' no'}">${a.icon ? v(a.icon) : ''}<span>${a.text}</span></div>` : ''}</div>`;
   t.hidden = false; placeTip(...tipXY);
 }
-/** Zeigt auf der Karte, welche Felder eine Fokuskarte gerade erreichen würde. */
+/** Wohin eine Fokuskarte gerade wirken kann. Je Feld: art der Markierung, die Schritte zwischen Ausspielen und Antippen (vor) und der Stand danach (bild). */
+function kartenZiele(type) {
+  const out = new Map(), c = JSON.parse(JSON.stringify(g));
+  if (!E.act(c, { t: 'play', card: type }).ok || !c.res) return out;
+  const nimm = (bild, vor, wege) => E.hexOptions(bild).forEach(k => {
+    const w = wege && wege.get(k), alt = out.get(k), kosten = w ? w.cost : 0;
+    if (alt && alt.kosten <= kosten) return;      // von mehreren Händlern oder Armeen geht die nächste
+    out.set(k, { art: g.hex[k].fog ? 'nebel' : bild.res.mode === 'attack' || (w && w.kind === 'attack') ? 'angriff' : 'ziel', vor, bild, kosten });
+  });
+  const einheiten = type === 'handel' ? E.traderInfo : armyMode(c.res) ? E.armyInfo : null, me = E.cur(c);
+  if (einheiten) (type === 'handel' ? me.car : me.arm).forEach((_, i) => { const b = { ...c, res: { ...c.res, sel: i } }; nimm(b, [{ t: 'pick', i }], einheiten(b, me.id, i, b.res)); });
+  else {
+    const m = { bau: 'city', land: 'district', wehr: 'attack' }[type];
+    if (m) E.act(c, { t: 'mode', m });
+    if (c.res) nimm(c, m ? [{ t: 'mode', m }] : []);
+  }
+  return out;
+}
+/** Deutet auf der Karte an, welche Felder eine Fokuskarte gerade erreichen würde. */
 function ghost(type) {
   if (type === ghostOf && type) return;
   ghostOf = type;
   if (brett) brett.vorschau([]);
   if (!type) { $('ghost').innerHTML = ''; return; }
-  const c = JSON.parse(JSON.stringify(g)), hit = new Set(), take = () => E.hexOptions(c).forEach(k => hit.add(k));
-  if (!E.act(c, { t: 'play', card: type }).ok || !c.res) return;
-  if (type === 'bau') E.act(c, { t: 'mode', m: 'city' });
-  if (type === 'land') E.act(c, { t: 'mode', m: 'district' });
-  if (type === 'wehr' && !g.x) E.act(c, { t: 'mode', m: 'attack' });
-  if (!c.res) return;
-  if (type === 'handel') E.cur(c).car.forEach((_, i) => { c.res.sel = i; take(); });
-  else if (type === 'wehr' && g.x) E.cur(c).arm.forEach((_, i) => { c.res.sel = i; take(); });
-  else take();
-  if (brett) return brett.vorschau([...hit]);
-  $('ghost').innerHTML = [...hit].map(k => { const [x, y] = hx(g.hex[k]); return `<polygon class="gh" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" points="${P_IN}"/>`; }).join('');
+  const hit = [...kartenZiele(type).keys()];
+  if (brett) return brett.vorschau(hit);
+  $('ghost').innerHTML = hit.map(k => { const [x, y] = hx(g.hex[k]); return `<polygon class="gh" transform="translate(${x.toFixed(1)},${y.toFixed(1)})" points="${P_IN}"/>`; }).join('');
 }
+
+// ---------- Karte aufs Brett ziehen ----------
+// Loslassen über der Insel spielt die Karte sofort. Liegt sie dabei auf einem leuchtenden Feld, gilt es gleich als erstes Ziel.
+let griff = null, zieh = null, schluckBis = 0;      // griff: Finger liegt auf einer Karte; zieh: sie ist abgehoben
+const ziehbar = () => !preview && !film && !draussen && g.phase === 'choose' && $('sheet').hidden && mine();
+function hebeAb(e) {
+  const el = griff.el, b = el.getBoundingClientRect(), t = griff.type;
+  hideTip(); ghost(null);
+  const bild = document.createElement('div'); bild.id = 'zug'; bild.setAttribute('aria-hidden', 'true');
+  bild.innerHTML = `<div class="zk" style="width:${b.width}px;height:${b.height}px">${el.outerHTML.replace(/^<button/, '<div').replace(/button>$/, 'div>').replace(/ data-do="[^"]*"/, '')}</div><span class="zt"></span>`;
+  document.body.append(bild);
+  zieh = { id: griff.id, type: t, bild, b, gx: griff.x - b.left, gy: griff.y - b.top, touch: e.pointerType !== 'mouse', ziele: kartenZiele(t), k: null, drauf: false, sagt: '' };
+  griff = null;
+  try { $('row').setPointerCapture(e.pointerId); } catch (_) {}      // an der Leiste, nicht an der Karte: die wird beim Zeichnen ersetzt
+  document.body.classList.add('zieht'); ziehZeigen(); ziehNach(e);
+}
+/** Markiert die Ziele und die leere Stelle in der Leiste, auch wenn das Brett zwischendurch neu gezeichnet wurde. */
+function ziehZeigen() {
+  const karte = $('row').querySelector(`[data-t="${zieh.type}"]`); if (karte) karte.classList.add('weg');
+  const felder = new Map([...zieh.ziele].map(([k, z]) => [k, z.art]));
+  if (brett) { $('ghost').innerHTML = ''; brett.vorschau(felder); return; }
+  const an = k => { const [x, y] = hx(g.hex[k]); return `transform="translate(${x.toFixed(1)},${y.toFixed(1)})"`; };
+  $('ghost').innerHTML = !felder.size ? '' : Object.keys(g.hex).map(k => (felder.has(k) ? `<g ${an(k)} class="hl${{ nebel: ' exp', angriff: ' atk' }[felder.get(k)] || ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>` : g.hex[k].fog ? '' : `<polygon ${an(k)} class="dun" points="${P_FULL}"/>`)).join('');
+}
+function ziehNach(e) {
+  const z = zieh, x = e.clientX, y = e.clientY - (z.touch ? 46 : 0), s = $('stage').getBoundingClientRect();      // am Handy zielt man über der Fingerspitze, sonst verdeckt sie das Feld
+  z.x = x; z.y = y;
+  z.drauf = x >= s.left && x <= s.right && y >= s.top && y <= s.bottom;
+  let k = null;
+  if (z.drauf) {
+    const u = document.elementFromPoint(x, y);
+    if (brett) { if (u === $('brett')) k = brett.feldBei(x - s.left, y - s.top); } else { const f = u && u.closest('#map [data-k]'); k = f ? f.dataset.k : null; }
+  }
+  const ziel = k && z.ziele.get(k); z.k = ziel ? k : null;
+  if (brett) brett.umrande(z.k); else { const c = $('cursor'); if (z.k) { const [a, b] = hx(g.hex[k]); c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${a.toFixed(1)},${b.toFixed(1)})`); c.removeAttribute('display'); } else c.setAttribute('display', 'none'); }
+  z.bild.style.transform = `translate(${x}px,${y}px)`;
+  z.bild.firstChild.style.transform = z.drauf ? `translate(${(-z.b.width * .3).toFixed(1)}px,${z.touch ? 20 : 26}px) scale(.6)` : `translate(${-z.gx}px,${e.clientY - y - z.gy}px)`;
+  let tat = null;
+  if (ziel) { const echt = g; g = ziel.bild; try { tat = hexAction(k); } finally { g = echt; } }
+  const sagt = !z.drauf ? '' : tat ? `${tat.icon ? v(tat.icon) : ''}<span>${tat.text}</span>` : `${v('i-' + z.type)}<span>Loslassen: ${tn(z.type)} spielen</span>`, zt = z.bild.lastChild;
+  if (sagt !== z.sagt) { zt.innerHTML = z.sagt = sagt; zt.className = 'zt' + (tat ? tat.atk ? ' atk' : ' ziel' : ''); z.breit = zt.offsetWidth; }
+  zt.style.transform = `translate(${Math.round(Math.max(8 + z.breit / 2, Math.min(innerWidth - 8 - z.breit / 2, x)) - x - z.breit / 2)}px,${Math.max(6 - y, -84)}px)`;
+  $('stage').classList.toggle('ablage', z.drauf && !z.k);
+}
+/** Beendet das Ziehen; mit spielen = true gilt die Karte als ausgespielt, sonst gleitet sie zurück. */
+function ziehEnde(spielen) {
+  const z = zieh; if (!z) return; zieh = null;
+  document.body.classList.remove('zieht'); $('stage').classList.remove('ablage'); $('cursor').setAttribute('display', 'none');
+  ghostOf = null; $('ghost').innerHTML = ''; if (brett) { brett.umrande(null); brett.vorschau([]); }
+  try { $('row').releasePointerCapture(z.id); } catch (_) {}
+  const karte = $('row').querySelector(`[data-t="${z.type}"]`), los = () => { z.bild.remove(); if (karte) karte.classList.remove('weg'); }, innen = z.bild.firstChild;
+  z.bild.lastChild.remove();
+  if (calm() || !innen.animate) los();
+  else {
+    const r = z.b, ziel = spielen ? { transform: 'translate(0,0) scale(.05)', opacity: 0 } : { transform: `translate(${r.left - z.x}px,${r.top - z.y}px)`, opacity: 1 };
+    const a = innen.animate([{ transform: getComputedStyle(innen).transform, opacity: 1 }, ziel], { duration: 190, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+    a.onfinish = a.oncancel = los;
+  }
+  if (!spielen) return;
+  run({ t: 'play', card: z.type });
+  if (g.phase !== 'resolve' || !g.res || g.res.type !== z.type || !z.k) return;
+  for (const a of z.ziele.get(z.k).vor) if (a.t === 'pick' ? g.res.sel !== a.i : g.res.mode !== a.m) run(a);
+  if (E.hexOptions(g).includes(z.k)) tapHex(z.k);
+}
+document.addEventListener('pointerdown', e => {
+  schluckBis = 0; if (zieh) return;
+  const el = e.isPrimary && !e.button && e.target.closest && e.target.closest('#row .fc.can');
+  griff = el && ziehbar() ? { id: e.pointerId, x: e.clientX, y: e.clientY, el, type: el.dataset.t } : null;
+});
+document.addEventListener('pointermove', e => {
+  if (zieh) { if (e.pointerId === zieh.id) ziehNach(e); return; }
+  if (!griff || e.pointerId !== griff.id || Math.hypot(e.clientX - griff.x, e.clientY - griff.y) < (e.pointerType === 'mouse' ? 6 : 10)) return;
+  if (griff.el.isConnected && ziehbar()) hebeAb(e); else griff = null;
+});
+document.addEventListener('pointerup', e => {
+  griff = null; if (schluckBis === Infinity) schluckBis = performance.now() + 400;      // mit Escape abgebrochen, die Taste ist erst jetzt losgelassen
+  if (!zieh || e.pointerId !== zieh.id) return;
+  schluckBis = performance.now() + 400;      // der nachgereichte Klick soll weder die Karteninfo öffnen noch einen frischen Dialog schließen
+  ziehNach(e); ziehEnde(zieh.drauf && ziehbar());
+});
+document.addEventListener('pointercancel', e => { griff = null; if (zieh && e.pointerId === zieh.id) ziehEnde(false); });
+document.addEventListener('click', e => { if (performance.now() < schluckBis) { schluckBis = 0; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('keydown', e => { if (zieh && e.key === 'Escape') { e.stopPropagation(); schluckBis = Infinity; ziehEnde(false); } }, true);
+addEventListener('blur', () => { griff = null; ziehEnde(false); });
+
 function glossTip(id, x, y) {
   const d = GLOSS[id], t = $('tip'); if (!d) return;
   hoverK = null; t.className = 'gl'; t.innerHTML = `<b>${v(d[0])}${d[1]}</b>${d[2]}`; t.hidden = false; placeTip(x, y);
 }
 document.addEventListener('pointermove', e => {
-  if (e.pointerType === 'touch') return;
+  if (e.pointerType === 'touch' || zieh) return;
   const gl = e.target.closest && e.target.closest('[data-gl]'), fc = e.target.closest && e.target.closest('#row .fc');
   if (gl) glossTip(gl.dataset.gl, e.clientX, e.clientY); else if (fc && upNow()) upTip(fc.dataset.t, fc); else if (!$('tip').hidden && /^(gl|up)$/.test($('tip').className)) hideTip();
   ghost(fc && !preview && mine() && g.phase === 'choose' && $('sheet').hidden ? fc.dataset.t : null);
@@ -672,7 +767,7 @@ function renderDock() {
   if (preview) say = 'Stelle unten die Partie zusammen.';
   else if (g.phase === 'over') { say = endText(); B('Neue Partie', 'sheet:setup', 'pri'); if (EilandFilm.lohnt(g)) B(v('u-los') + 'Zeitraffer', 'film'); }
   else if (!my) say = waitText();
-  else if (g.phase === 'choose') say = 'Wähle eine Fokuskarte. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. <span class="mouse">Zeig auf eine Karte, um ihre Ziele auf der Insel zu sehen.</span></small>';
+  else if (g.phase === 'choose') say = 'Zieh eine Fokuskarte auf die Insel. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. Antippen zeigt, was sie kann.</small>';
   else if (g.phase === 'token') say = `Lege ${q.n} Handelsmarker auf ${q.n === 1 ? 'eine Fokuskarte' : 'deine Fokuskarten'}. <small>${esc(q.why)}</small>`;
   else if (g.phase === 'upgrade') {
     const st = upStand(), n = p.row.filter(t => p.lvl[t] < q.level).length;
@@ -741,6 +836,7 @@ function renderDock() {
   if (canUndo()) B(icon('u-undo', 'v') + 'Zurücknehmen', 'undo');
   $('prompt').innerHTML = `<button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button><span class="say">${kw(say)}</span>`;
   $('acts').innerHTML = acts;
+  if (zieh) { if (ziehbar()) ziehZeigen(); else ziehEnde(false); }
 }
 const endText = () => (g.sturm ? (g.sturm.ende === 'sieg' ? 'Ihr habt die Plünderer geschlagen.' : 'Die Plünderer behalten die Insel.') : `${pname(g.winner)} gewinnt die Partie.`);
 /** Was die anderen Geräte sehen, solange jemand anderes am Zug ist. */
@@ -1346,7 +1442,7 @@ const SHEETS = {
 <h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
 <h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
 <h3>Nachricht, wenn du dran bist</h3><p>An Online-Tischen kann dich Eiland auf dem Handy oder Rechner rufen, sobald du am Zug bist oder im Zug eines anderen antworten musst. Auch wenn dich ein Clan angegriffen hat oder Plünderer eine Stadt von dir zerstört haben, meldet es sich. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein und wieder aus, unter deinem Namen in der Spieleliste oder im Menü.</p>
-<h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
+<h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten: Zieh sie auf die Insel und lass sie los, am besten gleich auf einem leuchtenden Feld. Antippen zeigt vorher, was sie kann. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
 <h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
 <h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
 <h3>Wissensscheibe</h3><p>Auf den Feldern 3, 6 und 9 steigt eine Karte deiner Wahl auf Stufe II, auf 12, 15 und 18 auf Stufe III, auf 21 und 24 auf Stufe IV. Nach Feld 24 geht es bei Feld 16 weiter.</p>

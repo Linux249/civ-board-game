@@ -676,13 +676,13 @@ function create(el, haken) {
   // Markierte Felder: leuchtende Fläche mit Lichtwand am Rand
   const MARKE = { ziel: '#ffc83d', angriff: '#ff3b3b', nebel: '#dff6ff', vorschau: '#ffffff' }, markMat = { ...MARKE }, randMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false });
   for (const a in markMat) markMat[a] = new T.MeshBasicMaterial({ color: markMat[a], vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false });
-  let vorher = [];
+  let vorher = [];      // Liste: nur angedeutet; Map wie opt.felder: voll markiert, solange eine Karte über das Brett gezogen wird
   function setzeMarken() {
-    marken.forEach(weg); marken = []; const je = vorher.length ? { vorschau: vorher } : {};
-    for (const [k, a] of opt.felder) (je[a] = je[a] || []).push(k);
+    marken.forEach(weg); marken = []; const je = vorher.length ? { vorschau: vorher } : {}, felder = vorher.size ? vorher : opt.felder;
+    for (const [k, a] of felder) (je[a] = je[a] || []).push(k);
     const lege = (p, c, mat, ord) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); q.setAttribute('color', new T.BufferAttribute(new Float32Array(c), 4)); const m = new T.Mesh(q, mat); m.renderOrder = ord; welt.add(m); marken.push(m); };
     // Was nicht zur Wahl steht, tritt zurück
-    if (opt.felder.size && !vorher.length) { const p = [], c = []; for (const k in g.hex) { const h = g.hex[k]; if (h.fog || opt.felder.has(k)) continue; const [x, z] = ORT(h), y = hoch(h) + .026; for (let i = 0; i < 6; i++) for (const E of [[0, 0], ECKE[i + 1], ECKE[i]]) { p.push(x + E[0], y, z + E[1]); c.push(.02, .07, .1, .34); } } lege(p, c, randMat, 1); }
+    if (felder.size && !vorher.length) { const p = [], c = []; for (const k in g.hex) { const h = g.hex[k]; if (h.fog || felder.has(k)) continue; const [x, z] = ORT(h), y = hoch(h) + .026; for (let i = 0; i < 6; i++) for (const E of [[0, 0], ECKE[i + 1], ECKE[i]]) { p.push(x + E[0], y, z + E[1]); c.push(.02, .07, .1, .34); } } lege(p, c, randMat, 1); }
     for (const a in je) {
       const p = [], c = [], rp = [], rc = [], hell = rgb(MARKE[a]), v = (x, y, z, al) => { p.push(x, y, z); c.push(1, 1, 1, al); };
       for (const k of je[a]) { const h = g.hex[k], [x, z] = ORT(h), y = hoch(h) + (h.fog ? .34 : .04), H = .5;
@@ -763,7 +763,8 @@ function create(el, haken) {
   el.addEventListener('pointerup', los); el.addEventListener('pointercancel', los);
   el.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') schwebe(null); });
   el.addEventListener('wheel', e => { e.preventDefault(); schwebe(null); const p = wo(e); if (e.shiftKey) dreh((e.deltaY || e.deltaX) * .002); else zoom(Math.exp(-klemm(e.deltaY, -120, 120) * .0016), ...p); }, { passive: false });
-  function schwebe(k, e) { if (k !== zeigerK) { zeigerK = k; zeiger.visible = !!k; if (k) { const h = g.hex[k], [x, z] = ORT(h); zeiger.position.set(x, hoch(h) + (h.fog ? .36 : .035), z); } anstoss(); } if (haken.zeigen) haken.zeigen(k, e || null); }
+  function umrande(k) { if (k !== zeigerK) { zeigerK = k; zeiger.visible = !!k; if (k) { const h = g.hex[k], [x, z] = ORT(h); zeiger.position.set(x, hoch(h) + (h.fog ? .36 : .035), z); } anstoss(); } }
+  function schwebe(k, e) { umrande(k); if (haken.zeigen) haken.zeigen(k, e || null); }
 
   // ---------- Zeichnen ----------
   const ambient = { an: !ruhig() }; let lauf = 0, sichtbar = true, letzte = 0, langsam = 0, guete = 0, zeigt = true;
@@ -796,7 +797,7 @@ function create(el, haken) {
   if (window.ResizeObserver) new ResizeObserver(groesse).observe(el.parentElement); else addEventListener('resize', groesse);
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (haken.verloren) haken.verloren(); }); el.addEventListener('webglcontextrestored', () => { schatten = true; anstoss(); });
   groesse();
-  return { update, vorschau(ks) { if (!g || (!ks.length && !vorher.length)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
+  return { update, umrande, vorschau(ks) { if (!g || !(ks.length || ks.size || vorher.length || vorher.size)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
     get sicht() { return { ...soll }; }, get bewegt() { return laeuft.length + brocken.length; },
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };

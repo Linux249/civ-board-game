@@ -160,6 +160,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .tk svg{width:13px;height:13px;margin:-.5px}
 .fc.can{box-shadow:0 0 0 2px var(--ink),0 0 0 4.5px var(--buoy)}
 .fc.act{margin:0;padding:0;gap:0;align-items:stretch;font-weight:inherit;z-index:1;box-shadow:0 0 0 2px var(--ink),0 0 0 5px var(--foam);transform:translateY(-5px)}
+.fc{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none} #row .fc{touch-action:none}
+#row .fc.can{cursor:grab} #row .fc.weg{opacity:.22;filter:grayscale(1);transform:none}
+/* Eine Karte wird auf die Insel gezogen */
+.zieht,.zieht *{cursor:grabbing!important}
+#zug{position:fixed;left:0;top:0;z-index:12;pointer-events:none;width:0;height:0}
+#zug .zk{transform-origin:0 0;transition:transform .13s ease-out;filter:drop-shadow(0 12px 14px rgba(0,0,0,.5))} #zug .fc{width:100%;height:100%;transform:none}
+#zug .zt{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:6px 12px;border-radius:11px;background:var(--deep);color:var(--foam);box-shadow:0 0 0 2px var(--foam),0 8px 20px rgba(0,0,0,.45);font-weight:700;font-size:15px;line-height:1.25}
+#zug .zt:empty{display:none} #zug .zt.ziel{background:var(--buoy);color:var(--ink);box-shadow:0 0 0 2px var(--ink),0 8px 20px rgba(0,0,0,.45)} #zug .zt.atk{background:#c92a2a;color:#fff;box-shadow:0 0 0 2px #fff,0 8px 20px rgba(0,0,0,.45)}
+#zug .zt .v{width:20px;height:20px;flex:none}
+#stage::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 4px var(--foam),inset 0 0 46px rgba(238,244,239,.35);opacity:0;transition:opacity .15s} #stage.ablage::after{opacity:1}
+@media (prefers-reduced-motion:reduce){#zug .zk,#stage::after{transition:none}}
 .fc.dim{filter:brightness(.5) saturate(.6)}
 @media (hover:hover){.fc:hover{transform:translateY(-9px);filter:none;z-index:2}}
 @media (min-width:640px){

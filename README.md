@@ -30,6 +30,8 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   erzeugt der Server beim ersten Start und legt es in seine Ablage; ins Repo gehört es nicht, und einzurichten ist nichts.
 - **Bewegung auf der Karte**: `bewegung.js` vergleicht den gezeigten mit dem neuen Spielstand und nennt, was sich geändert hat. `brett3d.js` und die flache Karte spielen das ab,
   gleich ob der Zug vom eigenen Gerät, von der KI oder vom Online-Tisch kommt. Wer im System weniger Bewegung eingestellt hat, sieht nur das Ergebnis.
+- **Karten ausspielen**: Karte aus der Leiste auf die Insel ziehen (`ui.js`, „Karte aufs Brett ziehen“). `kartenZiele()` rechnet auf einer Kopie des Spielstands aus, welche Felder leuchten und was beim
+  Loslassen dort geschieht. Loslassen neben einem Ziel spielt nur die Karte, über der Leiste passiert nichts. Antippen öffnet die Karteninfo.
 - **Hinweis bei Angriffen**: Die Engine schreibt jede Tat gegen einen Clan nach `g.taten` (Aufbau bei `tat()`). `ui.js` zeigt sie dem Betroffenen im Kampf- oder
   Ereignisdialog oder gesammelt, wenn er zurückkommt; `tatSatz()` in `tische.js` liefert den Satz dazu, auch für die Push-Nachricht.
 - **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die
