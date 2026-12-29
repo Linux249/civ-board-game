@@ -859,7 +859,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (max-width:480px){.rkarte{grid-template-columns:1fr;gap:9px}.rkarte .art{height:84px}.rtab{font-size:14px}.rtab th,.rtab td{padding-right:7px}}
 @media (max-width:359px){#tools{gap:3px}.ib{min-width:35px;padding:0 6px}#top{padding-inline:8px;column-gap:8px}#top h1{font-size:26px}}
 /* Menü im Spiel: Symbol links, Text bündig */
-.mliste .btn{justify-content:flex-start;gap:13px;text-align:left} .mliste .btn>svg{width:22px;height:22px}
+.mliste .btn{justify-content:flex-start;gap:13px;text-align:left} .mliste .btn>svg{width:22px;height:22px} .mliste .btn small{display:block;font-size:13px;line-height:1.25}
 
 /* Leiste: wer und womit, Aufgabe, Angaben als einzelne Schildchen, Knöpfe mit abgesetzter Zahl */
 #prompt .wer{display:flex;align-items:center;gap:9px;min-height:26px}
@@ -11512,10 +11512,10 @@ const SHEETS = {
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns mliste"><button class="btn pri big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">${icon('u-buch')}Regeln lesen</button><button class="btn big" data-do="sheet:ton">${icon('u-ton')}Töne und Musik</button>${melden.moeglich() ? '<button class="btn big" data-do="sheet:melden">' + icon('u-glocke') + 'Nachricht, wenn du dran bist</button>' : ''}<button class="btn big" data-do="fitclose">${icon('u-fit')}Ganze Insel zeigen</button>`
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns mliste"><button class="btn pri big" data-do="haupt">${icon('u-haus')}<span>Zum Hauptmenü<small>Du kannst später weiterspielen</small></span></button>${abbrechbar() ? '<button class="btn red big" data-do="askQuit">' + icon('u-fahne') + '<span>Partie abbrechen<small>Endgültig aufhören</small></span></button>' : ''}<button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">${icon('u-buch')}Regeln lesen</button><button class="btn big" data-do="sheet:ton">${icon('u-ton')}Töne und Musik</button>${melden.moeglich() ? '<button class="btn big" data-do="sheet:melden">' + icon('u-glocke') + 'Nachricht, wenn du dran bist</button>' : ''}<button class="btn big" data-do="fitclose">${icon('u-fit')}Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">${icon('u-ki')}KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">${icon('u-ki')}KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
       + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">${icon('u-person')}Platz von ${pname(a)} übernehmen</button>` : '')
-      + (net.code ? `<button class="btn big" data-do="leave">${icon('u-log')}Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">' + icon('u-fahne') + 'Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">' + icon('u-wuerfel') + 'Neue Partie</button>') + '</div>');
+      + (net.code ? `<button class="btn big" data-do="leave">${icon('u-log')}Zur Spieleliste</button>` : '<button class="btn big" data-do="sheet:setup">' + icon('u-wuerfel') + 'Neue Partie</button>') + '</div>');
   },
   rules() { openRegeln(); },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
@@ -11787,6 +11787,14 @@ async function flush() {
   net.writing = false;
   if (net.dirty && net.code === code) net.timer = setTimeout(flush, net.fails ? Math.min(8000, 700 * net.fails) : 40);
 }
+/** Eine laufende Partie, die ich beenden darf: die an diesem Gerät oder die an meinem Tisch, nicht beim Zuschauen. */
+const abbrechbar = () => !preview && g.phase !== 'over' && (net.code ? net.live && seatedHere() : true);
+/** Löscht die Partie an diesem Gerät und zeigt das Hauptmenü wie ohne Partie. */
+function partieWeg() {
+  if (!abbrechbar()) return;
+  store.set(SAVE, null); holeLokal(); zuSeite(''); lastSig = null; render(); fit(); demo();
+  toast('Du hast die Partie abgebrochen.');
+}
 const tableOps = {
   login(neu) {
     return guard(async () => {
@@ -11836,10 +11844,21 @@ const tableOps = {
   },
   /** Zurück zur Liste. Der eigene Platz bleibt bestehen, die Partie steht dort unter „Deine Partie“. */
   leave() { return guard(async () => { await settle(); leaveTable(); }); },
-  /** Platz endgültig räumen. */
-  quit() { return guard(async () => { const code = net.code; if (!code) return; await settle(); await net.be.act(code, { t: 'leave' }); leaveTable('Du hast deinen Platz geräumt.'); }); },
+  /** Platz endgültig räumen. Aus einer laufenden Partie geht es ins Hauptmenü, vom wartenden Tisch in die Liste. */
+  quit() {
+    if (!net.code) return partieWeg();
+    return guard(async () => {
+      const code = net.code, lief = net.live; await settle(); await net.be.act(code, { t: 'leave' });
+      leaveTable(lief ? 'Du hast die Partie abgebrochen.' : 'Du hast deinen Platz geräumt.'); if (lief) zuSeite('');
+    });
+  },
   askQuit() {
-    show(head('Partie aufgeben?', 'Dein Platz wird frei, und jemand anderes kann deinen Clan weiterspielen. Danach kannst du eine neue Partie beginnen.', 'u-fahne') + '<div class="btns"><button class="btn red big" data-do="quit">' + icon('u-fahne') + 'Partie aufgeben</button><button class="btn big" data-do="back">' + icon('u-los') + 'Weiterspielen</button></div>');
+    if (!abbrechbar()) return;
+    const allein = net.code && !net.meta.seats.some(s => s && !s.ki && s.uid !== N.FREI && s.uid !== net.be.uid);
+    const text = !net.code ? `Deine Partie aus Runde ${g.round} wird gelöscht und lässt sich nicht zurückholen.`
+      : allein ? 'Außer dir spielt hier niemand mehr. Der Tisch wird deshalb gelöscht und lässt sich nicht zurückholen.'
+      : 'Für die anderen geht die Partie weiter. Dein Platz wird frei, und jemand anderes kann deinen Clan übernehmen.';
+    show(head('Partie abbrechen?', text, 'u-fahne') + '<div class="btns"><button class="btn red big" data-do="quit">' + icon('u-fahne') + 'Partie abbrechen</button><button class="btn big" data-do="back">' + icon('u-los') + 'Weiterspielen</button></div>');
   },
   dissolve() { return guard(async () => { await net.be.act(net.code, { t: 'dissolve' }); if (net.code) leaveTable('Der Tisch ist aufgelöst.'); }); },
   takeover() { return guard(async () => { const a = E.actor(g); hide(); await net.be.act(net.code, { t: 'takeover', seat: a }); }); },

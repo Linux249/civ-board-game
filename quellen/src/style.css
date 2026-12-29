@@ -844,7 +844,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (max-width:480px){.rkarte{grid-template-columns:1fr;gap:9px}.rkarte .art{height:84px}.rtab{font-size:14px}.rtab th,.rtab td{padding-right:7px}}
 @media (max-width:359px){#tools{gap:3px}.ib{min-width:35px;padding:0 6px}#top{padding-inline:8px;column-gap:8px}#top h1{font-size:26px}}
 /* Menü im Spiel: Symbol links, Text bündig */
-.mliste .btn{justify-content:flex-start;gap:13px;text-align:left} .mliste .btn>svg{width:22px;height:22px}
+.mliste .btn{justify-content:flex-start;gap:13px;text-align:left} .mliste .btn>svg{width:22px;height:22px} .mliste .btn small{display:block;font-size:13px;line-height:1.25}
 
 /* Leiste: wer und womit, Aufgabe, Angaben als einzelne Schildchen, Knöpfe mit abgesetzter Zahl */
 #prompt .wer{display:flex;align-items:center;gap:9px;min-height:26px}
