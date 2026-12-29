@@ -150,6 +150,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #prompt .say{flex:1 1 100%;min-width:0;color:var(--foam);font-size:15px;line-height:1.35}
 #prompt .say small{color:var(--mist);font-size:13.5px}
 #acts{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 9px}
+#acts .aussen{margin-left:auto}
 #acts:empty{display:none}
 #row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 10px 10px}
 #row.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
@@ -10561,7 +10562,7 @@ function renderDock() {
     B(p.gov ? `${E.GOV[p.gov]} behalten` : 'Keine ausrufen', 'gov:');
   }
   else if (g.phase === 'sage') { say = `Deine Clan-Geschichte: „${E.sageNow(g).kap.titel}“. <small>Entscheide dich, dann beginnt dein Zug.</small>`; B('Kapitel öffnen', 'sheet:sage', 'pri'); }
-  else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; B('Zug beenden', 'end', 'pri'); }
+  else if (g.phase === 'confirm') { say = 'Dein Zug ist abgewickelt.'; }
   else if (g.phase === 'over') { say = endText(); B('Neue Partie', 'sheet:setup', 'pri'); }
   else if (r) {
     const none = !E.hexOptions(g).length;
@@ -10616,6 +10617,7 @@ function renderDock() {
     }
   }
   if (canUndo()) B(icon('u-undo', 'v') + 'Zurücknehmen', 'undo');
+  if (my && g.phase === 'confirm') B('Zug beenden', 'end', 'pri aussen');      // immer ganz rechts außen
   $('prompt').innerHTML = `<button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button><span class="say">${kw(say)}</span>`;
   $('acts').innerHTML = acts;
   if (zieh) { if (ziehbar()) ziehZeigen(); else ziehEnde(false); }
