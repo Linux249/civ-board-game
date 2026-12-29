@@ -94,6 +94,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #vorrat{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:4px;border:0;border-radius:12px;padding:5px 9px;background:rgba(8,28,35,.93)} #vorrat[hidden]{display:none} #vorrat:hover{background:var(--raised)}
 #vorrat span{display:flex;align-items:center;gap:4px;padding:0 3px} #vorrat .v{width:25px;height:25px} #vorrat b{font:800 19px/1 var(--body);font-variant-numeric:tabular-nums;min-width:11px;text-align:left} #vorrat i{font:700 13px/1 var(--body);color:var(--buoy)} #vorrat .leer{opacity:.5}
 .imfilm #vorrat,.draussen #vorrat{display:none}
+@media (max-width:899px){#stage #vorrat{right:auto;left:10px}#stage #uhr{bottom:58px}}
 .flug{position:fixed;z-index:9;left:0;top:0;width:34px;height:34px;pointer-events:none}
 #fx .plus{font:700 19px var(--display);fill:var(--buoy);stroke:var(--deep);stroke-width:4;paint-order:stroke}
 #fx rect,#fx polygon{stroke-linejoin:round} [data-fig]{transform-box:fill-box;transform-origin:50% 80%}
