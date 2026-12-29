@@ -125,16 +125,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .act{display:flex;align-items:center;gap:7px;margin:2px -12px -10px;padding:8px 12px 9px;background:var(--buoy);font-weight:700}
 .act.no{background:var(--paper2);color:var(--ink2)}
 .act.atk{background:var(--blood)}
-.act .v{width:20px;height:20px}
+.act:not(.fc) .v{width:20px;height:20px}
 
 /* ---------- Fokusleiste ---------- */
 #dock{--c:#fff;background:var(--sea);border-top:4px solid var(--c);padding-bottom:env(safe-area-inset-bottom,0);position:relative}
 #dockin{max-width:980px;margin:0 auto}
-#prompt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 11px;padding:8px 12px 7px}
+#prompt{display:grid;gap:5px 14px;padding:9px 12px 9px}
 #prompt .who{display:flex;align-items:center;gap:7px;border:0;background:none;padding:0;font-weight:700;font-size:16px}
-#prompt .say{flex:1 1 100%;min-width:0;color:var(--foam);font-size:15px;line-height:1.35}
+#prompt .say{min-width:0;color:var(--foam);font-size:15px;line-height:1.35}
 #prompt .say small{color:var(--mist);font-size:13.5px}
-#acts{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 9px}
+#acts{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 11px}
 #acts .aussen{margin-left:auto}
 #acts:empty{display:none}
 #row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 10px 10px}
@@ -179,7 +179,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   .fc .bd{padding:6px 9px 8px;gap:4px}.fc .ef{font-size:16px;gap:2px 10px}.fc .ef .v{width:19px;height:19px}
   .tk i{width:15px;height:15px}.tk svg{width:16px;height:16px}
   .slotno{min-width:30px;height:32px;font-size:27px}
-  #row,#row.six{gap:11px;padding:4px 12px 13px}#prompt .say{flex:1 1 200px}
+  #row,#row.six{gap:11px;padding:4px 12px 13px}#prompt{grid-template-columns:auto 1fr;align-items:start}
 }
 @media (max-height:760px) and (min-width:640px){.fc .art{height:42px}.fc .nm{display:none}}
 
@@ -845,3 +845,23 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (max-width:359px){#tools{gap:3px}.ib{min-width:35px;padding:0 6px}#top{padding-inline:8px;column-gap:8px}#top h1{font-size:26px}}
 /* Menü im Spiel: Symbol links, Text bündig */
 .mliste .btn{justify-content:flex-start;gap:13px;text-align:left} .mliste .btn>svg{width:22px;height:22px}
+
+/* Leiste: wer und womit, Aufgabe, Angaben als einzelne Schildchen, Knöpfe mit abgesetzter Zahl */
+#prompt .wer{display:flex;align-items:center;gap:9px;min-height:26px}
+#prompt .mit{display:flex;align-items:center;gap:5px;padding:2px 9px 2px 6px;border-radius:7px;background:var(--paper);color:var(--ink);font-weight:700;font-size:14px;line-height:1.35}#prompt .mit .v{width:17px;height:17px;vertical-align:0}
+#prompt .was{margin:0;font-weight:700;font-size:17px;line-height:1.25;text-wrap:pretty}#prompt .was small{display:block;font-weight:500;margin-top:2px}
+#prompt .ans{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#prompt .an{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 9px 2px 6px;border-radius:7px;background:rgba(4,18,26,.42);color:#c3d6d6;font-weight:600;font-size:13.5px;line-height:1.2}
+#prompt .an .v,#prompt .an .hexi{width:17px;height:17px;flex:none;vertical-align:0}#prompt .an[data-gl]{cursor:help}
+#prompt .an.wichtig{background:none;box-shadow:inset 0 0 0 2px var(--buoy);color:var(--buoy);font-weight:700}
+#prompt .an.achtung{background:var(--blood);color:var(--deep);font-weight:700}
+#prompt .fa{width:12px;height:12px;border-radius:50%;background:var(--f);margin:0 1px 0 3px}
+.btn .da{align-self:stretch;display:flex;align-items:center;margin:-3px -4px -3px 3px;padding-left:9px;border-left:1.5px solid color-mix(in srgb,currentColor 35%,transparent);font-size:13px;opacity:.9;white-space:nowrap}
+.btn.gew{color:var(--ink);background:var(--paper);box-shadow:inset 0 -3px 0 #b9c4bd}
+#acts .btn{min-height:44px}#acts .btn .lv{margin:-4px 0}#acts .btn:disabled{opacity:.5}
+@media (min-width:640px){#prompt .was{font-size:18px}#prompt .an{font-size:14px}#prompt .wer{min-height:24px}}
+@media (max-width:639px){#acts .zur.kurz{padding-inline:12px}#acts .zur.kurz span{display:none}}
+@media (max-width:639px){#prompt{gap:3px;padding:7px 12px 8px}#prompt .was{font-size:16px}#prompt .ans{gap:4px;margin-top:5px}#prompt .an{min-height:24px;padding:1px 8px 1px 5px;font-size:13px}#acts{padding-bottom:9px;gap:6px}#acts .btn{padding-inline:11px}
+  #prompt .ans:has(.achtung) .an:not(.wichtig,.achtung){display:none}}
+@media (max-width:899px){.coached #prompt .an:not(.wichtig,.achtung){display:none}}      /* Eskil erklärt schon, die Insel braucht den Platz */
+@media (max-width:899px){.coached.zielt #when{visibility:hidden}}      /* sonst kann die Rundenanzeige das Zielfeld verdecken */
