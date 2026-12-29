@@ -140,6 +140,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #prompt .say small{color:var(--mist);font-size:13.5px}
 #acts{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 11px}
 #acts .aussen{margin-left:auto}
+.ehn{display:flex;gap:6px}
+#acts .eh{padding-block:5px 8px;justify-content:flex-start;text-align:left}.eh .v{width:24px;height:24px;flex:none}.eh small{display:block;font-size:12px;font-weight:600;opacity:.85;line-height:1.15;white-space:nowrap}
+.eh.gew{box-shadow:inset 0 -3px 0 #b9c4bd,0 0 0 2.5px var(--buoy)}
 #acts:empty{display:none}
 #row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 10px 10px}
 #row.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
@@ -877,3 +880,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #acts .btn.nutz{margin-block:1px}
 @media (prefers-reduced-motion:no-preference){.btn.nutz{animation:nutzmich 1.9s ease-in-out infinite}}
 @keyframes nutzmich{0%,100%{box-shadow:0 0 0 3px var(--buoy),inset 0 -3px 0 #c3cdc5,0 0 0 3px rgba(255,200,61,.5)}50%{box-shadow:0 0 0 3px var(--buoy),inset 0 -3px 0 #c3cdc5,0 0 0 9px rgba(255,200,61,0)}}
+#prompt button.mit{border:0;cursor:pointer}#prompt .mit .lv{margin:-2px -4px -2px 1px}
+/* Am Handy zählt der Platz für die Landkarte: Solange eine Karte wirkt, sind die Handkarten weg */
+@media (max-width:639px),(max-height:560px){
+  #dock.spielt #row{display:none}
+}
+@media (max-width:639px){
+  .ehn{order:-1;flex:1 0 100%}.ehn .eh{flex:1 1 0;min-width:0;padding-inline:8px!important}.eh small{overflow:hidden;text-overflow:ellipsis}
+}

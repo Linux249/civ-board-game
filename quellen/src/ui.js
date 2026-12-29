@@ -467,7 +467,7 @@ function setBrett(an) {
     tippen: k => tapHex(k),
     zeigen(k, e) { if (e) tipXY = [e.clientX, e.clientY - (e.pointerType === 'touch' ? 40 : 0)]; if (k !== hoverK) hoverHex(k); else if (k) placeTip(...tipXY); },
     wappen(pid, was) { const e = flugzielEl(pid, was); if (!e) return null; const z = e.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: z.left + Math.min(z.width / 2, 60) - b.left, y: z.top + z.height / 2 - b.top }; },
-    angekommen,
+    angekommen, weich,
     verloren() { setTimeout(() => { if (brett && brett3d.verloren()) { setBrett(false); render(); fit(); } }, 4000); },
   });
   brett = an ? brett3d : null;
@@ -493,6 +493,40 @@ function zoomAt(f, cx, cy) {
   const s = Math.max(0.3, Math.min(3, view.s * f));
   view.x = cx - (cx - view.x) * (s / view.s); view.y = cy - (cy - view.y) * (s / view.s); view.s = s; view.user = true;
   applyView();
+}
+// Kamerafahrt zu einem Händler oder einer Armee. Danach zeigt die Karte wieder die ganze Insel, außer jemand hat sie inzwischen selbst bewegt.
+let fahrt = null, gleitT = 0, weichBis = 0;
+const weich = () => performance.now() < weichBis;
+function fitWeich() { const a = { ...view }; fit(); if (!a.s || !weich() || calm()) return; const z = { ...view }; Object.assign(view, a); gleite(z.x, z.y, z.s); view.user = false; }
+function gleite(x, y, s) {
+  const a = { ...view }, t0 = performance.now(), ms = calm() ? 0 : 420; cancelAnimationFrame(gleitT); view.user = true;
+  let zuvor = null;
+  const schritt = t => {
+    if (zuvor && (view.x !== zuvor.x || view.y !== zuvor.y || view.s !== zuvor.s)) return;      // jemand greift in die Karte
+    const v = ms ? Math.max(0, Math.min(1, (t - t0) / ms)) : 1, e = 1 - (1 - v) ** 3;
+    view.s = a.s * (s / a.s) ** e; view.x = a.x + (x - a.x) * e; view.y = a.y + (y - a.y) * e; zuvor = { ...view }; applyView();
+    if (v < 1) gleitT = requestAnimationFrame(schritt);
+  };
+  schritt(t0);
+}
+/** Zeigt Einheit i aus der gespielten Karte: ihr Feld in der Mitte, rundum das, was sie erreicht. Im Lager stehen die eigenen Städte im Bild. */
+function zeigeEinheit(i) {
+  const r = g.res, p = E.cur(g), wo = (r.type === 'handel' ? p.car : p.arm)[i], ks = wo ? [wo] : E.cityKeys(g, p.id); if (!ks.length) return;
+  const weit = Math.max(2, Math.min(3, r.type === 'handel' ? r.range : r.mp[i])), pk = ks.map(k => hx(g.hex[k])), mitte = n => (Math.min(...pk.map(q => q[n])) + Math.max(...pk.map(q => q[n]))) / 2;
+  const x = mitte(0), y = mitte(1), rad = weit + Math.max(...pk.map(q => Math.hypot(q[0] - x, q[1] - y))) / W, frei = fahrt ? fahrt.frei : !(brett ? brett.nutzer : view.user);
+  hideTip();
+  if (brett) fahrt = { frei, d3: brett.nah(x / S, y / S, rad, frei) };
+  else {
+    const b = svg.getBoundingClientRect(), ziel = Math.max(.6, Math.min(2.4, Math.min(b.width, b.height) / ((2 * rad + 1.2) * W))), s = frei ? ziel : Math.max(view.s, ziel), z = { x: b.width / 2 - x * s, y: b.height / 2 - y * s, s };
+    gleite(z.x, z.y, z.s); fahrt = { frei, d2: z };
+  }
+}
+/** Ist die Karte fertig gespielt, geht der Blick zurück auf die ganze Insel. */
+function fahrtEnde() {
+  if (!fahrt || (g.phase === 'resolve' && g.res && !preview)) return;
+  const f = fahrt; fahrt = null; if (!f.frei) return;
+  if (f.d3) { if (brett && brett.steht(f.d3)) brett.fit(); }
+  else if (!brett && view.x === f.d2.x && view.y === f.d2.y && view.s === f.d2.s) { weichBis = performance.now() + 400; fitWeich(); }
 }
 // W, A, S und D verschieben die Karte, solange sie gedrückt sind. Es zählt die Lage der Taste, nicht der Buchstabe.
 const LAUF = { KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0] }, laufTasten = new Set(); let laufT = 0;
@@ -565,7 +599,7 @@ svg.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hideT
 svg.addEventListener('contextmenu', e => e.preventDefault());
 svg.addEventListener('wheel', e => { e.preventDefault(); hideTip(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 addEventListener('resize', () => { if (!view.user && !brett) fit(); });
-if (window.ResizeObserver) new ResizeObserver(() => { if (!view.user && !brett) fit(); }).observe($('stage'));
+if (window.ResizeObserver) new ResizeObserver(() => { if (!view.user && !brett) fitWeich(); }).observe($('stage'));
 
 function tapHex(k) {
   if (preview || film) return;
@@ -699,7 +733,8 @@ function renderDock() {
   $('row').className = p.row.length > 5 ? 'six' : '';
   const ups = my && r && r.type === 'wissen' && g.phase === 'resolve' ? techUps(p, r.adv) : [];
   const box = $('row'), old = {};
-  if (dealt && dealt.pid === pid) box.querySelectorAll('.fc').forEach(el => { old[el.dataset.t] = el.getBoundingClientRect().left; });
+  if (dealt && dealt.pid === pid) box.querySelectorAll('.fc').forEach(el => { const b = el.getBoundingClientRect(); if (b.width) old[el.dataset.t] = b.left; });
+  const verdeckt = !box.offsetHeight; const spielt = !!(my && r && g.phase === 'resolve'); if ($('dock').classList.contains('spielt') !== spielt) weichBis = performance.now() + 400; $('dock').classList.toggle('spielt', spielt);      // am Handy weichen die Handkarten der Landkarte, solange eine Karte wirkt
   box.innerHTML = p.row.map(type => {
     const slot = E.rawSlot(g, p, type), lvl = p.lvl[type], gov = p.gov === type;
     let cls = '', act = `card:${type}`, up = 0, to = 0;
@@ -714,7 +749,7 @@ function renderDock() {
   if (!calm() && !preview) box.querySelectorAll('.fc').forEach((el, i) => {      // Karten gleiten auf ihren neuen Platz; beim Spielerwechsel wird neu ausgeteilt
     if (!el.animate) return;
     const x = old[el.dataset.t];
-    if (!dealt || dealt.pid !== pid) el.animate([{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: i * 35, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'backwards' });
+    if (!dealt || dealt.pid !== pid || verdeckt) el.animate([{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: i * 35, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'backwards' });
     else if (x != null && Math.abs(x - el.getBoundingClientRect().left) > 4) el.animate([{ transform: `translateX(${x - el.getBoundingClientRect().left}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,.8,.3,1)' });
   });
   if (!calm() && dealt && dealt.pid === pid && dealt.lvl) box.querySelectorAll('.fc').forEach(el => {      // frisch aufgestiegen: Das neue Abzeichen wird aufgeprägt
@@ -731,6 +766,9 @@ function renderDock() {
   const B = (ic, label, d, cls = '', o = {}) => {
     acts += `<button class="btn ${cls}" data-do="${d}"${o.aus ? ' disabled' : ''}>${ic ? /^</.test(ic) ? ic : v(ic) : ''}<span>${label}</span>${o.n != null ? `<small class="da">${o.n}</small>` : ''}</button>`;
   };
+  /** Händler oder Armeen zur Auswahl. Antippen wählt die Einheit und fährt auf der Landkarte zu ihr. */
+  let einheiten = '';
+  const einheit = (ic, name, i, info, aus) => { einheiten += `<button class="btn eh${i === r.sel ? ' gew' : ''}" data-do="einheit:${i}" aria-pressed="${i === r.sel}" title="${name} ${i + 1} wählen und auf der Karte zeigen"${aus ? ' disabled' : ''}>${v(ic)}<span>${name} ${i + 1}<small>${info}</small></span></button>`; };
   const A = (ic, text, cls = '', gl = '') => { angaben += `<span class="an ${cls}"${gl ? ` data-gl="${gl}"` : ''}>${ic ? /^</.test(ic) ? ic : v(ic) : ''}<span>${text}</span></span>`; };
   const land = n => A(hexIcon(E.SLOT_TERRAIN[Math.max(1, Math.min(5, n)) - 1]), `Gelände bis ${terrName(n)}`);
   const farbe = (f, text) => A(`<i class="fa" style="--f:${f}"></i>`, text);
@@ -779,8 +817,8 @@ function renderDock() {
         if (g.x) A('nebel', 'am Ende Nebel lüften', '', 'nebel');
         if (none) achtung = 'Gerade ist nichts erreichbar';
       }
-      if (me.car.length > 1) me.car.forEach((c, i) => { if (!r.moved.includes(i)) B('haendler', `Händler ${i + 1}`, `pick:${i}`, i === r.sel ? 'gew' : '', c == null ? { n: 'im Lager' } : {}); });
-      zahl('+1 Feld'); fertig(none);
+      if (me.car.length > 1) me.car.forEach((c, i) => { if (!r.moved.includes(i)) einheit('haendler', 'Händler', i, c == null ? 'im Lager' : g.hex[c].city ? 'in der Stadt' : E.TERRAIN[g.hex[c].t].name); });
+      zahl('+1 Feld'); fertig(none && r.sel != null);
     } else if (r.type === 'bau') {
       if (!r.mode) { was = 'Was soll entstehen?'; B('stadt', 'Stadt gründen', 'mode:city', 'pri'); B('wunder', 'Weltwunder bauen', 'mode:wonder', 'pri'); nichts('Nichts bauen'); }
       else if (r.mode === 'city') {
@@ -806,8 +844,8 @@ function renderDock() {
           farbe('var(--buoy)', 'ziehen'); farbe('var(--blood)', 'angreifen'); farbe('var(--foam)', 'Nebel lüften');
           if (me.arm[r.sel] == null) A('stadt', 'startet in einer deiner Städte');
         }
-        if (me.arm.length > 1) me.arm.forEach((a, i) => B('armee', `Armee ${i + 1}`, `pick:${i}`, i === r.sel ? 'gew' : '', { aus: r.mp[i] <= 0, n: `${a == null ? 'im Lager, ' : ''}${plural(r.mp[i], 'Schritt', 'Schritte')}` }));
-        fertig(none);
+        if (me.arm.length > 1) me.arm.forEach((a, i) => einheit('armee', 'Armee', i, a == null ? 'im Lager' : plural(r.mp[i], 'Schritt', 'Schritte'), r.mp[i] <= 0));
+        fertig(none && r.sel != null);
       }
       else if (!r.mode) { was = 'Was willst du tun?'; A('kampf', `Kampfwert ${r.base} + Würfel`, '', 'kampf'); B('kampf', 'Angreifen', 'mode:attack', 'pri', { n: `${r.attacks}×` }); B('fest', 'Befestigen', 'mode:reinforce', 'pri', { n: `${r.rein} Marker` }); nichts('Nichts tun'); }
       else if (r.mode === 'attack') {
@@ -825,9 +863,10 @@ function renderDock() {
     }
   }
   if (my && g.phase === 'confirm') { B('u-zug', 'Zug beenden', 'end', 'pri aussen'); if (fertigK !== undoKey) { fertigK = undoKey; fertigSeit = Date.now(); } } else fertigK = '';
+  if (einheiten) acts = `<span class="ehn" role="group" aria-label="Einheit wählen">${einheiten}</span>` + acts;
   if (canUndo()) acts = `<button class="btn zur${g.phase === 'confirm' ? '' : ' kurz'}" data-do="undo" aria-label="Zug zurücknehmen" title="Zug zurücknehmen">${v('u-undo')}<span>Zurücknehmen</span></button>` + acts;
   if (achtung) A('u-info', achtung, 'achtung');
-  $('prompt').innerHTML = `<div class="wer"><button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button>${karte ? `<span class="mit">${v('i-' + karte)}${tn(karte)}</span>` : ''}</div><div class="say">${was ? `<p class="was">${was}</p>` : ''}${extra}${angaben ? `<div class="ans">${angaben}</div>` : ''}</div>`;
+  $('prompt').innerHTML = `<div class="wer"><button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button>${karte ? `<button class="mit" data-do="card:${karte}" title="Karte ansehen">${v('i-' + karte)}${tn(karte)}${stufe(me.lvl[karte])}</button>` : ''}</div><div class="say">${was ? `<p class="was">${was}</p>` : ''}${extra}${angaben ? `<div class="ans">${angaben}</div>` : ''}</div>`;
   $('acts').innerHTML = acts;
   if (zieh) { if (ziehbar()) ziehZeigen(); else ziehEnde(false); }
 }
@@ -840,7 +879,7 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); }
+function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); fahrtEnde(); }
 
 // ---------- Einführung ----------
 let coachSig = '';
@@ -1883,6 +1922,7 @@ const DO = {
   sage(o) { if (Date.now() - sageSince > 450) run({ t: 'sage', o: +o }); },      // ein Doppeltipp auf „Zug beenden“ soll nichts entscheiden
   mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
   pick(i) { run({ t: 'pick', i: +i }); },
+  einheit(i) { if (!g.res || !mine()) return; if (g.res.sel !== +i) run({ t: 'pick', i: +i }); if (g.res && g.res.sel === +i) zeigeEinheit(+i); },
   useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
   wonder(id) { hide(); run({ t: 'wonder', id }); },
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
@@ -1975,5 +2015,5 @@ EilandTon.start({ store, laeuft: () => (draussen ? seite === 'opt' : !preview), 
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => (net.code ? { table: net.code } : preview ? {} : { g }));
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
-window.__eiland = { get g() { return g; }, get brett() { return brett; }, get film() { return film; }, tap: tapHex, run, E, net, mine };
+window.__eiland = { get g() { return g; }, get brett() { return brett; }, get film() { return film; }, tap: tapHex, ort: feldOrt, run, E, net, mine };
 })();
