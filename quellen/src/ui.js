@@ -676,6 +676,18 @@ function techUps(p, n) {
   return out;
 }
 /** „2 Aufstiege: II, III“ mit Abzeichen. */
+/** Die nächsten n Felder auf der Wissensscheibe. */
+const techWeg = (von, n) => { const w = []; for (let i = 0, t = von; i < n; i++) w.push(t = t >= 24 ? E.TECH_LOOP : t + 1); return w; };
+let wegZuletzt = '';
+/** Wissensscheibe als Leiste: erreicht, geplant, mit den übrigen Handelsmarkern noch möglich. Darüber die Felder mit Aufstieg. */
+function forschLeiste(p, adv, tok) {
+  const weg = techWeg(p.tech, adv + tok), plan = weg.slice(0, adv), mehr = weg.slice(adv), ziel = plan[plan.length - 1] || p.tech, sig = undoKey + ':' + adv, frisch = wegZuletzt && wegZuletzt !== sig && wegZuletzt.startsWith(undoKey + ':'); wegZuletzt = sig;
+  const art = t => plan.includes(t) ? 'plan' : mehr.includes(t) ? 'mehr' : t <= p.tech ? 'da' : '';
+  const zellen = Array.from({ length: 24 }, (_, i) => { const t = i + 1, l = E.TECH[t]; return `<i class="${art(t)}${t === ziel ? ' ziel' : ''}${t === ziel && frisch ? ' neu' : ''}">${l ? stufe(l) : ''}${t === ziel || t === p.tech ? `<b>${t}</b>` : ''}</i>`; }).join('');
+  let tipp = '';
+  for (let m = 1; m <= tok && !tipp; m++) { const a = techUps(p, adv), b = techUps(p, adv + m); if (b.length > a.length) tipp = `<span class="fmehr">${v('marker')}<span>Mit ${m} Handelsmarker${m > 1 ? 'n' : ''} mehr: Feld ${weg[adv + m - 1]} und ${a.length ? 'noch ein' : 'ein'} Aufstieg auf Stufe ${E.ROMAN[b[b.length - 1]]}</span></span>`; }
+  return `<span class="fl" role="img" aria-label="Wissensscheibe: Du stehst auf Feld ${p.tech} und kommst auf Feld ${ziel} von 24">${zellen}</span>${tipp}`;
+}
 const upsText = l => `<span class="lvs">${l.map(x => stufe(x)).join('')}</span><b>${l.length === 1 ? `1 Aufstieg auf Stufe ${E.ROMAN[l[0]]}` : new Set(l).size === 1 ? `${l.length} Aufstiege auf Stufe ${E.ROMAN[l[0]]}` : `${l.length} Aufstiege: Stufe ${l.map(x => E.ROMAN[x]).join(' und ')}`}</b>`;
 const gainRow = e => `<span class="gn${e.b === null ? ' weg' : e.a === null ? ' neu' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span>${e.b == null ? '' : `<b>${e.a != null ? `${e.a} › ` : ''}<em>${e.b}</em></b>`}</span>`;
 let upSeen = '', upSince = 0, upZug = { k: '', n: 0 };
@@ -809,8 +821,8 @@ function renderDock() {
       zahl('+1 Marker'); fertig(r.left <= 0 || none);
     } else if (r.type === 'wissen') {
       const nt = nextTech(me, r.adv), fehlt = nt && !ups.length ? (nt.at > me.tech ? nt.at - me.tech : nt.at - me.tech + 25 - E.TECH_LOOP) - r.adv : 0;
-      was = 'Rücke auf der Wissensscheibe vor'; A('wissen', plural(r.adv, 'Feld', 'Felder'), 'wichtig', 'scheibe'); A('u-info', `Du stehst auf Feld ${me.tech}`);
-      extra = `<span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</span>`;
+      was = `Rücke ${plural(r.adv, 'Feld', 'Felder')} auf der Wissensscheibe vor`; if (me.tech + r.adv > 24) A('u-info', `Nach Feld 24 geht es bei Feld ${E.TECH_LOOP} weiter`);
+      extra = `<span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</span>${forschLeiste(me, r.adv, tok)}`;
       zahl('+1 Feld'); B('u-weiter', 'Vorrücken', 'go', 'pri aussen');
     } else if (r.type === 'handel') {
       was = r.sel == null ? 'Wähle einen Händler' : me.car.length > 1 ? `Tippe das Ziel für Händler ${r.sel + 1} an` : 'Tippe das Ziel für deinen Händler an';

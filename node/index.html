@@ -903,6 +903,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (max-width:639px){
   .ehn{order:-1;flex:1 0 100%}.ehn .eh{flex:1 1 0;min-width:0;padding-inline:8px!important}.eh small{overflow:hidden;text-overflow:ellipsis}
 }
+/* Forschen: Leiste mit Fortschritt, Plan und Rest der Handelsmarker */
+.fl{display:flex;gap:2px;max-width:640px;margin:31px 0 21px}
+.fl i{position:relative;flex:1 1 0;height:13px;border-radius:3px;background:var(--raised);font-style:normal}.fl i:first-child{border-radius:7px 3px 3px 7px}.fl i:last-child{border-radius:3px 7px 7px 3px}
+.fl .da{background:#a78bfa}.fl .plan{background:var(--buoy)}.fl .mehr{background:repeating-linear-gradient(135deg,rgba(255,200,61,.75) 0 3px,rgba(255,200,61,.18) 3px 6px)}
+.fl .lv{position:absolute;left:50%;bottom:15px;font-size:22px;transform:translateX(-50%);opacity:.6;margin:0!important}.fl .da .lv{opacity:.3}.fl .mehr .lv{opacity:.9}.fl .plan .lv{opacity:1;font-size:29px;z-index:1;filter:drop-shadow(0 0 5px rgba(255,200,61,.8))}
+.fl b{position:absolute;left:50%;top:15px;transform:translateX(-50%);font-size:13px;line-height:1.2;color:#cbbcff;font-variant-numeric:tabular-nums}.fl .ziel b{color:var(--buoy);font-size:15px}.fl .ziel{box-shadow:0 0 0 2px var(--foam)}
+.fmehr{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;margin-bottom:2px}.fmehr .v{width:17px;height:17px;flex:none}
+@media (prefers-reduced-motion:no-preference){.fl .neu{animation:flneu .45s ease-out}}@keyframes flneu{0%{transform:scaleX(0);transform-origin:left}60%{transform:scale(1.25,1.5)}100%{transform:none}}
 
 </style>
 </head>
@@ -10795,6 +10803,18 @@ function techUps(p, n) {
   return out;
 }
 /** „2 Aufstiege: II, III“ mit Abzeichen. */
+/** Die nächsten n Felder auf der Wissensscheibe. */
+const techWeg = (von, n) => { const w = []; for (let i = 0, t = von; i < n; i++) w.push(t = t >= 24 ? E.TECH_LOOP : t + 1); return w; };
+let wegZuletzt = '';
+/** Wissensscheibe als Leiste: erreicht, geplant, mit den übrigen Handelsmarkern noch möglich. Darüber die Felder mit Aufstieg. */
+function forschLeiste(p, adv, tok) {
+  const weg = techWeg(p.tech, adv + tok), plan = weg.slice(0, adv), mehr = weg.slice(adv), ziel = plan[plan.length - 1] || p.tech, sig = undoKey + ':' + adv, frisch = wegZuletzt && wegZuletzt !== sig && wegZuletzt.startsWith(undoKey + ':'); wegZuletzt = sig;
+  const art = t => plan.includes(t) ? 'plan' : mehr.includes(t) ? 'mehr' : t <= p.tech ? 'da' : '';
+  const zellen = Array.from({ length: 24 }, (_, i) => { const t = i + 1, l = E.TECH[t]; return `<i class="${art(t)}${t === ziel ? ' ziel' : ''}${t === ziel && frisch ? ' neu' : ''}">${l ? stufe(l) : ''}${t === ziel || t === p.tech ? `<b>${t}</b>` : ''}</i>`; }).join('');
+  let tipp = '';
+  for (let m = 1; m <= tok && !tipp; m++) { const a = techUps(p, adv), b = techUps(p, adv + m); if (b.length > a.length) tipp = `<span class="fmehr">${v('marker')}<span>Mit ${m} Handelsmarker${m > 1 ? 'n' : ''} mehr: Feld ${weg[adv + m - 1]} und ${a.length ? 'noch ein' : 'ein'} Aufstieg auf Stufe ${E.ROMAN[b[b.length - 1]]}</span></span>`; }
+  return `<span class="fl" role="img" aria-label="Wissensscheibe: Du stehst auf Feld ${p.tech} und kommst auf Feld ${ziel} von 24">${zellen}</span>${tipp}`;
+}
 const upsText = l => `<span class="lvs">${l.map(x => stufe(x)).join('')}</span><b>${l.length === 1 ? `1 Aufstieg auf Stufe ${E.ROMAN[l[0]]}` : new Set(l).size === 1 ? `${l.length} Aufstiege auf Stufe ${E.ROMAN[l[0]]}` : `${l.length} Aufstiege: Stufe ${l.map(x => E.ROMAN[x]).join(' und ')}`}</b>`;
 const gainRow = e => `<span class="gn${e.b === null ? ' weg' : e.a === null ? ' neu' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span>${e.b == null ? '' : `<b>${e.a != null ? `${e.a} › ` : ''}<em>${e.b}</em></b>`}</span>`;
 let upSeen = '', upSince = 0, upZug = { k: '', n: 0 };
@@ -10928,8 +10948,8 @@ function renderDock() {
       zahl('+1 Marker'); fertig(r.left <= 0 || none);
     } else if (r.type === 'wissen') {
       const nt = nextTech(me, r.adv), fehlt = nt && !ups.length ? (nt.at > me.tech ? nt.at - me.tech : nt.at - me.tech + 25 - E.TECH_LOOP) - r.adv : 0;
-      was = 'Rücke auf der Wissensscheibe vor'; A('wissen', plural(r.adv, 'Feld', 'Felder'), 'wichtig', 'scheibe'); A('u-info', `Du stehst auf Feld ${me.tech}`);
-      extra = `<span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</span>`;
+      was = `Rücke ${plural(r.adv, 'Feld', 'Felder')} auf der Wissensscheibe vor`; if (me.tech + r.adv > 24) A('u-info', `Nach Feld 24 geht es bei Feld ${E.TECH_LOOP} weiter`);
+      extra = `<span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</span>${forschLeiste(me, r.adv, tok)}`;
       zahl('+1 Feld'); B('u-weiter', 'Vorrücken', 'go', 'pri aussen');
     } else if (r.type === 'handel') {
       was = r.sel == null ? 'Wähle einen Händler' : me.car.length > 1 ? `Tippe das Ziel für Händler ${r.sel + 1} an` : 'Tippe das Ziel für deinen Händler an';
