@@ -699,7 +699,8 @@ function startCombat(g, pid, k, army) {
 }
 /* g.taten: was andere einem Clan angetan haben, damit er es auch erfährt, wenn er nicht dabei war. Die Oberfläche zeigt es ihm, der Server ruft ihn (push.js).
    { id, r: Runde, an: betroffener Clan, von: Angreifer (null: Plünderer), art: token city fort cap town army car bund, ab: true, wenn der Angriff abgewehrt ist, k: Feld,
-     n: verlorene Handelsmarker, d: verlorener Bezirk, w: verlorenes Weltwunder, a: verlorene Armeen, z: Zeile im Ereignis }
+     n: verlorene Handelsmarker, d: verlorener Bezirk, w: verlorenes Weltwunder, a: verlorene Armeen, z: Zeile im Ereignis,
+     bei: Feld des Plünderers, der nicht vorrücken konnte }
    Ein Kampf trägt die id seines combatLog. */
 const MAX_TATEN = 40;
 function tat(g, t) { g.taten = [...(g.taten || []), Object.assign({ id: t.id || ++g.seq, r: g.round }, t)].slice(-MAX_TATEN); }      // immer eine neue Liste: Die KI probiert Züge auf flachen Kopien aus
@@ -839,7 +840,7 @@ function ageWonders(g) {
 }
 function runEvent(g) {
   const ev = nextEvent(g); g.ev++;
-  const lines = []; let dir = null;
+  const lines = []; let dir = null, wo = null;      // wo: neu besetzte Lager
   if (ev === 'zug') {
     const harm = n => { if (g.sturm) g.sturm.not += n; }, trifft = (an, art, k, x) => tat(g, Object.assign({ an, von: null, art, k, z: lines.length - 1 }, x));      // gehört zur letzten Zeile
     if (!g.sturm) dir = rint(g, 6);
@@ -847,8 +848,8 @@ function runEvent(g) {
       if (b.pos == null || g.hex[b.pos].fog) continue;      // im Nebel schlafen die Lager noch
       const to = g.sturm ? raidDir(g, b.pos) : dir, k = to == null ? null : raidStep(g, b.pos, to), h = g.hex[k];
       if (!k) continue;
-      if (h.city && h.city.cap) { const n = loseTokens(g, h.city.o, 2); harm(1); lines.push(`Plünderer bedrängen die Hauptstadt von ${nm(g, h.city.o)} (${n} Handelsmarker verloren).`); trifft(h.city.o, 'cap', k, { n }); continue; }
-      if (h.owner != null && h.rf) { h.rf = false; lines.push(`Ein befestigtes Feld von ${nm(g, h.owner)} hält stand, verliert aber seine Befestigung.`); trifft(h.owner, 'token', k, { ab: true }); continue; }
+      if (h.city && h.city.cap) { const n = loseTokens(g, h.city.o, 2); harm(1); lines.push(`Plünderer bedrängen die Hauptstadt von ${nm(g, h.city.o)} (${n} Handelsmarker verloren).`); trifft(h.city.o, 'cap', k, { n, bei: b.pos }); continue; }
+      if (h.owner != null && h.rf) { h.rf = false; lines.push(`Ein befestigtes Feld von ${nm(g, h.owner)} hält stand, verliert aber seine Befestigung.`); trifft(h.owner, 'token', k, { ab: true, bei: b.pos }); continue; }
       if (h.city) {
         harm(2);
         lines.push(`Plünderer zerstören eine Stadt von ${nm(g, h.city.o)}${h.city.w ? ' samt ' + WONDER[h.city.w].name : ''}.`);
@@ -885,7 +886,7 @@ function runEvent(g) {
       const h = g.hex[b.home];
       if (h.city || h.owner != null || barbAt(g, b.home) || armiesAt(g, b.home).length) continue;
       for (const pl of g.players) pl.car.forEach((c, i) => { if (c === b.home) { pl.car[i] = null; lines.push(`Ein Händler von ${pl.name} wird vertrieben.`); tat(g, { an: pl.id, von: null, art: 'car', k: b.home, z: lines.length - 1 }); } });
-      b.pos = b.home; back++;
+      b.pos = b.home; back++; (wo = wo || []).push(b.home);
     }
     lines[0] = back ? `${back} Plünderlager ${back === 1 ? 'ist' : 'sind'} wieder besetzt.` : 'Kein Lager wird neu besetzt.';
   } else if (ev === 'regierung') {
@@ -897,7 +898,7 @@ function runEvent(g) {
     const S = g.sturm, late = g.round >= S.frist;
     if (S.not >= S.max || late) { endStorm(g, 'niederlage'); lines.push(S.not >= S.max ? 'Die Insel ist verwüstet, die Plünderer haben gewonnen.' : 'Die Zeit ist um, und noch stehen zu viele Lager.'); }
   }
-  g.eventLog = { id: ++g.seq, ev, name: EVENT_NAME[ev], dir, lines, round: g.round };
+  g.eventLog = { id: ++g.seq, ev, name: EVENT_NAME[ev], dir, lines, round: g.round, ...(wo ? { wo } : {}) };
   log(g, null, `${EVENT_NAME[ev]}${dir != null ? ' nach ' + DIR_NAME[dir] : ''}: ${lines.join(' ')}`);
 }
 const isOver = g => g.winner != null || !!(g.sturm && g.sturm.ende);

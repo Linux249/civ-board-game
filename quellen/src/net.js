@@ -127,10 +127,10 @@ function unpack(s) {
     combatLog: cl && hk(cl.k) && pid(cl.att) != null && KINDS.includes(cl.kind) ? { id: int(cl.id, 0, 1e9, 0), att: cl.att, def: pid(cl.def), kind: cl.kind, k: cl.k, guard: int(cl.guard, 0, 9, 0),
       aRoll: int(cl.aRoll, 1, 6, 1), dRoll: int(cl.dRoll, 1, 6, 1), aBonus: int(cl.aBonus, -99, 99, 0), dBonus: int(cl.dBonus, -99, 99, 0), aSpent: int(cl.aSpent, 0, 9, 0), dSpent: int(cl.dSpent, 0, 9, 0),
       aT: int(cl.aT, -99, 99, 0), dT: int(cl.dT, -99, 99, 0), win: cl.win === true, text: str(cl.text, 160) } : null,
-    eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0) } : null,
+    eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0), ...(Array.isArray(ev.wo) ? { wo: ev.wo.slice(0, 20).filter(hk) } : {}) } : null,
     taten: T.taten(o.taten, n).filter(t => hk(t.k)).map(t => {
       const c = { id: t.id, r: int(t.r, 1, 9999, 1), an: t.an, von: t.von, art: t.art, k: t.k };
-      if (t.ab === true) c.ab = true;
+      if (t.ab === true) c.ab = true; if (hk(t.bei)) c.bei = t.bei;
       if (E.DISTRICTS[t.d]) c.d = t.d; if (E.WONDER[t.w]) c.w = t.w;
       for (const [f, hi] of [['n', 9], ['a', 9], ['z', 99]]) if (int(t[f], 0, hi, null) != null) c[f] = t[f];
       return c;

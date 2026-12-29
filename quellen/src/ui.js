@@ -8,7 +8,7 @@ const S = 36, W = Math.sqrt(3) * S;
 const poly = s => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return (s * Math.cos(a)).toFixed(1) + ',' + (s * Math.sin(a)).toFixed(1); }).join(' ');
 const P_HL = poly(S * 0.87), P_HLI = poly(S * 0.76), P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
 const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
-const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'taten', 'over', 'setup'];
+const MODALS = ['combat', 'combatEnd', 'sageEnd', 'over', 'setup'];
 
 let film = null, filmBild = null;      // laufender Zeitraffer und der Spielstand, den er gerade zeigt
 let g = null, preview = true, undo = null, undoKey = '', lastActor = -1, modal = null, toastT = 0, spot = null;
@@ -72,7 +72,7 @@ const corner = (i, s) => { const a = Math.PI / 180 * (60 * i - 90); return [s * 
 const ownerOf = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
 let lastSig = null, brett = null, brett3d = null;      // brett: das 3D-Brett, solange es zu sehen ist
 /** Neuer, geladener oder zurückgenommener Stand: nichts davon als Zug vertonen oder abspielen. */
-function gemerkt() { EilandTon.merke(g); EilandBewegt.vergiss(); unterwegs = {}; bewegtBis = 0; clearTimeout(kino); kino = 0; }
+function gemerkt(zurueck) { EilandTon.merke(g); EilandBewegt.vergiss(); unterwegs = {}; bewegtBis = 0; clearTimeout(kino); kino = 0; if (zurueck) meldungen.zurueck(); else meldungen.beginne(); }
 let bewegtBis = 0;      // so lange läuft auf der Karte noch etwas
 const flugzielEl = (pid, was) => (!film && pid === vorratPid() && !$('vorrat').hidden ? $('vorrat').querySelector(`[data-r="${was}"]`) : $('chips').children[pid]);
 /** Hier kommt ein Rohstoff an: beim eigenen Clan im Vorrat, sonst am Wappen. */
@@ -267,6 +267,7 @@ function hebeAb(e) {
   const bild = document.createElement('div'); bild.id = 'zug'; bild.setAttribute('aria-hidden', 'true');
   bild.innerHTML = `<div class="zk" style="width:${b.width}px;height:${b.height}px">${el.outerHTML.replace(/^<button/, '<div').replace(/button>$/, 'div>').replace(/ data-do="[^"]*"/, '')}</div><span class="zt"></span>`;
   document.body.append(bild);
+  ortEnde();
   zieh = { id: griff.id, type: t, bild, b, gx: griff.x - b.left, gy: griff.y - b.top, touch: e.pointerType !== 'mouse', ziele: kartenZiele(t), k: null, drauf: false, sagt: '' };
   griff = null;
   try { $('row').setPointerCapture(e.pointerId); } catch (_) {}      // an der Leiste, nicht an der Karte: die wird beim Zeichnen ersetzt
@@ -512,7 +513,13 @@ function gleite(x, y, s) {
 /** Zeigt Einheit i aus der gespielten Karte: ihr Feld in der Mitte, rundum das, was sie erreicht. Im Lager stehen die eigenen Städte im Bild. */
 function zeigeEinheit(i) {
   const r = g.res, p = E.cur(g), wo = (r.type === 'handel' ? p.car : p.arm)[i], ks = wo ? [wo] : E.cityKeys(g, p.id); if (!ks.length) return;
-  const weit = Math.max(2, Math.min(3, r.type === 'handel' ? r.range : r.mp[i])), pk = ks.map(k => hx(g.hex[k])), mitte = n => (Math.min(...pk.map(q => q[n])) + Math.max(...pk.map(q => q[n]))) / 2;
+  blick(ks, Math.max(2, Math.min(3, r.type === 'handel' ? r.range : r.mp[i])));
+}
+/** Zeigt, wo etwas geschehen ist. Der Blick bleibt dort, bis man selbst weiterspielt. */
+function zeigeOrte(ks) { blick(ks, 2); fahrt.ort = true; }
+/** Fährt so, dass alle Felder ks und rundum je weit Felder zu sehen sind. */
+function blick(ks, weit) {
+  const pk = ks.map(k => hx(g.hex[k])), mitte = n => (Math.min(...pk.map(q => q[n])) + Math.max(...pk.map(q => q[n]))) / 2;
   const x = mitte(0), y = mitte(1), rad = weit + Math.max(...pk.map(q => Math.hypot(q[0] - x, q[1] - y))) / W, frei = fahrt ? fahrt.frei : !(brett ? brett.nutzer : view.user);
   hideTip();
   if (brett) fahrt = { frei, d3: brett.nah(x / S, y / S, rad, frei) };
@@ -523,11 +530,13 @@ function zeigeEinheit(i) {
 }
 /** Ist die Karte fertig gespielt, geht der Blick zurück auf die ganze Insel. */
 function fahrtEnde() {
-  if (!fahrt || (g.phase === 'resolve' && g.res && !preview)) return;
+  if (!fahrt || fahrt.ort || (g.phase === 'resolve' && g.res && !preview)) return;
   const f = fahrt; fahrt = null; if (!f.frei) return;
   if (f.d3) { if (brett && brett.steht(f.d3)) brett.fit(); }
   else if (!brett && view.x === f.d2.x && view.y === f.d2.y && view.s === f.d2.s) { weichBis = performance.now() + 400; fitWeich(); }
 }
+/** Der nächste eigene Schritt braucht wieder den Überblick. */
+function ortEnde() { if (!fahrt || !fahrt.ort) return; const f = fahrt; fahrt = null; if (f.frei && (f.d3 ? brett && brett.steht(f.d3) : !brett && view.x === f.d2.x && view.y === f.d2.y && view.s === f.d2.s)) { if (brett) brett.fit(); else { weichBis = performance.now() + 400; fitWeich(); } } }
 // W, A, S und D verschieben die Karte, solange sie gedrückt sind. Es zählt die Lage der Taste, nicht der Buchstabe.
 const LAUF = { KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0] }, laufTasten = new Set(); let laufT = 0;
 const tippt = e => e && (e.isContentEditable || /^(TEXTAREA|SELECT)$/.test(e.tagName) || (e.tagName === 'INPUT' && !/^(range|checkbox)$/.test(e.type)));
@@ -1010,6 +1019,7 @@ function load() {
 function run(a) {
   if (preview) return;
   if (!mine()) { toast(abgelaufen() ? 'Die Zeit ist abgelaufen, die KI spielt weiter.' : 'Du bist gerade nicht am Zug.'); return; }
+  ortEnde();
   if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
   const res = EilandStat.act(g, a);
   if (!res.ok) { toast(res.err); return; }
@@ -1033,17 +1043,18 @@ function erstZusehen() {
 }
 function nextDialog() {
   const r = g.res;
-  if (r && r.combat && !quiet(E.cur(g).id, r.combat.def)) return openCombat(r.combat, false);
+  meldungen.sieh();
+  if (r && r.combat && (mine() || isMine(E.cur(g).id))) return openCombat(r.combat, false);
   if (g.combatLog && g.combatLog.id > seen.combat) {
-    if (!quiet(g.combatLog.att, g.combatLog.def)) return openCombat(g.combatLog, true);
-    seen.combat = g.combatLog.id; toast(`${g.players[g.combatLog.att].name}: ${g.combatLog.text}`);
+    if (isMine(g.combatLog.att)) return openCombat(g.combatLog, true);
+    seen.combat = g.combatLog.id;      // alle anderen lesen es am Rand
   }
-  if (g.eventLog && g.eventLog.id > seen.event) return openEvent();
+  if (g.eventLog) seen.event = g.eventLog.id;
   if (g.sageLog && g.sageLog.id > seen.sage) {
     if (isMine(g.sageLog.pid)) return openSageEnd();
-    seen.sage = g.sageLog.id; const l = sageAt(g.sageLog); toast(`${g.players[g.sageLog.pid].name}, „${l.kap.titel}“: ${l.wahl.t}`);
+    seen.sage = g.sageLog.id;
   }
-  if (g.phase !== 'over' && neueTaten().length) return openTaten();
+  if (g.phase !== 'over') meldungen.nachtrag();
   if (g.phase === 'over' && !seen.over) return openOver();
   if (g.phase === 'sage' && mine()) { lastActor = E.actor(g); return openSage(); }
   if (g.phase === 'upgrade' && mine() && !EilandLehre.tip(g)) {
@@ -1056,8 +1067,8 @@ function nextDialog() {
 }
 
 // ---------- Angriffe auf eigene Clans ----------
-/* Die Engine schreibt sie in g.taten. Wer beim Kampf oder Ereignis dabei war, sieht dort gleich, was es für ihn heißt. Alles andere kommt gesammelt,
-   sobald der Betroffene wieder da ist. Was gelesen ist, merkt sich dieses Gerät. */
+/* Die Engine schreibt sie in g.taten. Der Betroffene liest sie als Meldung am Rand (meldungen.js), wenn nötig gesammelt,
+   sobald er wieder da ist. Was gelesen ist, merkt sich dieses Gerät. */
 const tatenKey = () => 'eiland.taten.' + (net.code ? 'tisch' : 'hier');
 /** Clans, deren Spieler gerade vor diesem Gerät sitzen. Teilen sich mehrere eins, ist es der am Zug. */
 function betrachter() {
@@ -1091,14 +1102,6 @@ function tatFolgen(t) {
   return s.join(' ');
 }
 const TAT_ICON = { token: 'v-feld', city: 'v-stadt', fort: 'p-fort', cap: 'p-cap', town: 'v-dorf', army: 'v-armee', car: 'v-haendler', bund: 'v-buendnis' };
-const tatZeile = t => `<li class="tat${t.ab ? ' ab' : ''}">${v(TAT_ICON[t.art])}<span><b>${esc(EilandTische.tatSatz(t, tatVon(t)))}.</b>${tatFolgen(t) ? `<small>${esc(tatFolgen(t))}</small>` : ''}</span>${t.von == null ? v('p-barb', 'Plünderer') : crestOf(t.von, 'sm')}</li>`;
-let tatenSig = '';
-function openTaten() {
-  const l = neueTaten(), sig = l.map(t => t.id).join(); if (modal === 'taten' && sig === tatenSig) return;
-  tatenSig = sig;
-  const teilen = !net.code && g.players.filter(p => isMine(p.id)).length > 1, runden = [...new Set(l.map(t => t.r))].reverse(), schlimm = l.some(t => !t.ab);
-  show(`<div class="evhead${schlimm ? ' bad' : ''}">${icon(schlimm ? 'v-kampf' : 'v-schutz')}<div style="flex:1"><h2>${l.length > 1 ? 'Angriffe auf dich' : 'Angriff auf dich'}</h2><p>${teilen ? `${pname(l[0].an)}, das ist seit deinem letzten Zug passiert.` : schlimm ? 'Das ist passiert.' : 'Du hast standgehalten.'}</p></div></div>${runden.map(r => `<h3>Runde ${r}</h3><ul class="log taten">${l.filter(t => t.r === r).reverse().map(tatZeile).join('')}</ul>`).join('')}<button class="btn pri big" data-do="next" style="margin-top:14px">${icon('u-weiter')}Weiter</button>`, 'taten');
-}
 
 // ---------- KI-Gegner ----------
 /* Online rechnet das Gerät der Tischleitung. Rührt sich dort nichts, springt nach kurzer Wartezeit das nächste Gerät am Tisch ein.
@@ -1125,7 +1128,7 @@ function kiSoon() {
 function kiStep() {
   if (preview || draussen || g.phase === 'over' || !kiStufe(E.actor(g)) || kiRang() < 0) return;
   if (kino) { kiTimer = setTimeout(kiStep, 120); return; }
-  if (['setup', 'event', 'sageEnd', 'combatEnd', 'taten', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
+  if (['setup', 'sageEnd', 'combatEnd', 'meldungen', 'over'].includes(modal) && !(net.code && ++kiWait > 15)) { kiTimer = setTimeout(kiStep, 400); return; }      // erst weiter, wenn der Dialog zu ist; online nach 6 Sekunden trotzdem, damit niemand die anderen aufhält
   if (kiRang() > 0) kiHier = true;
   const a = EilandKI.choose(g, kiStufe(E.actor(g)));
   if (!a || !EilandStat.act(g, a).ok) return;
@@ -1304,12 +1307,6 @@ function openCombat(c, final) {
   show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat');
 }
 const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone' };
-/** Was das Ereignis denen vor diesem Gerät angetan hat. */
-const tatenVon = e => { const b = betrachter(); return (g.taten || []).filter(t => t.von == null && t.r === e.round && t.id < e.id && b.includes(t.an)); };
-function openEvent() {
-  const e = g.eventLog, meine = tatenVon(e), rest = e.lines.filter((_, i) => !meine.some(t => t.z === i));
-  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div>${meine.length ? `<h3>Das trifft dich</h3><ul class="log taten">${meine.map(tatZeile).join('')}</ul>${rest.length ? '<h3>Außerdem</h3>' : ''}` : ''}<ul class="log" style="margin-bottom:14px">${rest.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">${icon('u-weiter')}Weiter</button>`, 'event');
-}
 // ---------- Clans: Bilder und Geschichten ----------
 let clanFrom = null, setupY = 0;      // Platz, für den im Startdialog gerade ein Clan angesehen wird
 const clanArt = k => `<svg class="cart" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#k-${k}"/></svg>`;
@@ -1537,7 +1534,7 @@ const SHEETS = {
     const items = g.log.slice(-90).reverse().map(l => `<li style="--c:${l.p != null ? col(l.p) : 'var(--line)'}"><i></i><span>${l.p != null ? `<b>${pname(l.p)}</b> ` : ''}${esc(l.t)}</span><small>Runde ${l.r}</small></li>`).join('');
     show(head('Protokoll', 'Neueste Einträge oben.', 'u-log') + `<ul class="log">${items}</ul>`);
   },
-  stats: openStats, sage: openSage,
+  stats: openStats, sage: openSage, meldungen: () => meldungen.dialog(),
   ruhm() { halle.ort = halle.mon = null; halle.len = 0; openHalle(); },
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
@@ -1900,6 +1897,7 @@ async function settle() {
 }
 /*REGELN*/
 /*HALLE*/
+/*MELDUNGEN*/
 /*MELDEN*/
 /*MENUE*/
 function startGame() {
@@ -1941,7 +1939,7 @@ const DO = {
   wonder(id) { hide(); run({ t: 'wonder', id }); },
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
   attack() { hide(); run({ t: 'hex', k: spot }); },
-  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; upSeen = ''; upZug.k = ''; gemerkt(); commit(); render(); toast('Zug zurückgenommen.'); },
+  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; upSeen = ''; upZug.k = ''; gemerkt(true); commit(); render(); toast('Zug zurückgenommen.'); },
   seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter,
   teil(n) { teil = TEILE[n] ? n : 'clans'; gedrueckt('teil', teil); document.querySelectorAll('#panel [data-teil]').forEach(x => { x.hidden = x.dataset.teil !== teil; }); $('panel').scrollTop = 0; },
   neuOffen() { syncSetup(); neuOffen = !neuOffen; $('newbox').innerHTML = newTableHtml(); },
@@ -1957,12 +1955,11 @@ const DO = {
   back() { hide(); },
   next() {
     if (modal === 'combatEnd') { seen.combat = g.combatLog.id; merkeTaten(neueTaten().filter(t => t.id === g.combatLog.id)); }
-    else if (modal === 'event') { seen.event = g.eventLog.id; merkeTaten(tatenVon(g.eventLog)); }
-    else if (modal === 'taten') merkeTaten(neueTaten());
     else if (modal === 'sageEnd') seen.sage = g.sageLog.id;
     else if (modal === 'over') seen.over = true;
     hide(); pending();
   },
+  meldOrt: meldungen.zumOrt, meldWeg: meldungen.schliesse,
   dreh() { if (brett) brett.dreh(Math.PI / 3); },
   film: filmStart,
   flach() { setBrett(!brett); store.set('eiland.brett', brett ? null : 'flach'); render(); fit(); },

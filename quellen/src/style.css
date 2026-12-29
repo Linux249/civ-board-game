@@ -896,3 +896,26 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .fl b{position:absolute;left:50%;top:15px;transform:translateX(-50%);font-size:13px;line-height:1.2;color:#cbbcff;font-variant-numeric:tabular-nums}.fl .ziel b{color:var(--buoy);font-size:15px}.fl .ziel{box-shadow:0 0 0 2px var(--foam)}
 .fmehr{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;margin-bottom:2px}.fmehr .v{width:17px;height:17px;flex:none}
 @media (prefers-reduced-motion:no-preference){.fl .neu{animation:flneu .45s ease-out}}@keyframes flneu{0%{transform:scaleX(0);transform-origin:left}60%{transform:scale(1.25,1.5)}100%{transform:none}}
+
+/* ---------- Meldungen am Rand ---------- */
+#meldungen{position:absolute;left:10px;bottom:10px;width:min(330px,calc(100% - 66px));display:flex;flex-direction:column;gap:7px;z-index:2;overflow:hidden;pointer-events:none;padding:5px 5px 9px;margin:-5px}
+.meld{position:relative;flex:none;pointer-events:auto;background:var(--paper);color:var(--ink);border-radius:12px;box-shadow:0 0 0 2px var(--ink),0 5px 0 rgba(4,14,18,.45);padding:3px 34px 3px 3px;font-size:14.5px;line-height:1.25}
+.meld.offen{box-shadow:0 0 0 2px var(--ink),0 0 0 4.500px var(--buoy),0 6px 0 rgba(4,14,18,.45)} .meld.offen.weh{box-shadow:0 0 0 2px var(--ink),0 0 0 4.500px var(--blood),0 6px 0 rgba(4,14,18,.45)}
+.meld .x{position:absolute;right:3px;top:3px;width:30px;height:30px;background-size:18px,auto}
+.mk{display:flex;align-items:center;gap:7px;padding:5px 7px 3px} .mk b{font:700 19px/1.05 var(--display)} .mk svg{width:21px;height:21px;flex:none} .mk small{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.mzl{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;align-items:center;gap:8px;width:100%;border:0;border-radius:9px;background:none;padding:6px 7px;text-align:left;line-height:1.25}
+.mzl>.v{width:24px;height:24px} .mzl b{font-weight:700} .mzl small{display:block;font-size:13px;font-weight:500;color:var(--ink2)} .mzl .hin svg{display:block;width:19px;height:19px;opacity:.6}
+.meld .mzl.weh{background:rgba(255,100,100,.24)} .meld .mzl.gut{background:rgba(76,145,89,.2)}
+button.mzl:hover{background:var(--paper2)} button.mzl:hover .hin svg{opacity:1}
+.mz{white-space:nowrap} .mz .v{width:1.25em;height:1.25em;margin-left:.15em}
+.mmehr{border:0;background:none;padding:4px 7px 7px 39px;font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+#glocke{position:absolute;top:10px;display:flex;align-items:center;gap:3px;min-width:38px;height:38px;padding:0 9px;border:0;border-radius:10px;background:rgba(8,28,35,.88)} #glocke:hover{background:var(--raised)} #glocke[hidden]{display:none} #glocke svg{width:20px;height:20px} #glocke b:not(:empty){color:var(--buoy);font-size:14px}
+.mliste2{display:grid;gap:6px} .mgr{background:var(--raised);border-radius:11px;padding:3px} .mgr .mk{padding:6px 8px 2px} .mgr .mzl small{color:var(--mist)} .mgr .mzl.weh{box-shadow:inset 4px 0 0 var(--blood)} .mgr .mzl.gut{box-shadow:inset 4px 0 0 var(--foam)} .mgr button.mzl:hover{background:var(--line)}
+.draussen #meldungen,.draussen #glocke,.draussen #orte,.imfilm #meldungen,.imfilm #glocke,.imfilm #orte{display:none}
+#orte{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1} .ort{--w:60px;position:absolute;left:0;top:0}
+.ort i{position:absolute;width:var(--w);height:calc(var(--w)*.82);left:calc(var(--w)/-2);top:calc(var(--w)*-.41);border-radius:50%;border:4px solid var(--buoy);box-shadow:0 0 0 2.5px #04121a,inset 0 0 0 2.5px #04121a} .ort svg{position:absolute;width:34px;height:43px;left:-17px;top:-48px;fill:var(--buoy);stroke:#04121a;stroke-width:2.5} .ort circle{fill:#04121a;stroke:none} .ort.neben i{border-color:var(--blood)} .ort.neben svg{display:none}
+@media (prefers-reduced-motion:no-preference){.meld{animation:meldrein .32s cubic-bezier(.2,.9,.3,1.15)}.meld.geht{transition:opacity .2s,transform .2s;opacity:0;transform:translateX(-24px)}.ort i{animation:ortring .9s ease-in-out infinite alternate}.ort svg{animation:orthops .45s ease-in-out infinite alternate}}
+@keyframes meldrein{from{opacity:0;transform:translateX(-40px)}} @keyframes ortring{from{transform:scale(.8)}to{transform:scale(1.08)}} @keyframes orthops{to{transform:translateY(-7px)}}
+@media (max-width:899px){#meldungen{width:min(300px,calc(100% - 66px));bottom:58px;gap:5px}.meld{font-size:13.5px;line-height:1.2}.mzl{padding:5px 6px;gap:7px}.mzl small{font-size:12.5px}.mk b{font-size:17px}}
+@media (max-width:899px),(max-height:619px){.ortda #meldungen{visibility:hidden;opacity:0;transition:opacity .2s,visibility 0s .2s}.ortda #meldungen .meld{pointer-events:none}}
+.meld:has(>.mk){padding-right:3px}.meld>.mk{padding-right:36px;min-height:34px} #toast{z-index:3}

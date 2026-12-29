@@ -32,8 +32,11 @@ Spielbar an einem Gerät (Hot-Seat) oder online an gemeinsamen Tischen.
   gleich ob der Zug vom eigenen Gerät, von der KI oder vom Online-Tisch kommt. Wer im System weniger Bewegung eingestellt hat, sieht nur das Ergebnis.
 - **Karten ausspielen**: Karte aus der Leiste auf die Insel ziehen (`ui.js`, „Karte aufs Brett ziehen“). `kartenZiele()` rechnet auf einer Kopie des Spielstands aus, welche Felder leuchten und was beim
   Loslassen dort geschieht. Loslassen neben einem Ziel spielt nur die Karte, über der Leiste passiert nichts. Antippen öffnet die Karteninfo.
-- **Hinweis bei Angriffen**: Die Engine schreibt jede Tat gegen einen Clan nach `g.taten` (Aufbau bei `tat()`). `ui.js` zeigt sie dem Betroffenen im Kampf- oder
-  Ereignisdialog oder gesammelt, wenn er zurückkommt; `tatSatz()` in `tische.js` liefert den Satz dazu, auch für die Push-Nachricht.
+- **Hinweis bei Angriffen**: Die Engine schreibt jede Tat gegen einen Clan nach `g.taten` (Aufbau bei `tat()`). `meldungen.js` zeigt sie dem Betroffenen am Rand,
+  gesammelt, wenn er zurückkommt; `tatSatz()` in `tische.js` liefert den Satz dazu, auch für die Push-Nachricht.
+- **Meldungen am Rand** (`quellen/src/meldungen.js`, wird in `ui.js` eingesetzt): vergleicht nach jeder Aktion den Spielstand mit dem zuletzt gesehenen und zeigt Ereignisse, Kämpfe,
+  neue Städte, Weltwunder und Siegkarten links auf der Karte. Zeilen mit Feld führen dorthin (`zeigeOrte()`). Was einen Spieler an diesem Gerät getroffen hat, bleibt stehen, bis er es antippt oder schließt.
+  Einen Dialog bekommt nur noch, wer selbst angreift oder im Kampf etwas entscheiden muss.
 - **KI-Gegner** (`quellen/src/ki.js`): ohne DOM und ohne eigenes Gedächtnis. `EilandKI.choose(g, stufe)` liefert die
   nächste erlaubte Aktion; die Stufen heißen leicht, normal und schwer.
   An Online-Tischen rechnen die Geräte der Mitspieler ihre Züge, zuerst das der Tischleitung.
