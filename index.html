@@ -946,12 +946,12 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 .card .btn.ab:not(.pri):not(.red){box-shadow:none;border:1px solid #747775;background:#fff;color:#1f1f1f;font-weight:600;padding:12px 16px} .card .btn.ab.github:not(.pri):not(.red){background:#24292f;color:#fff;border-color:#8e918f}
 .oder{display:flex;align-items:center;gap:10px;color:var(--mist);font-size:13px;font-weight:600;margin:8px 0 6px}.oder::before,.oder::after{content:"";flex:1;height:1.5px;background:var(--line)}
 .verb{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:6px}.verb>svg{width:22px;height:22px;flex:none}.verb span{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--mist);font-size:14px;font-weight:600}.verb span svg{width:16px;height:16px}
-/* Plünderer ziehen: die flache Karte tritt kurz zurück, nur die Plünderer leuchten rot */
-#map #hexes :not(g){transition:filter .45s}
-#map.pspot #hexes :not(g):not([data-fig^="b"]){filter:brightness(.4) saturate(.7)}
+/* Plünderer ziehen: ein Schleier legt sich über die flache Karte, nur die Plünderer liegen darüber und leuchten rot */
+.pschleier{fill:#020f14;opacity:0;pointer-events:none;transition:opacity .45s}
+#map.pspot .pschleier{opacity:.62}
 #map.pspot [data-fig^="b"]{animation:pglut 1.1s ease-in-out infinite alternate}
 @keyframes pglut{from{filter:drop-shadow(0 0 3px #ff5a3c) drop-shadow(0 0 6px #ff5a3c)}to{filter:drop-shadow(0 0 6px #ff7a4a) drop-shadow(0 0 14px #ff3b2e)}}
-@media (prefers-reduced-motion:reduce){#map #hexes :not(g){transition:none}#map.pspot [data-fig^="b"]{animation:none;filter:drop-shadow(0 0 6px #ff5a3c)}}
+@media (prefers-reduced-motion:reduce){.pschleier{transition:none}#map.pspot [data-fig^="b"]{animation:none;filter:drop-shadow(0 0 6px #ff5a3c)}}
 
 </style>
 </head>
@@ -10374,7 +10374,7 @@ function renderMap() {
   }
   const keys = Object.keys(g.hex).sort((a, b) => g.hex[a].r - g.hex[b].r || g.hex[a].q - g.hex[b].q);
   const sig = {};
-  let sea = '', foam = '', low = '', tops = '', bd0 = '', bd1 = '', marks = '', pieces = '';
+  let sea = '', foam = '', low = '', tops = '', bd0 = '', bd1 = '', marks = '', pieces = '', plund = '';
   for (const k of keys) {
     const h = g.hex[k], [x, y] = hx(h), at = `transform="translate(${x.toFixed(1)},${y.toFixed(1)})"`;
     if (opts.has(k)) { const kind = info && info.get(k) ? info.get(k).kind : ''; marks += `<g ${at} class="hl${h.fog ? ' exp' : atk || kind === 'attack' ? ' atk' : ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>`; }
@@ -10414,7 +10414,7 @@ function renderMap() {
     if (h.fort) s += `<use href="#p-fort" x="-22" y="-25" width="44" height="44" style="color:${h.city ? col(h.city.o) : '#8b97a4'}"/>`;
     else if (h.city) s += `<use href="#${h.city.cap ? 'p-cap' : 'p-city'}" x="${h.city.cap ? -24 : -20}" y="${h.city.cap ? -28 : -23}" width="${h.city.cap ? 48 : 40}" height="${h.city.cap ? 48 : 40}" style="color:${col(h.city.o)}"/>`;
     if (h.city && h.city.w) s += `<circle cx="17" cy="13" r="11" fill="#081c23"/><use href="#v-wunder" x="8.500" y="4" width="17" height="17"/>`;
-    if (E.barbAt(g, k)) s += `<use data-fig="b${g.barbs.findIndex(b => b.pos === k)}" href="#p-barb" x="-18" y="-22" width="36" height="36"/>`;
+    if (E.barbAt(g, k)) plund += `<g ${at}><use data-fig="b${g.barbs.findIndex(b => b.pos === k)}" href="#p-barb" x="-18" y="-22" width="36" height="36"/></g>`;      // über dem Schleier, siehe scheinwerfer()
     (carts[k] || []).forEach((c, j) => { s += `<use data-fig="c${c.pid}.${c.i}" href="#p-cart" x="${-3 - j * 12}" y="7" width="27" height="22" style="color:${col(c.pid)}"/>`; });
     (arms[k] || []).forEach((a, j) => { s += `<use data-fig="a${a.pid}.${a.i}" href="#p-army" x="${-30 + j * 11}" y="-31" width="27" height="32" style="color:${col(a.pid)}"/>`; });
     sig[k] = `${h.owner}|${h.rf}|${h.dist}|${h.city ? h.city.o + (h.city.w || '') : ''}|${h.town != null ? g.towns[h.town].lord : ''}`;
@@ -10424,7 +10424,7 @@ function renderMap() {
   for (const [k, l] of lohn) { const h = g.hex[k]; if (h) { const [x, y] = hx(h); pieces += `<g transform="translate(${x.toFixed(1)},${(y + (h.fog ? 0 : 17)).toFixed(1)})">${lohnSchild(l)}</g>`; } }
   lastSig = sig;
   const vorherBild = new Map(taten.filter(t => t.art === 'einsturz' || t.art === 'lager').map(t => { const e = $('hexes').querySelector(`[data-teile="${t.k}"]`); return [t.k, e ? e.innerHTML.replace(/ data-fig="[^"]*"/g, '') : '']; }));
-  $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}</g>`;
+  $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}<rect class="pschleier" x="-4000" y="-4000" width="8000" height="8000"/>${plund}</g>`;
   flachBewegen(taten, vorherBild);
   ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
 }

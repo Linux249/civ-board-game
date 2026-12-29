@@ -113,7 +113,7 @@ function renderMap() {
   }
   const keys = Object.keys(g.hex).sort((a, b) => g.hex[a].r - g.hex[b].r || g.hex[a].q - g.hex[b].q);
   const sig = {};
-  let sea = '', foam = '', low = '', tops = '', bd0 = '', bd1 = '', marks = '', pieces = '';
+  let sea = '', foam = '', low = '', tops = '', bd0 = '', bd1 = '', marks = '', pieces = '', plund = '';
   for (const k of keys) {
     const h = g.hex[k], [x, y] = hx(h), at = `transform="translate(${x.toFixed(1)},${y.toFixed(1)})"`;
     if (opts.has(k)) { const kind = info && info.get(k) ? info.get(k).kind : ''; marks += `<g ${at} class="hl${h.fog ? ' exp' : atk || kind === 'attack' ? ' atk' : ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>`; }
@@ -153,7 +153,7 @@ function renderMap() {
     if (h.fort) s += `<use href="#p-fort" x="-22" y="-25" width="44" height="44" style="color:${h.city ? col(h.city.o) : '#8b97a4'}"/>`;
     else if (h.city) s += `<use href="#${h.city.cap ? 'p-cap' : 'p-city'}" x="${h.city.cap ? -24 : -20}" y="${h.city.cap ? -28 : -23}" width="${h.city.cap ? 48 : 40}" height="${h.city.cap ? 48 : 40}" style="color:${col(h.city.o)}"/>`;
     if (h.city && h.city.w) s += `<circle cx="17" cy="13" r="11" fill="#081c23"/><use href="#v-wunder" x="8.500" y="4" width="17" height="17"/>`;
-    if (E.barbAt(g, k)) s += `<use data-fig="b${g.barbs.findIndex(b => b.pos === k)}" href="#p-barb" x="-18" y="-22" width="36" height="36"/>`;
+    if (E.barbAt(g, k)) plund += `<g ${at}><use data-fig="b${g.barbs.findIndex(b => b.pos === k)}" href="#p-barb" x="-18" y="-22" width="36" height="36"/></g>`;      // über dem Schleier, siehe scheinwerfer()
     (carts[k] || []).forEach((c, j) => { s += `<use data-fig="c${c.pid}.${c.i}" href="#p-cart" x="${-3 - j * 12}" y="7" width="27" height="22" style="color:${col(c.pid)}"/>`; });
     (arms[k] || []).forEach((a, j) => { s += `<use data-fig="a${a.pid}.${a.i}" href="#p-army" x="${-30 + j * 11}" y="-31" width="27" height="32" style="color:${col(a.pid)}"/>`; });
     sig[k] = `${h.owner}|${h.rf}|${h.dist}|${h.city ? h.city.o + (h.city.w || '') : ''}|${h.town != null ? g.towns[h.town].lord : ''}`;
@@ -163,7 +163,7 @@ function renderMap() {
   for (const [k, l] of lohn) { const h = g.hex[k]; if (h) { const [x, y] = hx(h); pieces += `<g transform="translate(${x.toFixed(1)},${(y + (h.fog ? 0 : 17)).toFixed(1)})">${lohnSchild(l)}</g>`; } }
   lastSig = sig;
   const vorherBild = new Map(taten.filter(t => t.art === 'einsturz' || t.art === 'lager').map(t => { const e = $('hexes').querySelector(`[data-teile="${t.k}"]`); return [t.k, e ? e.innerHTML.replace(/ data-fig="[^"]*"/g, '') : '']; }));
-  $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}</g>`;
+  $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}<rect class="pschleier" x="-4000" y="-4000" width="8000" height="8000"/>${plund}</g>`;
   flachBewegen(taten, vorherBild);
   ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
 }
