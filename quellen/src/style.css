@@ -13,8 +13,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--buoy);outline-offset:2px}
 .v{width:1.35em;height:1.35em;vertical-align:-.32em;flex:none}
 .hexi{width:1.5em;height:1.6em;vertical-align:-.4em;flex:none}
-.kw{white-space:nowrap;border-bottom:1.5px dotted currentColor;cursor:help}
-.kw .v{margin-right:.18em}
+.kw{white-space:nowrap;text-decoration:underline dotted 1.5px color-mix(in srgb,currentColor 55%,transparent);text-underline-offset:.22em}
+.kw .v,.kw .lv,.kw .hexi{width:1.25em;height:1.25em;margin-right:.18em;vertical-align:-.3em}.kw .lv{font-size:1.6em;width:.8em;height:1em;vertical-align:-.26em}.tc .coins .kw .v{width:1.25em;height:1.25em;margin:0 .18em 0 0}
+.kw.kurz>svg{margin-right:0}.kwz{white-space:nowrap}#prompt .an .kw .v{vertical-align:-.3em}
+.kw.still{text-decoration:none}[data-gl]{cursor:help;-webkit-tap-highlight-color:transparent}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;background:var(--raised);color:var(--foam);padding:9px 13px;font-weight:600;font-size:14px;line-height:1.15;box-shadow:inset 0 -3px 0 rgba(4,14,18,.35);transition:filter .12s,transform .08s}
 .btn .v{width:20px;height:20px;vertical-align:0}
 .btn.pri{background:var(--buoy);color:var(--deep);box-shadow:inset 0 -3px 0 #c98d10} .btn.red{background:var(--blood);color:var(--deep);box-shadow:inset 0 -3px 0 #b83a3f} .btn.big{padding:13px 16px 15px;font-size:16px;width:100%}
@@ -101,7 +104,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 /* ---------- Schwebende Info ---------- */
 #tip{position:fixed;z-index:30;left:0;top:0;width:264px;max-width:calc(100vw - 16px);background:var(--paper);color:var(--ink);border-radius:12px;box-shadow:0 0 0 2.5px var(--ink),0 14px 30px rgba(0,0,0,.5);pointer-events:none;overflow:hidden;font-size:14px;line-height:1.28}
 #tip[hidden]{display:none}
-#tip.gl{width:240px;padding:10px 12px}
+#tip.gl{width:250px;padding:10px 12px}#tip.gl p{margin:0}#tip.gl>b .hexi{width:22px;height:24px}
+#tip.fest{pointer-events:auto}#tip.fest button{display:flex;align-items:center;gap:7px;width:100%;margin-top:9px;padding:9px 11px;border:0;border-radius:9px;background:var(--ink);color:var(--foam);font:700 14px/1.1 var(--body);cursor:pointer}#tip.fest button svg{width:18px;height:18px}
 #tip.gl b{display:flex;gap:6px;align-items:center;font-size:15px;margin-bottom:3px}
 .hx-h{--t:var(--weide);display:flex;align-items:center;gap:10px;background:var(--t);color:var(--ink);padding:8px 12px;border-bottom:2.5px solid var(--ink)}
 .hx-h b{display:block;font:700 22px/1 var(--display)}
@@ -195,8 +199,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .sh{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .sh h2{font-size:30px;line-height:1.05}
 .sh .sub{margin:3px 0 0!important;color:var(--mist);font-size:14.5px}
-.x{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:var(--raised);font-size:21px;line-height:1;align-self:flex-start}
-.x:hover,.nav:hover{filter:brightness(1.25)}
+.x{flex:none;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Cpath d='M6.500 6.500q5 6 11 11M17.500 6.500q-6 5-11 11' stroke='%23081c23' stroke-width='7'/%3E%3Cpath d='M6.500 6.500q5 6 11 11M17.500 6.500q-6 5-11 11' stroke='%23ff6a5e' stroke-width='3.600'/%3E%3C/svg%3E") center/27px no-repeat,radial-gradient(circle at 35% 28%,#fffaf0,var(--paper) 62%);font-size:0;line-height:1;align-self:flex-start;cursor:pointer;box-shadow:inset 0 0 0 2.5px var(--ink),inset 0 0 0 5px rgba(255,200,61,.75),0 4px 0 #04121a;transition:transform .14s}
+.x:active{transform:translateY(3px);box-shadow:inset 0 0 0 2.5px var(--ink),inset 0 0 0 5px rgba(255,200,61,.75),0 1px 0 #04121a}
+.nav:hover{filter:brightness(1.25)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.x:hover:not(:active){transform:rotate(90deg) scale(1.06)}}
 .badge{flex:none;width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:var(--raised);color:var(--buoy)}
 .badge svg{width:32px;height:32px}
 #panel p{margin:0 0 10px;max-width:62ch}
@@ -261,7 +267,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 /* Felddetail */
 .hexsheet{background:var(--paper);color:var(--ink);border-radius:14px;overflow:hidden;margin:-4px}
 .hexsheet .hx-h{padding:12px 14px}.hexsheet .hx-h>svg{width:66px;height:70px}.hexsheet .hx-h b{font-size:31px}.hexsheet .hx-h small{font-size:15px}
-.hexsheet .hx-h .x{margin-left:auto;background:var(--ink);color:var(--foam)}
+.hexsheet .hx-h .x{margin-left:auto}
 .hexsheet .hx-b{padding:13px 14px 16px;gap:9px;font-size:15.5px}
 
 /* Siegkarten und Weltwunder */
@@ -511,7 +517,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .werte .v{width:26px;height:26px}.werte b{font:800 27px/1.1 var(--body);font-variant-numeric:tabular-nums}.werte small{color:var(--mist);font-size:12.5px;line-height:1.15}
 @media (prefers-reduced-motion:no-preference){.erf.neu .med{animation:praegen .5s cubic-bezier(.2,1.5,.4,1) both}@keyframes praegen{from{transform:scale(1.9) rotate(-14deg);opacity:0}}}
 @media (max-width:520px){.rang small{display:none}.pod .crest.xl{transform:scale(.8);margin:-5px}}
-#halle .x{color:var(--foam)}
 
 /* Einführungspartie */
 .lehre{display:grid;grid-template-columns:132px 1fr;align-items:center;gap:4px 14px;width:100%;border:0;border-radius:13px;overflow:hidden;padding:0 14px 0 0;margin:2px 0 14px;background:var(--buoy);color:var(--ink);text-align:left;font-size:15px;line-height:1.25}
@@ -525,7 +530,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #coach .cpic svg{width:150px;margin-left:-73px}
 #coach h3{font-size:20px;line-height:1.1}
 #coach p{margin:2px 0 0;font-size:14.5px;line-height:1.35}
-#coach .x{width:30px;height:30px;font-size:18px;color:var(--foam)}
+#coach .x{width:36px;height:36px;background-size:21px,auto}
 #coach .cft{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
 #coach .btn{padding:8px 14px 10px}
 #coach .btn:not(.pri){background:var(--ink)}
@@ -865,3 +870,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   #prompt .ans:has(.achtung) .an:not(.wichtig,.achtung){display:none}}
 @media (max-width:899px){.coached #prompt .an:not(.wichtig,.achtung){display:none}}      /* Eskil erklärt schon, die Insel braucht den Platz */
 @media (max-width:899px){.coached.zielt #when{visibility:hidden}}      /* sonst kann die Rundenanzeige das Zielfeld verdecken */
+
+/* Handelsmarker einsetzen: fällt auf, solange noch welche auf der Karte liegen */
+.btn.nutz{background:var(--paper);color:var(--ink);box-shadow:0 0 0 3px var(--buoy),inset 0 -3px 0 #c3cdc5;font-weight:800}
+.btn.nutz>.v:first-child{display:none}.mz{display:inline-flex;margin-right:5px}.mz .v{width:20px;height:20px}.mz .v+.v{margin-left:-7px}
+#acts .btn.nutz{margin-block:1px}
+@media (prefers-reduced-motion:no-preference){.btn.nutz{animation:nutzmich 1.9s ease-in-out infinite}}
+@keyframes nutzmich{0%,100%{box-shadow:0 0 0 3px var(--buoy),inset 0 -3px 0 #c3cdc5,0 0 0 3px rgba(255,200,61,.5)}50%{box-shadow:0 0 0 3px var(--buoy),inset 0 -3px 0 #c3cdc5,0 0 0 9px rgba(255,200,61,0)}}

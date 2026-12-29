@@ -835,7 +835,7 @@ function ageWonders(g) {
     if (g.disc[c] < WONDER_MARKS) { g.disc[c]++; n++; }
     if (g.disc[c] >= WONDER_MARKS && m.length > 1) { out.push(`${WONDER[m.shift()].name} geht aus dem Spiel, ${WONDER[m[0]].name} rückt nach.`); g.disc[c] = 0; }
   }
-  return n ? ['Jedes ausliegende Weltwunder erhält einen Marker und wird 1 günstiger.', ...out] : out;
+  return n ? ['Jedes ausliegende Weltwunder erhält einen Zeitmarker und wird 1 günstiger.', ...out] : out;
 }
 function runEvent(g) {
   const ev = nextEvent(g); g.ev++;
