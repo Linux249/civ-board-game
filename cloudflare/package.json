@@ -3,9 +3,10 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "preview": "wrangler preview"
   },
   "devDependencies": {
-    "wrangler": "^4"
+    "wrangler": "^4.135.0"
   }
 }

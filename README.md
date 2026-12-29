@@ -88,6 +88,12 @@ Cloudflare ist mit diesem Repo verbunden (Workers Builds, Root directory `cloudf
 von selbst live. Vor dem Push immer `python3 quellen/build.py` laufen lassen, denn ausgeliefert wird die erzeugte
 Datei `cloudflare/public/index.html`.
 
+Andere Branches lassen sich vorher ausprobieren: Mit [Worker Previews](https://developers.cloudflare.com/workers/previews/) bekommt jeder
+gepushte Branch eine eigene Adresse mit eigenen, anfangs leeren Konten und Tischen (Abschnitt `previews` in `cloudflare/wrangler.jsonc`).
+Die Live-Seite bleibt davon unberührt. Die Adresse ist `https://<branch>-eiland.julian-libor.workers.dev`, Schrägstriche im Namen werden zu
+Bindestrichen; bei einem Pull Request verlinkt Cloudflare die Vorschau dort als Kommentar. Einzustellen ist dafür nichts, der Branch muss nur den
+Abschnitt `previews` enthalten, also auf einem aktuellen `main` aufsetzen. Die Vorschau-Adressen sind öffentlich.
+
 ## Sicherheit
 
 Zum Mitspielen braucht es ein Konto aus Benutzername und Passwort. Gespeichert wird nur ein gesalzener PBKDF2-Hash. Nach
