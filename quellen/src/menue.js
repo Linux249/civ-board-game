@@ -89,7 +89,7 @@ function openKonto() {
   let b;
   if (net.st === 'none') b = '<p class="note">Der Eiland-Server ist hier nicht erreichbar. An einem Gerät spielst du auch ohne Konto, deine Erfolge bleiben dann in diesem Browser.</p>';
   else if (net.st !== 'ready') b = '<p class="note">Verbindung wird gesucht …</p>';
-  else b = `<p class="lead">${net.be.me ? 'Unter diesem Namen sitzt du an Online-Tischen und stehst in der Ruhmeshalle.' : 'Mit einem Konto spielst du online und sammelst Ruhm in der gemeinsamen Bestenliste.'}</p><div id="mebox">${meHtml()}</div>`;
+  else b = `<p class="lead">${net.be.me ? 'Unter diesem Namen sitzt du an Online-Tischen und stehst in der Ruhmeshalle.' : 'Mit einem Konto spielst du online und sammelst Ruhm in der gemeinsamen Bestenliste.'}</p><div id="mebox">${meHtml()}</div>${verbundenHtml()}`;
   show(head('Konto', '', 'u-person') + b, 'konto');
 }
 function openOptionen() {

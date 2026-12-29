@@ -5,8 +5,8 @@ Spielbar an einem Gerät (Hot-Seat), gegen KI-Gegner oder online an gemeinsamen 
 
 **▶ Jetzt spielen: [eiland.julian-libor.workers.dev](https://eiland.julian-libor.workers.dev)**
 
-Das Spiel läuft im Browser, am Rechner wie am Handy, zu installieren ist nichts. Ein Konto aus Benutzername und Passwort
-braucht nur, wer online spielt. Den Einstieg erklären Tutorial und Regelübersicht im Spiel.
+Das Spiel läuft im Browser, am Rechner wie am Handy, zu installieren ist nichts. Ein Konto
+braucht nur, wer online spielt: über Google, GitHub oder mit Benutzername und Passwort. Den Einstieg erklären Tutorial und Regelübersicht im Spiel.
 
 | Was | Wo |
 | --- | --- |
@@ -39,7 +39,7 @@ Wer ohne Schreibrecht mitmacht, erstellt zuerst auf GitHub einen Fork und klont 
 
 1. Einen Branch von `main` anlegen: `git switch -c mein-thema`
 2. Nur in `quellen/` ändern. `index.html`, `tische.js` und `push.js` in den anderen Ordnern erzeugt der Build, Änderungen dort gehen verloren.
-   Von Hand gepflegt sind außerdem die Server selbst: `node/server.js` und `cloudflare/src/worker.js`.
+   Von Hand gepflegt sind außerdem die Server selbst: `node/server.js` sowie `worker.js` und `anbieter.js` in `cloudflare/src/`.
 3. `python3 quellen/build.py` laufen lassen, die Seite neu laden und die Änderung ausprobieren, auch in Handybreite.
    Automatische Tests liegen nicht im Repo.
 4. Quellen und erzeugte Dateien zusammen committen, pushen und einen Pull Request auf `main` öffnen.
@@ -80,6 +80,9 @@ Mehr zu den einzelnen Teilen steht unter [Aufbau](#aufbau) und [Weiterentwickeln
   Datei auf den Servern vor `tische.js`. Online-Partien zählen in die gemeinsame Liste auf dem Server, sobald am Ende mindestens zwei Personen
   am Tisch sitzen; Partien an einem Gerät stehen nur im Browser. Jede Bilanz führt ihre Zahlen
   zusätzlich je Monat (deutsche Zeit) und Partielänge, daraus entstehen die einzelnen Ranglisten. Die Anzeige liegt in `ruhmeshalle.js` und wird in `ui.js` eingesetzt.
+- **Anmeldung über Google und GitHub** (`cloudflare/src/anbieter.js`, nur auf Cloudflare): [Auth.js](https://authjs.dev) führt die Anmeldung beim Anbieter durch,
+  danach löst die Seite sie mit `POST /api/me/extern` gegen das Eiland-Konto ein. Die Regeln dazu (Name wählen, verbinden) stehen in `tische.js`.
+  Einzurichten sind dafür Zugangsdaten beim Anbieter, siehe [cloudflare/README.md](cloudflare/README.md#anmeldung-über-google-und-github). Ohne sie bleiben die Knöpfe weg.
 - **Sync-Schicht** (`quellen/src/net.js`): Ein Tisch besteht aus Kopfdaten (Plätze, Status) und dem gepackten
   Spielzustand. Wer am Zug ist, schreibt den neuen Stand; alle anderen bekommen ihn zugeschickt.
   Zwei Anschlüsse mit derselben Schnittstelle: die eingebaute Ablage von Claude oder ein eigener Server.
@@ -158,7 +161,8 @@ Abschnitt `previews` enthalten, also auf einem aktuellen `main` aufsetzen. Die V
 
 ## Sicherheit
 
-Zum Mitspielen braucht es ein Konto aus Benutzername und Passwort. Gespeichert wird nur ein gesalzener PBKDF2-Hash. Nach
+Zum Mitspielen braucht es ein Konto, entweder über Google oder GitHub oder mit Benutzername und Passwort. Von Google und GitHub wird nur die
+Kennung des Kontos gespeichert, keine E-Mail-Adresse. Vom Passwort liegt nur ein gesalzener PBKDF2-Hash in der Ablage. Nach
 8 Fehlversuchen ist ein Name für eine Minute gesperrt. Es gibt noch keine E-Mail-Adresse, kein Zurücksetzen und kein Ändern des
 Passworts. Namen aus der Zeit davor gelten in ihrem Browser weiter, bis dort ein Passwort festgelegt ist; ohne Passwort werden sie
 nach 7 Tagen ohne Besuch frei, wenn sie an keinem Tisch sitzen. Der Server prüft jede Änderung: Nur wer am Tisch
