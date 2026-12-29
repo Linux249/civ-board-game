@@ -105,6 +105,7 @@ function renderMap() {
   const selHex = !r || r.sel == null ? null : r.type === 'handel' ? me.car[r.sel] : armyMode(r) ? me.arm[r.sel] : null;
   if (brett) {
     const felder = new Map([...opts].map(k => [k, g.hex[k].fog ? 'nebel' : atk || (info && info.get(k) && info.get(k).kind === 'attack') ? 'angriff' : 'ziel']));
+    if (kampfFeld && g.hex[kampfFeld]) felder.set(kampfFeld, 'angriff');      // Kampfort leuchtet rot, der Rest tritt zurück
     ghostOf = null;
     brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], taten, knapp: !!film, lohn, wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
     if (hoverK) hoverHex(g.hex[hoverK] ? hoverK : null);
@@ -158,6 +159,7 @@ function renderMap() {
     sig[k] = `${h.owner}|${h.rf}|${h.dist}|${h.city ? h.city.o + (h.city.w || '') : ''}|${h.town != null ? g.towns[h.town].lord : ''}`;
     if (s) pieces += `<g ${at}><g data-teile="${k}"${lastSig && lastSig[k] !== undefined && lastSig[k] !== sig[k] ? ' class="pop"' : ''}>${s}</g></g>`;
     if (selHex === k) marks += `<polygon ${at} class="selc" points="${P_IN}"/>`;
+    if (kampfFeld === k) marks += `<g ${at}><polygon class="kampfz" points="${P_IN}"/><polygon class="kampfz2" points="${P_IN}"/></g>`;
   }
   for (const [k, l] of lohn) { const h = g.hex[k]; if (h) { const [x, y] = hx(h); pieces += `<g transform="translate(${x.toFixed(1)},${(y + (h.fog ? 0 : 17)).toFixed(1)})">${lohnSchild(l)}</g>`; } }
   lastSig = sig;
@@ -1246,10 +1248,10 @@ function show(html, m = null, cls = '') {
   filmAus();
   if (cls !== 'clan') clanFrom = null;
   unter = false;
-  hideTip(); ghost(null); $('panel').className = cls;
+  hideTip(); ghost(null); $('panel').className = cls; $('sheet').classList.toggle('kampf', cls === 'kampf');
   $('panel').innerHTML = html; $('sheet').hidden = false; modal = m; $('panel').scrollTop = 0;
 }
-function hide() { hideTip(); clanFrom = null; unter = false; $('sheet').hidden = true; modal = null; }
+function hide() { hideTip(); clanFrom = null; unter = false; $('sheet').hidden = true; modal = null; if (kampfFeld) { kampfFeld = null; if (g) renderMap(); } }
 function head(title, sub, badge) {
   return `<div class="sh">${badge ? `<span class="badge">${icon(badge)}</span>` : ''}<div style="flex:1;min-width:0"><h2>${title}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}</div><button class="x" data-do="close" aria-label="Schließen">×</button></div>`;
 }
@@ -1361,7 +1363,24 @@ function openCombat(c, final) {
   else if (!mine()) foot = `<p>${pname(c.stage === 'att' ? att : c.def)} entscheidet, ob noch Handelsmarker fließen. Bei Gleichstand hält die Verteidigung.</p>`;
   else if (c.stage === 'att') foot = (eskil(lead ? `Du liegst mit ${aT} zu ${dT} vorn. Greif an.` : E.cur(g).tok.wehr ? `Dir fehlen ${dT - aT + 1}. Jeder Handelsmarker auf Wehr zählt +1.` : `Mit ${aT} zu ${dT} reicht es diesmal nicht. ${armyMode(r) ? 'Die Armee sammelt sich im Lager.' : 'Das kostet dich nur den Angriff.'}`) || `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>`) + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
   else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
-  show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat');
+  show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat', 'kampf');
+  kampfOrt(c.k, `${final ? c.id : g.round + '.' + g.turn + '.' + c.k}`);
+}
+let kampfOrtK = '', kampfFeld = null;      // kampfFeld: leuchtet auf der Karte, solange der Kampfdialog offen ist
+/** Der Kampfdialog steht links (am Handy unten). Einmal je Kampf fährt die Karte zum Kampfort, zoomt heran und rückt ihn in den freien Teil daneben.
+   Ist der Zug fertig, geht der Blick zurück auf die ganze Insel (fahrtEnde), außer jemand hat die Karte inzwischen selbst bewegt. */
+function kampfOrt(k, key) {
+  if (kampfFeld !== k) { kampfFeld = k; renderMap(); }
+  if (kampfOrtK === key || !g.hex[k] || draussen) return; kampfOrtK = key;
+  requestAnimationFrame(() => {
+    const st = $('stage').getBoundingClientRect(), pn = $('panel').getBoundingClientRect(), breit = innerWidth >= 900;
+    const x = breit ? (Math.max(pn.right, st.left) + st.right) / 2 - st.left : st.width / 2, y = breit ? st.height / 2 : Math.max(60, (Math.min(pn.top, st.bottom) - st.top) / 2);
+    const frei = fahrt ? fahrt.frei : !(brett ? brett.nutzer : view.user);
+    if (brett) { fahrt = { frei, d3: brett.zuFeld(k, x, y, 1.6) }; return; }
+    const [hx0, hy0] = hx(g.hex[k]), platz = breit ? st.right - Math.max(pn.right, st.left) : Math.min(pn.top, st.bottom) - st.top;
+    const s = Math.max(view.s, Math.max(.6, Math.min(2.4, Math.min(platz, st.height) / (4.4 * W)))), z = { x: x - hx0 * s, y: y - hy0 * s, s };
+    gleite(z.x, z.y, z.s); fahrt = { frei, d2: z };
+  });
 }
 const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone' };
 // ---------- Clans: Bilder und Geschichten ----------
