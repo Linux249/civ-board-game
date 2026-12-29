@@ -1497,10 +1497,10 @@ const SHEETS = {
   menu() {
     const host = net.code && net.live && net.meta.host === net.be.uid, a = net.live ? E.actor(g) : -1;
     const online = net.code && net.live ? `<p class="lead">Tisch ${net.code}, ${net.be.kind === 'claude' ? 'verbunden über Claude' : 'verbunden über den Server'}.</p>` : '';
-    show(head('Menü', '', 'u-menu') + online + `<div class="btns"><button class="btn pri big" data-do="haupt">Zum Hauptmenü</button><button class="btn big" data-do="sheet:stats">Statistik</button><button class="btn big" data-do="sheet:ruhm">Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">Regeln lesen</button><button class="btn big" data-do="sheet:ton">Töne und Musik</button>${melden.moeglich() ? '<button class="btn big" data-do="sheet:melden">Nachricht, wenn du dran bist</button>' : ''}<button class="btn big" data-do="fitclose">Ganze Insel zeigen</button>`
-      + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
-      + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
-      + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
+    show(head('Menü', '', 'u-menu') + online + `<div class="btns mliste"><button class="btn pri big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">${icon('u-buch')}Regeln lesen</button><button class="btn big" data-do="sheet:ton">${icon('u-ton')}Töne und Musik</button>${melden.moeglich() ? '<button class="btn big" data-do="sheet:melden">' + icon('u-glocke') + 'Nachricht, wenn du dran bist</button>' : ''}<button class="btn big" data-do="fitclose">${icon('u-fit')}Ganze Insel zeigen</button>`
+      + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">${icon('u-ki')}KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">${icon('u-ki')}KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
+      + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">${icon('u-person')}Platz von ${pname(a)} übernehmen</button>` : '')
+      + (net.code ? `<button class="btn big" data-do="leave">${icon('u-log')}Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">' + icon('u-fahne') + 'Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">' + icon('u-wuerfel') + 'Neue Partie</button>') + '</div>');
   },
   rules() { openRegeln(); },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
@@ -1575,7 +1575,7 @@ function openSetup() {
 function openSolo() {
   const rows = setup.p.slice(0, setup.n).map((pl, i) => clanRow(i, pl)).join('');
   const block = (n, html) => `<section data-teil="${n}"${teil === n ? '' : ' hidden'}>${html}</section>`;
-  show(`${head('Neue Partie', 'Allein gegen die KI oder reihum an einem Gerät.', 'v-wuerfel')}
+  show(`${head('Neue Partie', 'Allein gegen die KI oder reihum an einem Gerät.', 'u-wuerfel')}
 <div class="seg teile" role="group" aria-label="Abschnitt">${Object.entries(TEILE).map(([n, t]) => `<button data-do="teil:${n}" aria-pressed="${teil === n}">${t}</button>`).join('')}</div>
 ${block('clans', `<h3>Wie viele spielen?</h3>${countSeg()}<h3>Wer tritt an?</h3><div class="stack">${rows}</div>`)}
 ${block('insel', formHtml() + zielHtml())}
@@ -1636,7 +1636,7 @@ function openOnline() {
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">Zur Spieleliste</button></div>`;
   else body = `<div id="mebox">${meHtml()}</div><div id="newbox">${newTableHtml()}</div><div id="tlist">${tablesHtml()}</div><p class="note">Dein Name, deine Züge und dein Platz in der Bestenliste sind für alle sichtbar, die diese Seite öffnen können.</p>`;
-  show(head('Online spielen', 'Jeder an seinem Gerät, alle an einem Tisch.', 'v-buendnis') + body, 'setup');
+  show(head('Online spielen', 'Jeder an seinem Gerät, alle an einem Tisch.', 'u-leute') + body, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
 function refreshList() {

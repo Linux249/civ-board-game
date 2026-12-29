@@ -6,7 +6,7 @@ let draussen = false, seite = '', unter = false, teil = 'clans', neuOffen = fals
 const SEITEN = {
   solo() { tab = 'local'; openSetup(); },
   online() { tab = 'online'; openSetup(); },
-  clans() { show(head('Die Clans', 'Tippe auf ein Bild und lies, wer dort lebt und wie der Clan spielt.', 'v-krone') + gallery(), null, 'wide'); },
+  clans() { show(head('Die Clans', 'Tippe auf ein Bild und lies, wer dort lebt und wie der Clan spielt.', 'u-krone') + gallery(), null, 'wide'); },
   ruhm() { halle.ort = net.st === 'none' ? 'geraet' : 'online'; halle.mon = null; halle.len = 0; openHalle(); },
   regeln() { openRegeln(); }, lehre: openLehre,
   opt: openOptionen, konto: openKonto,
@@ -73,8 +73,8 @@ function zeigeHaupt() {
   const gross = (s, ic, titel, text, act = 'seite:' + s) => `<button class="hg${s === 'solo' && !w && !neu ? ' pri' : ''}" data-do="${act}"${an(s)}><i class="hsech">${v(ic)}</i><span><b>${titel}</b><small>${text}</small></span></button>`;
   const klein = (s, ic, titel) => `<button class="hk" data-do="seite:${s}"${an(s)}>${v(ic)}<span>${titel}</span></button>`;
   const html = `<h1><button data-do="seite:" aria-label="Eiland, Hauptmenü">Ei<span>l</span>and</button></h1><p class="hspruch">Eine Insel, sechs Clans und viel Nebel.</p>
-<nav aria-label="Hauptmenü">${w}${lehreTop()}${gross('solo', 'v-wuerfel', 'Neue Partie', 'Gegen die KI oder reihum an einem Gerät')}${gross('online', 'v-buendnis', 'Online spielen', onlineText())}
-<div class="hklein">${neu ? '' : klein('lehre', 'u-los', 'Einführung')}${klein('clans', 'v-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-log', 'Regeln')}${klein('opt', 'u-ton', 'Einstellungen')}${neu ? '' : klein('konto', 'v-armee', 'Konto')}</div></nav>
+<nav aria-label="Hauptmenü">${w}${lehreTop()}${gross('solo', 'u-wuerfel', 'Neue Partie', 'Gegen die KI oder reihum an einem Gerät')}${gross('online', 'u-leute', 'Online spielen', onlineText())}
+<div class="hklein">${neu ? '' : klein('lehre', 'u-kompass', 'Einführung')}${klein('clans', 'u-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-buch', 'Regeln')}${klein('opt', 'u-regler', 'Einstellungen')}${neu ? '' : klein('konto', 'u-person', 'Konto')}</div></nav>
 <button class="hich" data-do="seite:konto"${an('konto')}>${me ? `<i class="hda"></i><span>Angemeldet als <b>${esc(me.name)}</b></span>` : `<i></i><span>${net.st === 'none' ? 'Du spielst ohne Konto' : net.st === 'ready' ? 'Nicht angemeldet. <b>Anmelden</b>' : 'Verbindung wird gesucht …'}</span>`}</button>`;
   document.body.classList.toggle('mitseite', !!seite);
   $('hzurueck').lastElementChild.textContent = unter ? 'Zurück' : 'Hauptmenü';
@@ -90,11 +90,11 @@ function openKonto() {
   if (net.st === 'none') b = '<p class="note">Der Eiland-Server ist hier nicht erreichbar. An einem Gerät spielst du auch ohne Konto, deine Erfolge bleiben dann in diesem Browser.</p>';
   else if (net.st !== 'ready') b = '<p class="note">Verbindung wird gesucht …</p>';
   else b = `<p class="lead">${net.be.me ? 'Unter diesem Namen sitzt du an Online-Tischen und stehst in der Ruhmeshalle.' : 'Mit einem Konto spielst du online und sammelst Ruhm in der gemeinsamen Bestenliste.'}</p><div id="mebox">${meHtml()}</div>`;
-  show(head('Konto', '', 'v-armee') + b, 'konto');
+  show(head('Konto', '', 'u-person') + b, 'konto');
 }
 function openOptionen() {
   const push = melden.moeglich() ? melden.zeile() : `<p class="note">${net.st === 'ready' && !net.be.me ? 'Melde dich an, damit Eiland dich rufen kann, sobald du am Zug bist.' : 'Nachrichten gibt es nur für Online-Partien und in Browsern, die sie unterstützen.'}</p>`;
-  show(head('Einstellungen', 'Sie gelten für dieses Gerät.', 'u-ton') + `<h3>Töne und Musik</h3>${EilandTon.dialog()}
+  show(head('Einstellungen', 'Sie gelten für dieses Gerät.', 'u-regler') + `<h3>Töne und Musik</h3>${EilandTon.dialog()}
 <h3>Spielbrett</h3><div class="seg tabs" role="group" aria-label="Ansicht des Spielbretts"><button data-do="sicht:3" aria-pressed="${!!brett}">3D</button><button data-do="sicht:2" aria-pressed="${!brett}">Flache Karte</button></div><p class="note">Die flache Karte läuft auch auf älteren Geräten flüssig. Am Rechner verschiebst du die Karte durch Ziehen oder mit den Tasten W, A, S und D.</p>
 <h3>Nachrichten</h3>${push}`, 'opt');
   EilandTon.zeige();
