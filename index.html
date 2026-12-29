@@ -806,6 +806,59 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (prefers-reduced-motion:no-preference){.uph .gross{animation:stufenpraegung .5s cubic-bezier(.3,.8,.3,1)}}
 @keyframes stufenpraegung{0%{transform:scale(2.4) rotate(-12deg);opacity:0}60%{transform:scale(.9)}100%{transform:none}}
 
+/* Einführung: Aufgabe, Zeiger, Hand, Lektionen */
+#coach .ctx small{display:block;font-size:12.5px;font-weight:700;color:var(--ink2);line-height:1.2}
+#coach .ctun{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:3px 0 0;padding:8px 11px;border-radius:9px;background:var(--buoy);font-weight:700;font-size:15.5px;line-height:1.25} .ctun .v{width:17px;height:17px}
+#coach .cft:not(:has(.btn)){margin-top:2px}
+#zeiger{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2} .draussen #zeiger,.imfilm #zeiger,.zieht .zg b{display:none}
+.zg{position:absolute;left:0;top:0;width:0;height:0} .zg[hidden]{display:none}
+.zg b{position:absolute;left:0;bottom:44px;transform:translateX(-50%);white-space:nowrap;background:var(--paper);color:var(--ink);border-radius:8px;padding:3px 10px 4px;font-size:14.5px;line-height:1.2;box-shadow:0 0 0 2px var(--ink)}
+.zg i{position:absolute;left:-15px;bottom:12px;width:30px;height:28px;background:var(--ink);clip-path:polygon(28% 0,72% 0,72% 42%,100% 42%,50% 100%,0 42%,28% 42%)}
+.zg i::after{content:"";position:absolute;inset:2.500px 4px 5px;background:var(--buoy);clip-path:polygon(28% 0,72% 0,72% 42%,100% 42%,50% 100%,0 42%,28% 42%)}
+.zg{animation:none} .zg b,.zg i{animation:zeig .7s ease-in-out infinite alternate} @keyframes zeig{to{translate:0 -7px}}
+#hand{position:fixed;left:-14px;top:-4px;z-index:9;width:44px;height:52px;pointer-events:none;transform-origin:20px 6px} #hand[hidden],.zieht #hand,.draussen #hand{display:none}
+#hand svg{width:100%;height:100%;filter:drop-shadow(0 5px 6px rgba(0,0,0,.5))} #hand path{fill:#fff;stroke:var(--ink);stroke-width:2.500;stroke-linejoin:round}
+.eskil{display:flex;align-items:center;gap:11px;background:var(--paper);color:var(--ink);border-radius:11px;padding:8px 12px 8px 8px;font-weight:600;max-width:none!important}
+.eskil .cpic{width:46px;height:46px;border-radius:9px;overflow:hidden;flex:none;box-shadow:0 0 0 2px var(--ink)} .eskil .cpic svg{width:108px;margin-left:-53px}
+.kurse{display:grid;gap:12px}
+.kurs{display:grid;grid-template-columns:150px 1fr;border:0;padding:0;border-radius:14px;overflow:hidden;background:var(--paper);color:var(--ink);text-align:left;box-shadow:0 0 0 2px var(--ink);transition:transform .14s}
+.kurs:hover{transform:translateY(-3px)} .kb{position:relative;background:var(--weide);min-height:128px} .kurs+.kurs .kb{background:var(--huegel)} .kb svg{position:absolute;inset:0;width:100%;height:100%} .kb em{position:absolute;left:0;top:0;background:var(--ink);color:var(--foam);font:800 27px/1 var(--display);padding:5px 12px 8px;border-radius:0 0 12px}
+.kt{padding:11px 14px 13px;display:grid;gap:5px;align-content:center;line-height:1.3} .kt b{font:700 25px/1.05 var(--display)}
+.kk{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:3px} .kk i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--foam)} .kk .v{width:17px;height:17px} .kk strong{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:14px} .kk .u-ok{width:17px;height:17px}
+@media (max-width:899px){#coach .cft:not(:has(.btn)){display:none}}
+@media (max-width:480px){.kurs{grid-template-columns:96px 1fr}}
+
+/* Regeln */
+.regelk{align-self:start;margin-bottom:10px}
+.rules{display:grid;grid-template-columns:minmax(0,1fr);gap:12px} .rules [hidden]{display:none!important}
+.rnav{position:sticky;top:-16px;z-index:2;background:var(--panel);margin:0 -16px;padding:8px 16px;display:grid;gap:8px;min-width:0}
+.rsuche{position:relative;display:block} .rsuche svg{position:absolute;left:11px;top:50%;width:20px;height:20px;margin-top:-10px;fill:none;stroke:var(--mist);stroke-width:2.400;stroke-linecap:round}
+.rsuche input{width:100%;border:0;border-radius:10px;background:var(--deep);color:var(--foam);font:600 16px/1.2 var(--body);padding:11px 12px 11px 39px} .rsuche input::placeholder{color:var(--mist);opacity:1}
+.rnav nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+.rnav button{display:flex;align-items:center;gap:7px;flex:none;border:0;border-radius:10px;background:var(--raised);padding:8px 12px 9px 9px;font-weight:700;font-size:15px;line-height:1.1;text-align:left} .rnav button .v{width:20px;height:20px}
+.rnav button:hover{filter:brightness(1.15)} .rnav button[aria-current]{background:var(--buoy);color:var(--ink)}
+.rtext{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:11px;align-content:start}
+.rg{background:rgba(8,28,35,.34);border-radius:13px;padding:13px 15px 6px;scroll-margin-top:120px} .rg.hier{box-shadow:0 0 0 2.500px var(--buoy)}
+#panel .rg h3{margin:0 0 7px;font-size:23px;line-height:1.1} .rg p,.rg li{font-size:15.5px;line-height:1.45} .rg h4{margin:4px 0 6px;font:700 15px/1.2 var(--body)} .rg h4 small{color:var(--ink2);font-weight:600;margin-left:7px}
+.rg .legend{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.rg.rb{display:grid;grid-template-columns:34px 1fr;gap:0 11px;padding-top:10px} .rb>.v{width:30px;height:30px;grid-row:1/3} #panel .rb h3{font:700 16.5px/1.25 var(--body);color:var(--foam);margin:0} .rb p{color:var(--mist);margin-bottom:5px!important}
+.rzwei{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px} .rzwei div{background:var(--raised);border-radius:10px;padding:8px 12px 10px} .rzwei b{display:block;font:800 29px/1.1 var(--display);color:var(--buoy)}
+.rules .rschritt{list-style:none;counter-reset:s;margin:0 0 9px;padding:0;display:grid;gap:8px} .rschritt li{counter-increment:s;position:relative;padding:2px 0 2px 46px;min-height:36px} .rschritt li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:36px;display:grid;place-items:center;background:var(--buoy);color:var(--ink);font:800 21px/1 var(--display);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)} .rschritt b{display:block}
+.rplatz{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px} .rplatz div{display:grid;justify-items:center;gap:2px;background:var(--raised);border-radius:10px;padding:6px 2px 7px;font-weight:600;font-size:14px} .rplatz b{font:800 24px/1 var(--display)} .rplatz .hexi{width:42px;height:46px}
+.rkarte{display:grid;grid-template-columns:112px 1fr;gap:13px;align-items:start} .rkarte .art{height:78px;border-radius:10px;overflow:hidden;background:var(--weide);box-shadow:0 0 0 2px var(--ink)} .rkarte .art svg{width:100%;height:100%;display:block}
+.rk tbody th{min-width:108px}.rk tbody th .v{margin-right:6px}.rk tbody th span{white-space:nowrap}
+.rtab{width:100%;border-collapse:collapse;margin:0 0 10px;font-size:14.5px;line-height:1.25} .rtab th,.rtab td{text-align:left;padding:5px 10px 5px 0;border-top:1.5px solid var(--line);font-weight:600;vertical-align:middle} .rtab thead th{border:0;color:var(--mist);font-size:13px} .rtab tbody th .lv{font-size:27px;margin-right:7px} .rtab tbody th .v{width:22px;height:22px;margin-right:7px} .rtab td{color:var(--foam)}
+.rev{list-style:none;margin:0 0 11px;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px} .rev li{position:relative;display:flex;align-items:center;gap:7px;background:var(--raised);border-radius:9px;padding:6px 11px 6px 8px;font-weight:600} .rev svg{width:21px;height:21px} .rev li:not(:last-child)::after{content:"›";position:absolute;right:-13px;font-size:20px;color:var(--mist)}
+.rechn{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:11px} .rechn>span{display:grid;justify-items:center;background:var(--raised);border-radius:10px;padding:7px 10px;min-width:66px;font-size:13px;font-weight:600;line-height:1.15} .rechn svg{width:22px;height:22px} .rechn b{font:800 27px/1 var(--display)} .rechn>i{font:800 18px/1 var(--body);color:var(--mist)} .rechn>.um{flex-basis:100%;font-size:15px} .rechn .sum{background:var(--buoy);color:var(--ink)}
+.rziele{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px;margin-bottom:9px} .rziele section{background:var(--paper);color:var(--ink);border-radius:11px;padding:10px 12px 12px} .rziele h4{font:700 20px/1.1 var(--display);margin:0 0 8px} .rziele h4 small{font:600 13px/1 var(--body)} .rziele section>div{display:grid;grid-template-columns:26px 1fr;gap:8px;font-weight:600;font-size:14.5px;line-height:1.25} .rziele .v{width:25px;height:25px} .rziele div span span{display:grid;grid-template-columns:50px 1fr;margin-bottom:2px} .rziele i{font-style:normal;color:var(--ink2)} .rziele em{display:block;font-style:normal;font-size:13px;color:var(--ink2);font-weight:700;margin:4px 0 4px 34px}
+@media (min-width:760px){
+  #panel.regeln{height:92%} .draussen #panel.regeln{height:auto;max-height:100%;min-height:min(640px,100%)}
+  .rules{grid-template-columns:186px minmax(0,1fr);gap:18px} .rnav{top:0;margin:0;padding:0;align-self:start} .rnav nav{display:grid;gap:4px;margin:0;padding:0;overflow:visible} .rnav button{padding:8px 10px} .rnav button:not([aria-current]){background:none} .rnav button:not([aria-current]):hover{background:var(--raised);filter:none}
+  .rg{scroll-margin-top:12px}
+}
+@media (max-width:480px){.rkarte{grid-template-columns:1fr;gap:9px}.rkarte .art{height:84px}.rtab{font-size:14px}.rtab th,.rtab td{padding-right:7px}}
+@media (max-width:359px){#tools{gap:3px}.ib{min-width:35px;padding:0 6px}#top{padding-inline:8px;column-gap:8px}#top h1{font-size:26px}}
+
 </style>
 </head>
 <body>
@@ -1091,6 +1144,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <div id="uhr" role="timer" hidden><svg aria-hidden="true"><use href="#u-uhr"/></svg><span id="uhrt"></span></div>
     <div id="zoom"><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen (Karte verschieben: ziehen oder W, A, S, D)"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
     <button id="vorrat" hidden></button>
+    <div id="zeiger" aria-hidden="true"></div>
     <div id="toast" role="status"></div>
     <div id="filmtext" hidden></div>
   </main>
@@ -1118,6 +1172,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <aside id="haupt" hidden></aside>
 <button id="hzurueck" data-do="close"><b aria-hidden="true">‹</b><span>Hauptmenü</span></button>
 <div id="sheet" hidden><div id="panel" role="dialog" aria-modal="true"></div></div>
+<div id="hand" aria-hidden="true" hidden><svg viewBox="0 0 44 52"><path d="M15 4a4 4 0 0 1 8 0v15l12 3c4 1 5.500 3.500 5 7.500l-1.800 12c-.5 4-3 6.500-7 6.500H20c-3 0-5-1-7-3.500L4 32c-2.500-3.500 1.500-7.500 5-5l6 4z"/></svg></div>
 <div id="tip" role="tooltip" hidden></div>
 
 <script>
@@ -2577,7 +2632,7 @@ return {
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,
-  nearFriendly, wonderCost, wonderExit, WONDER_MARKS, nextEvent, govOptions, target, sageNow, sageApply,
+  nearFriendly, wonderCost, wonderExit, WONDER_MARKS, WONDER_ROUNDS, nextEvent, govOptions, target, sageNow, sageApply,
 };
 })();
 
@@ -2835,77 +2890,179 @@ function clean(o, n, types) {
 return { KEYS, begin, act, clean };
 })();
 
-/* Eiland – Einführungspartie: feste Insel, leichte KI und ein Begleiter, der zum Stand der Partie passende Tipps gibt.
-   Der Stand liegt in g.tut = { step }. Der Begleiter schreibt nichts vor: Wer anders spielt, bekommt den Tipp dazu. */
+/* Eiland – Einführung in zwei Lektionen: das Grundspiel und Neuland. Jede ist eine echte Partie auf fester Insel gegen eine leichte KI,
+   dazu ein Begleiter, der zum Stand der Partie passende Tipps gibt.
+   Der Stand liegt in g.tut = { step, kurs, ev }: Schritt der Begrüßung, Lektion, schon erklärte Ereignisse. Der Begleiter schreibt nichts vor: Wer anders spielt, bekommt den Tipp dazu.
+   Ein Tipp: { zug: Zeile darüber, title, text, tun: was jetzt zu tun ist, aim: Selektor des Knopfes, karte: Karte zum Ziehen,
+               felder: [{ k, l }] Zeiger auf der Karte, next, end }. */
 const EilandLehre = (() => {
 'use strict';
 const E = Eiland, ME = 0;
-const GAME = { seed: 9, x: false, story: false, players: [{ clan: 'hainbund', name: 'Hainbund' }, { clan: 'sternleser', name: 'Sternleser' }] };
+const spieler = () => [{ clan: 'hainbund', name: 'Hainbund' }, { clan: 'sternleser', name: 'Sternleser' }];
 const LEVELS = [0, 1];      // Platz 1 Mensch, Platz 2 leichte KI
+const name = t => E.TYPE_NAME[t].replace('\u00AD', '');
+const heim = g => E.cityKeys(g, ME).find(k => g.hex[k].city.cap);
+/** Das Feld aus der Liste, das der Hauptstadt am nächsten liegt. */
+const nah = (g, ks) => { const h = heim(g); return ks.slice().sort((a, b) => E.dist(a, h) - E.dist(b, h))[0]; };
+const wo = (g, f) => Object.keys(g.hex).filter(k => !g.hex[k].fog && f(g.hex[k], k));
 
-const TOUR = [
-  { title: 'Willkommen auf Eiland', text: 'Ich bin Eskil vom Hainbund und zeige dir die ersten fünf Züge. Das violette Feld ist deine Hauptstadt, von hier aus wächst dein Reich. Zieh an der Insel, um dich umzusehen.' },
-  { title: 'So gewinnst du', text: 'Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Du kannst sie jederzeit oben ansehen.', aim: '#tools [data-do="sheet:victory"]' },
-  { title: 'Deine fünf Karten', text: 'In jedem Zug spielst du genau eine Karte. Ganz rechts auf Platz 5 ist sie am stärksten. Danach wandert sie nach links auf Platz 1, und die anderen rücken auf. Warten macht Karten also stärker.', aim: '#row' },
-];
-const PLAY = {
-  kultur: ['Vergrößere dein Gebiet', 'Kultur legt Marker neben deine Städte und deine Marker. Sie liegt auf Platz 5 und erreicht damit jedes Gelände, sogar Gebirge.'],
-  bau: ['Gründe eine zweite Stadt', 'Mit Handwerk entstehen Städte und Weltwunder. Mehr Städte heißt mehr Platz zum Wachsen.'],
-  wissen: ['Werde klüger', 'Wissen rückt auf der Wissensscheibe vor. Auf manchen Feldern steigt eine deiner Karten auf eine höhere Stufe.'],
-  wehr: ['Vertreibe die Plünderer', 'Mit Wehr greifst du Plünderer und Gegner an. Auf einem hohen Platz ist dein Kampfwert am besten.'],
-  handel: ['Schick deinen Händler los', 'Freie Orte belohnen Händler mit Handelsmarkern und einer Bündniskarte, die dauerhaft hilft.'],
+const KURSE = {
+  basis: {
+    titel: 'Das Grundspiel', kurz: 'Fünf Züge, fünf Karten: Gebiet, Städte, Wissen, Kampf und Handel.', fertig: 'eiland.tut',
+    game: { seed: 9, x: false, players: spieler() }, karten: ['kultur', 'bau', 'wissen', 'wehr', 'handel'],
+    tour: [
+      g => ({ title: 'Willkommen auf Eiland', text: 'Ich bin Eskil vom Hainbund und zeige dir deine ersten fünf Züge. Hier steht deine Hauptstadt. Von ihr aus wächst dein Reich.', felder: [{ k: heim(g), l: 'Hauptstadt' }] }),
+      g => ({ title: 'Das findest du auf der Insel', text: 'Freie Orte handeln mit dir. Rohstoffe machen Weltwunder billiger. Und Plünderer überfallen, was ungeschützt ist.',
+        felder: [{ k: nah(g, g.towns.map(t => t.k)), l: 'Freier Ort' }, { k: nah(g, wo(g, h => h.res)), l: 'Rohstoff' }, { k: nah(g, g.barbs.filter(b => b.pos).map(b => b.pos)), l: 'Plünderer' }] }),
+      () => ({ title: 'So gewinnst du', text: 'Drei Siegkarten liegen aus, auf jeder stehen zwei Ziele. Erfülle auf jeder Karte eines davon, dann gewinnst du am Ende der Runde.', aim: '#tools [data-do="sheet:victory"]' }),
+      () => ({ title: 'Eine Karte pro Zug', text: 'Je weiter rechts eine Karte liegt, desto stärker ist sie. Gespielt wandert sie ganz nach links, und die anderen rücken auf. Warten lohnt sich also.', aim: '#row' }),
+    ],
+    play: {
+      kultur: ['Vergrößere dein Gebiet', 'Kultur legt Marker auf Felder neben deinem Gebiet. Auf Platz 5 erreicht sie jedes Gelände, sogar Gebirge.'],
+      bau: ['Gründe eine zweite Stadt', 'Handwerk baut Städte und Weltwunder. Jede Stadt gibt dir neuen Platz zum Wachsen.'],
+      wissen: ['Mach deine Karten besser', 'Wissen rückt auf der Wissensscheibe vor. Auf jedem dritten Feld steigt eine deiner Karten auf.'],
+      wehr: ['Vertreibe die Plünderer', 'Wehr greift an oder befestigt deine Marker. Weit rechts ist dein Kampfwert am höchsten.'],
+      handel: ['Schick deinen Händler los', 'In einem Freien Ort bekommt er Handelsmarker und eine Bündniskarte, die dauerhaft hilft.'],
+    },
+  },
+  neuland: {
+    titel: 'Neuland', kurz: 'Vier Züge mit Armeen, Nebel, Bezirken und Regierungsformen.', fertig: 'eiland.tut2',
+    game: { seed: 5, x: true, players: spieler() }, karten: ['wehr', 'land', 'handel', 'kultur'], row: ['bau', 'wissen', 'kultur', 'handel', 'land', 'wehr'],
+    tour: [
+      g => ({ title: 'Willkommen in Neuland', text: 'Rund um die Insel liegt jetzt Nebel. Darin warten Rohstoffe, Festungen und noch mehr Plünderer. In vier Zügen zeige ich dir, was neu ist.', felder: [{ k: nah(g, Object.keys(g.hex).filter(k => g.hex[k].fog)), l: 'Nebel' }] }),
+      () => ({ title: 'Vier von fünf', text: 'Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.', aim: '#tools [data-do="sheet:victory"]' }),
+      () => ({ title: 'Sechs Karten', text: 'Landbau ist neu, und Wehr bewegt jetzt Armeen. Die beiden Plätze ganz links zählen als Platz 1.', aim: '#row' }),
+    ],
+    play: {
+      wehr: ['Schick deine Armee in den Nebel', 'Eine Armee zieht so viele Felder, wie der Platz ihrer Karte zeigt. Ihr letzter Schritt kann den Nebel lüften.'],
+      land: ['Lege einen Bezirk an', 'Bezirke liegen direkt neben deinen Städten und bringen dir an jedem Markttag Handelsmarker.'],
+      handel: ['Dein Händler hat die Wahl', 'Er zieht zu einem Freien Ort oder lüftet wie die Armee mit seinem letzten Schritt den Nebel.'],
+      kultur: ['Nimm Neuland in Besitz', 'Kultur wirkt wie im Grundspiel. Aufgedeckte Felder kannst du genauso besiedeln wie die alte Insel.'],
+    },
+  },
 };
+/** Ereignisse, die beim ersten Mal erklärt werden. */
 const EVENT = {
-  zug: 'Am Rundenende sind die Plünderer ein Feld weitergezogen. Sie überrennen Marker ohne Befestigung.',
-  markt: 'Eben war Markttag: Jeder Clan bekam Handelsmarker. Beim Ausspielen einer Karte kannst du sie als +1 einsetzen.',
-  rueck: 'Vertriebene Plünderer sind in ihre Lager zurückgekehrt. Bleib wachsam.',
+  zug: ['Die Plünderer sind gezogen', 'Das geschieht immer wieder am Ende einer Runde. Sie überrennen Marker und Städte. Befestigte Marker halten sie einmal auf.'],
+  markt: ['Das war ein Markttag', 'Jeder Clan bekam Handelsmarker. Sie liegen auf deinen Karten. Spielst du so eine Karte, darfst du sie einsetzen, und jeder zählt +1.'],
 };
 const card = t => `#row [data-t="${t}"]`, act = d => `#acts [data-do="${d}"]`;
-const start = () => ({ step: 0 });
-const played = g => (g.stat ? g.types.filter(t => g.stat.p[ME].play[t] > 0) : []);
+const kursVon = g => KURSE[g.tut && g.tut.kurs] || KURSE.basis;
+const start = kurs => ({ step: 0, kurs: KURSE[kurs] ? kurs : 'basis', ev: [] });
+/** Legt die Fokuskarten so, wie die Lektion sie braucht. */
+function richte(g) { const r = kursVon(g).row; if (r) g.players[ME].row = r.slice(); }
+/** Karten der Lektion, die schon gespielt sind. */
+const played = g => (g.stat ? kursVon(g).karten.filter(t => g.stat.p[ME].play[t] > 0) : []);
+const offen = g => { const da = played(g), k = kursVon(g).karten; return g.players[ME].row.slice().reverse().filter(t => k.includes(t) && !da.includes(t)); };
+
+/** Eskils Rat: das beste Feld aus ks für die laufende Karte. g ist der Stand nach dem Ausspielen. */
+function rat(g, ks, type) {
+  if (!ks.length) return null;
+  const h = heim(g), land = k => E.neighbors(g, k).filter(n => { const x = g.hex[n]; return x.t !== 'wasser' && !x.fog && !x.city && x.town == null && x.owner == null; }).length;
+  const orte = g.towns.filter(t => t.lord == null).map(t => t.k), weit = k => Math.min(...orte.map(o => E.dist(o, k)));
+  const wert = {
+    kultur: k => (g.hex[k].res ? 30 : 0) + (g.hex[k].nat != null ? 40 : 0) - 5 * E.dist(k, h),
+    bau: k => 10 * land(k) - E.dist(k, h),
+    wehr: k => { if (g.x) { if (g.hex[k].fog) return 100 - E.dist(k, h); if (!E.barbAt(g, k)) return -50; } return (E.barbAt(g, k) ? 50 : 0) - 3 * E.target(g, ME, k).dBonus; },
+    handel: k => (g.hex[k].town != null ? 100 : g.hex[k].fog ? -20 : 0) - 5 * weit(k),
+    land: k => 10 * Math.max(...Object.keys(E.DISTRICTS).map(d => E.districtYield(g, k, d))),
+  }[type];
+  return ks.slice().sort((a, b) => wert(b) - wert(a))[0];
+}
 
 function resolving(g) {
-  const r = g.res, none = !E.hexOptions(g).length;
-  if (r.combat) return { title: 'Kampf', text: 'Beide Seiten würfeln und zählen ihren Wert dazu. Mit Handelsmarkern kannst du nachlegen.' };
-  if (r.type === 'kultur') return r.left > 0 && !none ? { title: 'Wähle Felder', text: `Tippe leuchtende Felder an, noch ${r.left}. Felder mit einem runden Zeichen bringen dir einen Rohstoff für Weltwunder.` }
-    : { title: 'Alles gelegt', text: 'Tippe auf „Fertig“.', aim: act('done') };
+  const r = g.res, ks = E.hexOptions(g), none = !ks.length, k = none ? null : rat(g, ks, r.type), felder = k ? [{ k, l: 'Mein Rat' }] : [];
+  if (r.combat) return { title: 'Kampf', text: 'Beide Seiten würfeln und zählen ihren Wert dazu. Bei Gleichstand hält die Verteidigung.' };
+  if (r.type === 'kultur') return r.left > 0 && !none ? { title: r.left === 1 ? 'Noch 1 Marker' : `Lege ${r.left} Marker`, text: 'Liegt auf einem Feld ein Rohstoff, bekommst du ihn dazu.', tun: 'Tippe ein leuchtendes Feld an.', felder }
+    : { title: 'Alles gelegt', tun: 'Tippe auf „Fertig“.', aim: act('done') };
   if (r.type === 'bau') {
-    if (!r.mode) return { title: 'Stadt oder Weltwunder?', text: 'Weltwunder sind am Anfang noch teuer. Gründe lieber eine Stadt.', aim: act('mode:city') };
-    if (r.mode === 'city') return none ? { title: 'Kein Platz', text: 'Gerade passt kein Feld. Tippe auf „Nichts bauen“ und versuche es später.', aim: act('done') }
-      : { title: 'Wähle den Bauplatz', text: 'Tippe ein leuchtendes Feld an. Gut sind Plätze mit viel freiem Land ringsum: Sind alle Nachbarfelder dein, gilt die Stadt als erschlossen.' };
-    return { title: 'Weltwunder', text: 'Deine Produktion muss die Kosten decken. Handelsmarker und passende Rohstoffe helfen dabei. Reicht es nicht, tippe auf „Nichts bauen“.' };
+    if (!r.mode) return { title: 'Stadt oder Weltwunder?', text: 'Weltwunder sind am Anfang noch teuer. Eine Stadt bringt dir jetzt mehr.', tun: 'Tippe auf „Stadt gründen“.', aim: act('mode:city') };
+    if (r.mode === 'city') return none ? { title: 'Kein Platz', text: 'Gerade passt kein Feld für eine Stadt.', tun: 'Tippe auf „Nichts bauen“ und versuche es später.', aim: act('done') }
+      : { title: 'Wähle den Bauplatz', text: 'Gut ist viel freies Land ringsum. Eine Stadt darf nie direkt neben einer anderen oder einem Freien Ort stehen.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+    return { title: 'Weltwunder', text: 'Deine Produktion muss die Kosten decken. Handelsmarker zählen +1, passende Rohstoffe +2. Reicht es nicht, tippe auf „Nichts bauen“.' };
   }
-  if (r.type === 'wissen') return { title: 'Rücke vor', text: `Du kommst ${r.adv} Felder weit. Auf Feld 3 und 6 steigt jeweils eine Karte auf Stufe II.`, aim: act('go') };
+  if (r.type === 'wissen') return { title: 'Rücke vor', text: `Du kommst ${r.adv} Felder weit.`, tun: 'Tippe auf „Vorrücken“.', aim: act('go') };
   if (r.type === 'wehr') {
-    if (!r.mode) return { title: 'Angreifen oder befestigen?', text: 'Greif an, solange dein Kampfwert hoch ist. Befestigen schützt deine Marker vor Plünderern.', aim: act('mode:attack') };
-    if (r.mode === 'attack') return none ? { title: 'Kein Ziel mehr', text: 'In Reichweite ist niemand mehr. Tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Wähle ein Ziel', text: `Rote Felder kannst du angreifen. Plünderer schützt nur ihr Gelände, sie sind leichte Beute. Freie Orte verteidigen sich mit 8. Dein Kampfwert ist ${r.base} plus Würfel.` };
-    return none ? { title: 'Alles befestigt', text: 'Tippe auf „Fertig“.', aim: act('done') } : { title: 'Befestige Marker', text: 'Tippe eigene Marker an. Befestigte Marker schützen auch ihre Nachbarn.' };
+    if (g.x) {
+      if (r.sel == null) return { title: 'Wähle eine Armee', tun: 'Tippe unten eine Armee an.', aim: '#acts' };
+      return none ? { title: 'Kein Weg frei', tun: 'Tippe auf „Fertig“.', aim: act('done') }
+        : { title: 'Wohin mit der Armee?', text: `Sie hat ${r.mp[r.sel]} Schritte. Gelbe Felder betritt sie, auf roten kämpft sie, helle deckt sie auf. Vor dem Nebel bleibt sie stehen.`, tun: g.hex[k].fog ? 'Tippe ein helles Nebelfeld an.' : 'Tippe ein markiertes Feld an.', felder };
+    }
+    if (!r.mode) return { title: 'Angreifen oder befestigen?', text: 'Dein Kampfwert ist gerade hoch, das ist die Gelegenheit. Befestigen schützt deine Marker vor Plünderern.', tun: 'Tippe auf „Angreifen“.', aim: act('mode:attack') };
+    if (r.mode === 'attack') return none ? { title: 'Kein Ziel mehr', tun: 'Tippe auf „Fertig“.', aim: act('done') }
+      : { title: 'Wähle ein Ziel', text: `Du kämpfst mit ${r.base} plus Würfel. Plünderer schützt nur ihr Gelände, sie sind leichte Beute. Ein Freier Ort verteidigt sich mit 8.`, tun: 'Tippe ein rotes Feld an.', felder };
+    return none ? { title: 'Alles befestigt', tun: 'Tippe auf „Fertig“.', aim: act('done') } : { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an.' };
+  }
+  if (r.type === 'land') {
+    if (!r.mode) return { title: 'Bezirk oder Befestigung?', text: 'Je früher ein Bezirk steht, desto öfter bringt er dir etwas ein.', tun: 'Tippe auf „Bezirk anlegen“.', aim: act('mode:district') };
+    if (r.mode === 'district') return none ? { title: 'Kein Platz', tun: 'Tippe auf „Fertig“.', aim: act('done') }
+      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände auf den Nachbarfeldern mit. Danach zeigt dir eine Liste, welcher Bezirk hier am meisten bringt.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+    return { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an oder auf „Fertig“.' };
   }
   if (r.type === 'handel') {
-    if (r.sel == null) return { title: 'Wähle einen Händler', text: 'Tippe unten einen Händler an.', aim: '#acts' };
-    return none ? { title: 'Nichts erreichbar', text: 'Für einen Handelsmarker kommt der Händler ein Feld weiter. Sonst tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Schick den Händler los', text: 'Tippe ein leuchtendes Feld an. Am besten einen Freien Ort: das Dorf mit dem runden Zeichen. Ist er zu weit weg, geh ihm entgegen, der Händler bleibt stehen und zieht später weiter.' };
+    if (r.sel == null) return { title: 'Wähle einen Händler', tun: 'Tippe unten einen Händler an.', aim: '#acts' };
+    return none ? { title: 'Nichts erreichbar', text: 'Für einen Handelsmarker kommt der Händler ein Feld weiter.', tun: 'Sonst tippe auf „Fertig“.', aim: act('done') }
+      : g.hex[k].town != null ? { title: 'Ein Freier Ort in Reichweite', text: 'Dort bekommst du 2 Handelsmarker und die Bündniskarte. Danach kehrt der Händler heim.', tun: 'Tippe den Freien Ort an.', felder }
+        : { title: 'Geh ihm entgegen', text: 'Der Freie Ort ist noch zu weit weg. Der Händler bleibt unterwegs stehen und zieht beim nächsten Mal weiter.', tun: 'Tippe ein leuchtendes Feld an.', felder };
   }
   return null;
 }
-/** Tipp zum Stand der Partie: { title, text, aim?, next?, end? }. */
-function tip(g) {
-  if (!g.tut) return null;
-  if (g.phase === 'over') return null;
-  if (g.tut.step < TOUR.length && g.phase === 'choose' && g.round === 1) return Object.assign({ next: true }, TOUR[g.tut.step]);
-  if (E.actor(g) !== ME) return { title: 'Die Sternleser sind am Zug', text: 'Sieh zu, wohin sie sich ausbreiten. Diesen Clan spielt der Computer, auf der leichten Stufe.' };
-  if (g.phase === 'token') return { title: 'Lege Handelsmarker', text: 'Leg sie auf Karten, die du bald spielen willst. Jeder Marker zählt dort später +1.', aim: '#row' };
-  if (g.phase === 'upgrade') return { title: 'Eine Karte wird besser', text: 'Tippe die Karte an, die aufsteigen soll. Kultur ist ein guter Anfang: Auf Stufe II legt sie drei Marker statt zwei.', aim: g.players[ME].lvl.kultur < g.queue[0].level ? card('kultur') : '#row' };
-  if (g.phase === 'confirm') return { title: 'Zug beenden', text: 'Passt alles? Bis hierhin kannst du den ganzen Zug noch zurücknehmen, solange nicht gewürfelt wurde.', aim: act('end') };
-  if (g.phase === 'resolve' && g.res) return resolving(g);
-  if (g.phase !== 'choose') return null;
-  const done = played(g), rest = g.players[ME].row.slice().reverse().filter(t => !done.includes(t));
-  if (!rest.length) return { title: 'Du bist bereit', text: 'Du hast alle fünf Karten gespielt und kennst damit das Grundspiel. Schau nach, welche Siegkarten in Reichweite sind, und spiel diese Partie zu Ende. Oder starte gleich eine eigene.', end: true, aim: '#tools [data-do="sheet:victory"]' };
-  const t = rest[0], ev = g.eventLog && g.eventLog.round === g.round - 1 ? EVENT[g.eventLog.ev] + ' ' : '';
-  return { title: PLAY[t][0], text: `${ev}${PLAY[t][1]} Zieh die Karte ${E.TYPE_NAME[t].replace('\u00AD', '')} auf die Insel${t === 'wissen' ? '' : ', am besten auf ein leuchtendes Feld'}. Antippen zeigt dir, was sie kann.`, aim: card(t) };
+/** Was der Zug gebracht hat, bevor er endet. */
+function rueckblick(g) {
+  const p = g.players[ME], t = p.row[0], n = E.friendlyKeys(g, ME).length;
+  const text = {
+    kultur: `Dein Gebiet hat jetzt ${n} Felder. Kultur liegt nun ganz links, alle anderen Karten sind stärker geworden. Verklickt? Du kannst den Zug noch zurücknehmen.`,
+    bau: `Du hast jetzt ${E.cityKeys(g, ME).length} Städte. Sind alle Nachbarfelder einer Stadt dein, gilt sie als erschlossen und bringt am Markttag mehr.`,
+    wissen: `Du stehst auf Feld ${p.tech} der Wissensscheibe. Aufgestiegene Karten bleiben für den Rest der Partie besser.`,
+    wehr: g.x ? 'Deine Armee bleibt auf der Insel stehen und schützt ihr Feld mit +2. Mit der nächsten Wehr-Karte zieht sie von dort weiter.' : `Bisher hast du ${p.kills} Plünderer vertrieben. Sie kommen später in ihre Lager zurück.`,
+    handel: p.towns.length ? 'Die Bündniskarte wirkt ab jetzt immer. Tippe oben auf deinen Clan, dort siehst du alle deine Vorteile.' : 'Dein Händler wartet auf der Insel. Pass auf, dass ihn die Plünderer nicht erwischen.',
+    land: 'Der Bezirk zahlt am nächsten Markttag das erste Mal aus. Jede Art darfst du nur einmal bauen.',
+  }[t];
+  return { title: 'Zug geschafft', text, tun: 'Tippe auf „Zug beenden“.', aim: act('end') };
 }
-return { GAME, LEVELS, TOUR, start, played, tip };
+/** Das Ziel, bei dem dem Spieler am wenigsten fehlt. */
+function naechstesZiel(g) {
+  const l = [];
+  g.victory.forEach((vi, i) => { if (!g.players[ME].done[i]) for (const a of E.VICTORY[vi].ag) l.push(Object.assign({ a, karte: E.VICTORY[vi].name }, E.agendaProgress(g, ME, a))); });
+  return l.sort((x, y) => y.have / y.need - x.have / x.need)[0] || null;
+}
+function abschluss(g) {
+  const z = naechstesZiel(g), rat = z ? ` Am nächsten bist du bei „${z.karte}“: ${E.agendaText(g, z.a)}, du stehst bei ${z.have} von ${z.need}.` : '';
+  return g.x ? { title: 'Jetzt kennst du alles', text: `Armeen, Bezirke, Nebel und Regierungen gehören dir. Festungen im Nebel nimmst du mit einer Armee ein.${rat}`, end: true }
+    : { title: 'Du kannst Eiland spielen', text: `Alle fünf Karten hast du ausprobiert.${rat} Spiel zu Ende oder lerne gleich Neuland kennen.`, end: true };
+}
+/** Tipp zum Stand der Partie, siehe oben. */
+function tip(g) {
+  if (!g.tut || g.phase === 'over') return null;
+  const K = kursVon(g), T = K.tour, da = played(g), rest = offen(g);
+  if (g.tut.step < T.length && g.phase === 'choose' && g.round === 1) return Object.assign({ next: true, back: g.tut.step > 0, zug: `Überblick ${g.tut.step + 1} von ${T.length}` }, T[g.tut.step](g));
+  if (E.actor(g) !== ME) return { title: 'Die Sternleser sind am Zug', text: 'Diesen Clan spielt der Computer. Schau zu, wohin er sich ausbreitet.' };
+  if (g.phase === 'token') {
+    const p = g.players[ME], cap = E.tokenCap(g, ME), ziel = rest.concat(p.row.slice().reverse()).find(t => p.tok[t] < cap);
+    return { title: g.queue[0].n === 1 ? 'Verteile 1 Handelsmarker' : `Verteile ${g.queue[0].n} Handelsmarker`, text: `Jeder zählt später +1 für die Karte, auf der er liegt. ${name(ziel)} spielst du bald.`, tun: `Tippe ${name(ziel)} an.`, aim: card(ziel) };
+  }
+  if (g.phase === 'upgrade') {
+    const kann = g.players[ME].row.filter(t => g.players[ME].lvl[t] < g.queue[0].level), t = kann.includes('kultur') ? 'kultur' : kann[kann.length - 1];
+    return { title: 'Eine Karte steigt auf', text: t === 'kultur' ? 'Kultur ist ein guter Anfang: Auf Stufe II legt sie drei Marker statt zwei.' : 'Du darfst jede Karte wählen, die unter dieser Stufe liegt.', tun: `Tippe ${name(t)} an.`, aim: card(t) };
+  }
+  if (g.phase === 'gov') return { title: 'Regierungswechsel', text: 'Eine deiner beiden linken Karten wirkt ab jetzt einen Platz stärker. Beim nächsten Regierungswechsel darfst du neu wählen.', tun: 'Tippe eine der markierten Karten an.', aim: '#row .fc.can' };
+  const zug = `Zug ${Math.min(da.length + 1, K.karten.length)} von ${K.karten.length}`;
+  if (g.phase === 'confirm') return Object.assign(rueckblick(g), { zug: `Zug ${Math.max(1, da.length)} von ${K.karten.length}` });
+  if (g.phase === 'resolve' && g.res) { const t = resolving(g); return t && Object.assign(t, { zug: `Zug ${Math.max(1, da.length)} von ${K.karten.length}, ${name(g.res.type)}` }); }
+  if (g.phase !== 'choose') return null;
+  const l = g.eventLog;
+  if (l && l.round === g.round - 1 && EVENT[l.ev] && !(g.tut.ev || []).includes(l.ev)) return { zug: 'Eben passiert', title: EVENT[l.ev][0], text: EVENT[l.ev][1], next: true };
+  if (!rest.length) return abschluss(g);
+  const t = rest[0];
+  return { zug, title: K.play[t][0], text: K.play[t][1], tun: `Zieh ${name(t)} auf das Feld mit dem Pfeil.`, aim: card(t), karte: t };
+}
+/** „Weiter“ und „Zurück“ in den Tipps, die nur etwas erklären. */
+function weiter(g, d = 1) {
+  const u = g.tut; if (!u) return;
+  if (u.step < kursVon(g).tour.length && g.round === 1) u.step = Math.max(0, u.step + d);
+  else if (g.eventLog) u.ev = [...(u.ev || []), g.eventLog.ev];
+}
+return { KURSE, LEVELS, kursVon, start, richte, played, tip, rat, weiter };
 })();
 
 /* Eiland – Töne und Musik. Alles entsteht im Browser aus Schwingungen und Rauschen, ohne Klangdateien.
@@ -9714,6 +9871,8 @@ function create(el, haken) {
   /** Hinter dem Hauptmenü: flacherer Blick, und die Insel dreht sich langsam. */
   function buehne(an) { if (kreist === an) return; kreist = an; nutzer = false; fit(true); }
   /** Verschiebt die Sicht aus Blickrichtung des Betrachters: x nach rechts, y nach hinten, als Anteil der Entfernung. */
+  /** Rückt ein Feld in die Mitte des Bildes. */
+  function zuFeld(k) { const h = g && g.hex[k]; if (!h) return; [soll.x, soll.z] = ORT(h); grenzen(); nutzer = true; anstoss(); }
   function schiebe(x, y) { const c = Math.cos(soll.w), s = Math.sin(soll.w), d = soll.d; soll.x += (x * c - y * s) * d; soll.z += (-x * s - y * c) * d; grenzen(); nutzer = true; anstoss(); }
   function dreh(w, n = 0) { soll.w += w; soll.n += n; grenzen(); nutzer = true; anstoss(); }
 
@@ -9771,7 +9930,7 @@ function create(el, haken) {
   if (window.ResizeObserver) new ResizeObserver(groesse).observe(el.parentElement); else addEventListener('resize', groesse);
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (haken.verloren) haken.verloren(); }); el.addEventListener('webglcontextrestored', () => { schatten = true; anstoss(); });
   groesse();
-  return { update, umrande, vorschau(ks) { if (!g || !(ks.length || ks.size || vorher.length || vorher.size)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
+  return { update, umrande, vorschau(ks) { if (!g || !(ks.length || ks.size || vorher.length || vorher.size)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, zuFeld, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
     get sicht() { return { ...soll }; }, get bewegt() { return laeuft.length + brocken.length; },
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };
@@ -10633,33 +10792,102 @@ function waitText() {
 }
 function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); }
 
-// ---------- Einführungspartie ----------
+// ---------- Einführung ----------
 let coachSig = '';
-/** Begleiter über der Fokusleiste. Zeigt den Tipp zum Stand und umrandet, was man antippen soll. */
+/** Begleiter über der Fokusleiste: Tipp zum Stand, Aufgabe, Rahmen um den Knopf und Zeiger auf der Karte. */
 function renderCoach() {
-  const t = preview ? null : EilandLehre.tip(g), el = $('coach');
+  const t = preview || film || draussen ? null : EilandLehre.tip(g), el = $('coach');
   document.querySelectorAll('.aim').forEach(x => x.classList.remove('aim'));
   el.hidden = !t; $('app').classList.toggle('coached', !!t);
-  if (!t) { coachSig = ''; return; }
-  if (t.aim) { const x = document.querySelector(t.aim); if (x) x.classList.add('aim'); }
-  const done = EilandLehre.played(g), sig = JSON.stringify([t, done]);
-  if (sig === coachSig) return;
+  if (!t) { coachSig = ''; zeiger([]); return; }
+  if (t.aim) document.querySelectorAll(t.aim).forEach(x => x.classList.add('aim'));
+  const K = EilandLehre.kursVon(g), done = EilandLehre.played(g), sig = JSON.stringify([t, done, g.round, g.turn]);
+  if (sig === coachSig) { if (t.karte) handSoll = t.karte; return; }
   coachSig = sig;
-  el.innerHTML = `<div class="cpic">${clanArt(g.players[0].clan)}</div><div class="ctx"><h3>${t.title}</h3><p>${kw(t.text)}</p></div><button class="x" data-do="lehre:aus" aria-label="Einführung beenden" title="Einführung beenden">×</button>
-<div class="cft">${t.end ? '' : `<span class="cdots" role="img" aria-label="${done.length} von 5 Karten ausprobiert">${g.types.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('')}</span>`}${t.next ? '<button class="btn pri" data-do="lehre:weiter">Weiter</button>' : ''}${t.end ? '<button class="btn pri" data-do="lehre:ende">Weiterspielen</button><button class="btn" data-do="lehre:neu">Eigene Partie</button>' : ''}</div>`;
-}
-/** Einstieg für neue Spieler, oben im Startdialog, bis die Einführung einmal geschafft ist. */
-const lehreOffen = () => !net.code && (preview || g.phase === 'over') && store.get('eiland.tut') !== 'fertig';
-const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
-function lehre(a) {
-  if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
-    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + '<div class="btns"><button class="btn pri big" data-do="lehre:los">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>'); unter = true; document.body.classList.add('mitseite'); return;
+  let felder = t.felder || [], ziel = null;
+  if (t.karte) {
+    const z = kartenZiele(t.karte);
+    if (z.size) { ziel = EilandLehre.rat([...z.values()][0].bild, [...z.keys()], t.karte); felder = [{ k: ziel, l: 'Hierher' }]; }
+    else if (t.karte !== 'wissen') t.tun = `Zieh ${tn(t.karte)} auf die Insel.`;
+    if (t.karte === 'wissen') t.tun = 'Zieh Wissen irgendwo auf die Insel.';
   }
-  if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.GAME, EilandLehre.LEVELS, EilandLehre.start()); return; }
+  zeiger(felder); handZeigen(t.karte, ziel, done.length);
+  const punkte = K.karten.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('');
+  el.innerHTML = `<div class="cpic">${clanArt(g.players[0].clan)}</div><div class="ctx">${t.zug ? `<small>${t.zug}</small>` : ''}<h3>${t.title}</h3>${t.text ? `<p>${kw(t.text)}</p>` : ''}</div><button class="x" data-do="lehre:aus" aria-label="Einführung beenden" title="Einführung beenden">×</button>
+${t.tun ? `<p class="ctun">${v('u-los')}<span>${t.tun}</span></p>` : ''}<div class="cft">${t.end ? '' : `<span class="cdots" role="img" aria-label="${done.length} von ${K.karten.length} Karten ausprobiert">${punkte}</span>`}${t.back ? '<button class="btn" data-do="lehre:zurueck">Zurück</button>' : ''}${t.next ? '<button class="btn pri" data-do="lehre:weiter">Weiter</button>' : ''}${t.end ? `<button class="btn pri" data-do="lehre:ende">Weiterspielen</button>${g.x ? '<button class="btn" data-do="lehre:neu">Eigene Partie</button>' : '<button class="btn" data-do="lehre:neuland">Neuland lernen</button>'}` : ''}</div>`;
+}
+/** Zeiger auf Kartenfelder. Sie folgen der Karte, wenn man sie verschiebt oder dreht. */
+let zeigerFelder = [], zeigerLauf = 0;
+function feldOrt(k) {
+  if (!g.hex[k]) return null;
+  if (brett) return brett.lage(k);
+  const [x, y] = hx(g.hex[k]); return { x: view.x + x * view.s, y: view.y + y * view.s };
+}
+function zeiger(felder) {
+  zeigerFelder = felder.filter(f => f.k && g.hex[f.k]);
+  $('zeiger').innerHTML = zeigerFelder.map(f => `<div class="zg"><b>${f.l}</b><i></i></div>`).join('');
+  cancelAnimationFrame(zeigerLauf); zeigerLauf = 0; clearTimeout(zeigerT);
+  if (zeigerFelder.length) { zeigerNach(); zeigerT = setTimeout(freiRuecken, 250); }
+}
+let zeigerT = 0;
+/** Liegt das gezeigte Feld unter einem Knopf oder am Rand, rückt die Karte es in die Mitte. */
+function freiRuecken() {
+  if (!$('sheet').hidden || zieh || draussen || !zeigerFelder.length) return;
+  const s = $('stage').getBoundingClientRect(), verdeckt = f => {
+    const o = feldOrt(f.k); if (!o || o.x < 24 || o.y < 40 || o.x > s.width - 24 || o.y > s.height - 14) return true;
+    const e = document.elementFromPoint(s.left + o.x, s.top + o.y); return !(e && (e === $('brett') || e.closest('#map')));
+  };
+  if (!verdeckt(zeigerFelder[0])) return;
+  if (brett) brett.zuFeld(zeigerFelder[0].k);
+  else { const o = feldOrt(zeigerFelder[0].k); view.x += s.width / 2 - o.x; view.y += s.height / 2 - o.y; view.user = true; applyView(); }
+}
+function zeigerNach() {
+  zeigerLauf = requestAnimationFrame(zeigerNach);
+  const w = $('stage').clientWidth, h = $('stage').clientHeight;
+  zeigerFelder.forEach((f, i) => {
+    const o = feldOrt(f.k), el = $('zeiger').children[i]; if (!o || !el) return;
+    const da = o.x > 0 && o.x < w && o.y > 0 && o.y < h, t = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px)`;
+    if (el.style.transform !== t) el.style.transform = t;
+    el.hidden = !da;
+  });
+}
+/** Eine Hand macht das Ziehen vor, in den ersten beiden Zügen einer Lektion. */
+let handSoll = null, handLauf = null;
+function handZeigen(karte, ziel, zuege) {
+  if (handLauf) { handLauf.onfinish = null; handLauf.cancel(); handLauf = null; }
+  handSoll = karte && zuege < 2 && !calm() ? karte : null; $('hand').hidden = true;
+  const einmal = () => {
+    const el = handSoll && $('row').querySelector(`[data-t="${handSoll}"]`); if (!el || handSoll !== karte || !$('hand').animate) return;
+    const a = el.getBoundingClientRect(), s = $('stage').getBoundingClientRect(), o = (ziel && feldOrt(ziel)) || { x: s.width / 2, y: s.height / 2 };
+    const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = s.left + o.x, y1 = s.top + o.y, an = (x, y, z) => `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(${z})`;
+    $('hand').hidden = false;
+    handLauf = $('hand').animate([{ transform: an(x0, y0, 1.15), opacity: 0 }, { transform: an(x0, y0, 1), opacity: 1, offset: .16 }, { transform: an(x0, y0, .9), opacity: 1, offset: .26, easing: 'cubic-bezier(.5,0,.3,1)' }, { transform: an(x1, y1, .9), opacity: 1, offset: .74 }, { transform: an(x1, y1, 1.1), opacity: 1, offset: .84 }, { transform: an(x1, y1, 1.1), opacity: 0 }], { duration: 2800, delay: 500, fill: 'backwards' });
+    handLauf.onfinish = einmal;
+  };
+  if (handSoll) requestAnimationFrame(einmal);
+}
+/** Kurzer Rat von Eskil in einem Dialog der Einführung. */
+const eskil = text => (g.tut ? `<p class="eskil"><span class="cpic">${clanArt('hainbund')}</span><span>${text}</span></p>` : '');
+const kursDa = k => store.get(EilandLehre.KURSE[k].fertig) === 'fertig';
+/** Einstieg für neue Spieler, oben im Startdialog, bis die Einführung einmal geschafft ist. */
+const lehreOffen = () => !net.code && (preview || g.phase === 'over') && !kursDa('basis');
+const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
+/** Menüseite mit beiden Lektionen. */
+function openLehre() {
+  const karte = (k, n) => { const K = EilandLehre.KURSE[k]; return `<button class="kurs" data-do="lehre:start.${k}"><span class="kb">${k === 'basis' ? `<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#a-kultur"/></svg>` : `<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#a-wehr"/></svg>`}<em>${n}</em></span><span class="kt"><b>${K.titel}</b><span>${K.kurz}</span><span class="kk">${K.karten.map(t => `<i>${v('i-' + t)}</i>`).join('')}${kursDa(k) ? `<strong>${icon('u-ok', 'u-ok')}Geschafft</strong>` : ''}</span></span></button>`; };
+  show(head('Einführung', 'Du spielst echte Züge gegen eine leichte KI, und Eskil erklärt dir jeden davon.', 'u-los') + `<div class="kurse">${karte('basis', 1)}${karte('neuland', 2)}</div><div class="btns" style="margin-top:14px"><button class="btn big" data-do="seite:regeln">${v('u-log')}Lieber die Regeln lesen</button></div>`, 'lehre');
+}
+function lehre(arg) {
+  const [a, kurs = 'basis'] = arg.split('.');
+  if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
+    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + `<div class="btns"><button class="btn pri big" data-do="lehre:los.${kurs}">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>`); unter = true; document.body.classList.add('mitseite'); return;
+  }
+  if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.KURSE[kurs].game, EilandLehre.LEVELS, EilandLehre.start(kurs)); return; }
   if (!g.tut) return;
-  if (a === 'weiter') g.tut.step++;
+  if (a === 'weiter' || a === 'zurueck') EilandLehre.weiter(g, a === 'weiter' ? 1 : -1);
   else {
-    if (a !== 'aus') store.set('eiland.tut', 'fertig');
+    if (a !== 'aus') store.set(EilandLehre.kursVon(g).fertig, 'fertig');
+    if (a === 'neuland') return lehre('los.neuland');
     delete g.tut; undo = null;
     if (a === 'aus') toast('Du spielst ohne Begleiter weiter.');
   }
@@ -10888,7 +11116,7 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
@@ -10910,7 +11138,7 @@ function openDistrict(k) {
     const D = E.DISTRICTS[d], ok = free.includes(d);
     return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Nachbarfeld ${D.adj}</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
   }).join('');
-  show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + `<div class="stack">${cards}</div>`);
+  show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + eskil('Nimm den obersten. Er bringt an diesem Platz am meisten.') + `<div class="stack">${cards}</div>`);
 }
 function openAttack(k) {
   spot = k;
@@ -10954,7 +11182,7 @@ const die = (n, roll) => {
 };
 let lastDice = { a: '', d: '' };
 function openCombat(c, final) {
-  const att = final ? c.att : E.cur(g).id, h = g.hex[c.k];
+  const r = g.res, att = final ? c.att : E.cur(g).id, h = g.hex[c.k];
   const dName = c.kind === 'barb' ? 'Plünderer' : c.kind === 'fort' ? 'Festung' : c.kind === 'town' ? E.TOWNS[g.towns[h.town].def].name : pname(c.def);
   const dCol = c.kind === 'barb' ? '#2a1416' : c.def != null ? col(c.def) : '#a6b3b9', dInk = c.kind === 'barb' ? '#eef4ef' : c.def != null ? clan(c.def).ink : '#081c23';
   const dEm = c.kind === 'barb' ? '#p-barb' : c.kind === 'fort' ? '#v-fest' : c.kind === 'town' && c.def == null ? '#v-dorf' : `#c-${g.players[c.def].clan}`;
@@ -10968,7 +11196,7 @@ function openCombat(c, final) {
   const mich = final && (g.taten || []).find(t => t.id === c.id && betrachter().includes(t.an));
   if (final) foot = `${mich ? `<p class="verdict">${esc(EilandTische.tatSatz(mich, tatVon(mich)))}.</p>${tatFolgen(mich) ? `<p style="text-align:center">${esc(tatFolgen(mich))}</p>` : ''}` : `<p class="verdict">${esc(c.text)}</p>`}<button class="btn pri big" data-do="next">Weiter</button>`;
   else if (!mine()) foot = `<p>${pname(c.stage === 'att' ? att : c.def)} entscheidet, ob noch Handelsmarker fließen. Bei Gleichstand hält die Verteidigung.</p>`;
-  else if (c.stage === 'att') foot = `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>` + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
+  else if (c.stage === 'att') foot = (eskil(lead ? `Du liegst mit ${aT} zu ${dT} vorn. Greif an.` : E.cur(g).tok.wehr ? `Dir fehlen ${dT - aT + 1}. Jeder Handelsmarker auf Wehr zählt +1.` : `Mit ${aT} zu ${dT} reicht es diesmal nicht. ${armyMode(r) ? 'Die Armee sammelt sich im Lager.' : 'Das kostet dich nur den Angriff.'}`) || `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>`) + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
   else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
   show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat');
 }
@@ -11216,34 +11444,7 @@ const SHEETS = {
       + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
-  rules() {
-    show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
-<h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
-<h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p><p>Vor der Partie wählst du ihre Länge: kurz, normal oder lang. Sie ändert nur, wie schwer die Ziele sind, zum Beispiel 4, 5 oder 7 Städte. Mit drei Clans dauert eine Partie etwa 8, 14 oder 23 Runden.</p>
-<h3>Inselformen</h3><p>Vor der Partie wählst du die Insel. Die Regeln bleiben gleich, mit einer Ausnahme.</p><ul>${Object.values(E.FORMEN).map(f => `<li><b>${f.name}:</b> ${f.text}</li>`).join('')}</ul><p>Auf der Inselgruppe zählt jedes Wasserfeld als ein Schritt. Niemand bleibt auf dem Wasser stehen, und von dort lüftet niemand den Nebel. Neue Städte dürfen am anderen Ufer liegen, wenn die Reichweite genügt. Plünderer rudern über ein einzelnes Wasserfeld. Weil hier alle Boote haben, ziehen Armeen von Haus Morgenflut 1 Feld weiter.</p>
-<h3>Gemeinsam gegen die Plünderer</h3><p>In diesem Szenario spielen alle Clans zusammen, auch die der KI. Ihr gewinnt sofort, wenn genug Lager zerstört sind. Ein Lager fällt, wenn ihr seine Plünderer dort schlagt oder es nach ihrer Vertreibung besetzt: mit einer Armee, einem Marker oder einer Stadt.</p><p>Ihr verliert, wenn die Frist abläuft oder die Verwüstung ihre Grenze erreicht. Sie steigt um 1 je überranntem Feld und je Überfall auf eine Hauptstadt und um 2 je zerstörter Stadt. Plünderer ziehen hier gezielt auf euer nächstes Feld zu, und sie ziehen öfter. Clans greifen einander nicht an. Siegkarten und Bestenliste zählen nicht. Die Partielänge bestimmt, wie viele Lager fallen müssen und wie viel Zeit ihr habt.</p>
-<h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
-<h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
-<h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
-<h3>Nachricht, wenn du dran bist</h3><p>An Online-Tischen kann dich Eiland auf dem Handy oder Rechner rufen, sobald du am Zug bist oder im Zug eines anderen antworten musst. Auch wenn dich ein Clan angegriffen hat oder Plünderer eine Stadt von dir zerstört haben, meldet es sich. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein und wieder aus, unter deinem Namen in der Spieleliste oder im Menü.</p>
-<h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten: Zieh sie auf die Insel und lass sie los, am besten gleich auf einem leuchtenden Feld. Antippen zeigt vorher, was sie kann. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
-<h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
-<h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
-<h3>Wissensscheibe</h3><p>Auf den Feldern 3, 6 und 9 steigt eine Karte deiner Wahl auf Stufe II, auf 12, 15 und 18 auf Stufe III, auf 21 und 24 auf Stufe IV. Nach Feld 24 geht es bei Feld 16 weiter.</p>
-<h3>Städte und Weltwunder</h3><p>Eine Stadt darf nie neben einer anderen Stadt oder einem Freien Ort stehen. Sie gilt als erschlossen, wenn auf allen Nachbarfeldern eigene Marker liegen. Händler starten in der Hauptstadt oder in erschlossenen Städten. Für ein Weltwunder brauchst du Produktion in Höhe der Kosten: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff. Naturwunder liefern ihren Rohstoff in jedem Zug neu.</p><p>Je Art liegt ein Weltwunder aus. Alle 3 Runden erhält jedes einen Marker und wird 1 günstiger. Mit dem 2. Marker geht es aus dem Spiel, und das nächste seiner Art rückt ohne Marker nach. Nur das letzte jeder Art bleibt liegen, bis es jemand baut.</p>
-<h3>Kampf</h3><p>Beide Seiten würfeln. Du zählst deinen Kampfwert dazu, die Verteidigung ihren Schutz: Plünderer das Gelände, Marker das Gelände plus Befestigungen, Städte das doppelte Gelände, Freie Orte 8. Bei Gleichstand hält die Verteidigung. Hauptstädte fallen nie, ein Sieg erbeutet bis zu 2 Handelsmarker. Wer einen Mitspieler angreift, verliert das Handelsabkommen mit ihm.</p>
-<h3>Angriffe auf dich</h3><p>Greift dich jemand an, siehst du danach, wer es war und was du verloren hast. Warst du nicht dabei, bekommst du alles gesammelt, sobald du zurück bist oder dein Zug beginnt. Das gilt auch für Plünderer.</p>
-<h3>Rundenende</h3><p>Nach dem letzten Spieler folgt reihum ein Ereignis: Plünderer ziehen, Markttag, Plünderer ziehen, Plünderer kehren zurück. Plünderer ziehen ein Feld in eine gewürfelte Richtung. Sie vertreiben Händler, überrennen unbefestigte Marker und zerstören Städte. Befestigte Marker und Hauptstädte halten stand. Am Markttag erhält jeder 1 Handelsmarker plus 1 je erschlossener Stadt und je Handelsabkommen.</p>
-<h3>Erweiterung Neuland</h3><ul>
-<li><b>Sieg:</b> Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.</li>
-<li><b>Sechs Karten:</b> Die Leiste hat die Plätze 1, 1, 2, 3, 4, 5. Neu ist <b>Landbau</b>: Bezirke anlegen oder Marker befestigen. Jeder Clan hat auf Stufe I eine Sonderkarte.</li>
-<li><b>Armeen:</b> Wehr bewegt Armeen statt aus der Ferne anzugreifen. Eine Armee zieht so viele Felder, wie der Platz zeigt, und startet in einer deiner Städte. Betritt sie ein gegnerisches Feld, wird gekämpft. Siegt sie, rückt sie ein; verliert sie, sammelt sie sich im Lager. Eine Armee gibt ihrem Feld +2 Schutz, und Plünderer meiden sie. Im Kampf darfst du für 1 Handelsmarker einmal neu würfeln.</li>
-<li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Armeen und Händler können ihn lüften. Das kostet einen Schritt und ist immer der letzte: Wer 3 Felder weit kommt, zieht bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen und bringt 1 Handelsmarker. Vom Wasser aus geht es nicht.</li>
-<li><b>Festungen:</b> Sie liegen im Neuland und verteidigen sich mit 6. Wer eine einnimmt, besetzt sie als Stadt. Neben Festungen entstehen keine Städte, auf ihnen keine Marker.</li>
-<li><b>Bezirke:</b> Sie kommen auf freie Felder direkt neben eigene Städte, nicht neben Marker. Das Feld gehört dann dir. Jeder Clan baut jede Art nur einmal, insgesamt höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
-<li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>
-<li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag.</li></ul></div>`);
-  },
+  rules() { openRegeln(); },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
   melden() { melden.dialog(); },
   setup() { if (net.code && net.live) return tableOps.leave(); zuSeite('solo'); },
@@ -11575,6 +11776,129 @@ async function settle() {
   clearTimeout(net.timer);
   for (let i = 0; i < 20 && (net.writing || net.dirty); i++) { if (!net.writing) await flush(); else await new Promise(r => setTimeout(r, 100)); clearTimeout(net.timer); }
 }
+// ---------- Regeln ----------
+/* build.py setzt diese Datei in ui.js ein, sie benutzt also dessen Helfer.
+   Jeder Abschnitt: [Kapitel, Schlüssel, Überschrift, Inhalt]. Zahlen kommen, wo es geht, aus der Engine. Die Suche geht über alle Kapitel. */
+const KAPITEL = {
+  kurz: ['Auf einen Blick', 'v-krone'], karten: ['Fokuskarten', 'i-kultur'], insel: ['Insel', 'v-feld'], stadt: ['Städte, Wunder', 'v-stadt'], kampf: ['Kampf', 'v-kampf'],
+  runde: ['Rundenende', 'u-uhr'], sieg: ['Siegkarten', 'v-sieg'], neuland: ['Neuland', 'v-nebel'], arten: ['Spielarten', 'v-wuerfel'], online: ['Online', 'v-buendnis'], begriffe: ['Begriffe', 'u-log'],
+};
+let regelKap = 'kurz';
+/** Stufentabelle einer Fokuskarte: Spalten als [Überschrift, Wert]. */
+const STUFEN = {
+  kultur: [['Marker', c => c.n], ['Gelände', c => (c.ease ? '1 Stufe leichter' : 'wie der Platz')]],
+  wissen: [['Felder', c => (c.bonus ? `Platz +${c.bonus}` : 'Platz')]],
+  handel: [['Händler', c => c.n], ['Weite', c => c.move], ['Wasser', c => (c.water ? 'ja' : 'nein')]],
+  bau: [['Weite bis zur Stadt', c => c.range], ['Produktion', c => (c.bonus ? `Platz +${c.bonus}` : 'Platz')]],
+  wehr: [['Angriffe', c => c.attacks], ['Weite', c => c.range], ['Kampfwert', c => (c.bonus ? `Platz +${c.bonus}` : 'Platz')], ['Befestigen', c => (c.reinforce ? `Platz +${c.reinforce}` : 'Platz')]],
+  armee: [['Armeen', c => c.armies], ['Schritte', () => 'Platz'], ['Kampfwert', c => (c.bonus ? `Platz +${c.bonus}` : 'Platz')]],
+  land: [['Bezirke', c => c.n], ['Befestigen', c => (c.reinforce ? `Platz +${c.reinforce}` : 'Platz')]],
+};
+const stufenTabelle = (t, als = t) => `<div class="tw"><table class="rtab"><thead><tr><th scope="col">Stufe</th>${STUFEN[als].map(s => `<th scope="col">${s[0]}</th>`).join('')}</tr></thead><tbody>${E.CARDS[t].map((c, i) => `<tr><th scope="row">${stufe(i + 1)}<span>${c.name}</span></th>${STUFEN[als].map(s => `<td>${s[1](c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const regelKarte = (t, text, als) => `<div class="rkarte"><span class="art"><svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#a-${t}"/></svg></span><div>${text}</div></div>${stufenTabelle(t, als)}`;
+const platzLeiste = () => `<div class="rplatz">${E.SLOT_TERRAIN.map((t, i) => `<div>${`<b>${i + 1}</b>`}${hexIcon(t)}<span>${E.TERRAIN[t].name}</span></div>`).join('')}</div>`;
+const ereignisse = o => `<ol class="rev">${E.events(o).map(e => `<li>${icon(EV_ICON[e])}<span>${E.EVENT_NAME[e]}</span></li>`).join('')}</ol>`;
+const ul = l => `<ul>${l.map(x => `<li>${x}</li>`).join('')}</ul>`, pp = (...l) => l.map(x => `<p>${x}</p>`).join('');
+const bild = (ic, titel, text) => `<div>${v(ic)}<span><b>${titel}</b>${text}</span></div>`;
+
+function regelListe() {
+  const D = E.TERRAIN;
+  return [
+    ['kurz', 'ziel', 'Das Ziel', pp('Auf dem Tisch liegen Siegkarten mit je zwei Zielen. Hast du auf genug Karten ein Ziel erfüllt, gewinnst du am Ende der Runde.') + `<div class="rzwei"><div><b>3 von 3</b>Karten im Grundspiel</div><div><b>4 von 5</b>Karten mit Neuland</div></div>`],
+    ['kurz', 'zug', 'Dein Zug', `<ol class="rschritt"><li><b>Karte ziehen</b>Zieh eine Fokuskarte auf die Insel, am besten gleich auf ein leuchtendes Feld. Antippen zeigt vorher, was sie kann.</li><li><b>Ausführen</b>Tippe die markierten Felder an, bis alles erledigt ist.</li><li><b>Zug beenden</b>Die gespielte Karte wandert ganz nach links. Die anderen rücken nach rechts und werden stärker.</li></ol>`],
+    ['kurz', 'platz', 'Der Platz ist die Stärke', pp('Die Zahl über einer Karte ist ihr Platz. Er bestimmt, wie viel sie bewirkt und welches Gelände sie höchstens erreicht.') + platzLeiste() + pp('Eine Karte auf Platz 3 erreicht also Weide, Felder und Wald.')],
+    ['kurz', 'fuenf', 'Was die Karten tun', `<div class="legend">${bild('i-kultur', 'Kultur', 'vergrößert dein Gebiet.')}${bild('i-wissen', 'Wissen', 'macht deine Karten besser.')}${bild('i-handel', 'Handel', 'bringt Handelsmarker und Bündnisse.')}${bild('i-bau', 'Handwerk', 'baut Städte und Weltwunder.')}${bild('i-wehr', 'Wehr', 'greift an oder befestigt.')}${bild('i-land', 'Landbau', 'legt Bezirke an, nur in Neuland.')}</div>`],
+    ['kurz', 'rund', 'Nach jeder Runde', pp('Haben alle gezogen, werden zuerst die Siegkarten geprüft. Gewinnt niemand, folgt ein Ereignis: Die Plünderer ziehen, oder ein Markttag bringt Handelsmarker. Welches kommt, steht oben links über der Insel.')],
+    ['kurz', 'tipps', 'Fünf Tipps für den Anfang', ul(['Lass starke Karten nach rechts reifen und spiele sie dort.', 'Gründe früh eine zweite Stadt. Rund um sie findest du neue freie Felder.', 'Nimm Rohstoffe mit. Jeder spart dir 2 Produktion bei einem Weltwunder.', 'Leg Handelsmarker auf die Karte, die du als Nächstes brauchst.', 'Schau in jeder Runde auf die Siegkarten. Arbeite an den Zielen, denen du schon nah bist.'])],
+
+    ['karten', 'kultur', 'Kultur', regelKarte('kultur', pp('Legt Marker auf freie Felder neben deinen Städten oder Markern. Das Feld gehört dann dir. Liegt dort ein Rohstoff, kommt er in deinen Vorrat.'))],
+    ['karten', 'wissen', 'Wissen', regelKarte('wissen', pp('Rückt auf der Wissensscheibe vor. Auf den markierten Feldern steigt eine Karte deiner Wahl auf eine höhere Stufe.'))],
+    ['karten', 'handel', 'Handel', regelKarte('handel', pp('Schickt Händler los. Sie starten in der Hauptstadt oder in einer erschlossenen Stadt und dürfen unterwegs stehen bleiben.')) + ul(['<b>Freier Ort:</b> 2 Handelsmarker auf seine Karte und beim ersten Mal die Bündniskarte.', '<b>Fremde Stadt:</b> 2 Handelsmarker nach Wahl und ein Handelsabkommen, das am Markttag 1 mehr bringt.', 'Nach dem Handel kehrt der Händler ins Lager zurück.'])],
+    ['karten', 'bau', 'Handwerk', regelKarte('bau', pp('Gründet eine Stadt oder baut ein Weltwunder, nie beides in einem Zug.'))],
+    ['karten', 'wehr', 'Wehr im Grundspiel', regelKarte('wehr', pp('Greift Ziele in der Nähe deines Gebiets an oder befestigt eigene Marker. In Neuland bewegt sie stattdessen Armeen.'))],
+    ['karten', 'land', 'Landbau, nur in Neuland', regelKarte('land', pp('Legt Bezirke neben deinen Städten an oder befestigt eigene Marker. Auf Stufe IV zahlen neue Bezirke sofort einmal aus.'))],
+    ['karten', 'marker', 'Handelsmarker', pp('Sie liegen auf deinen Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben. Jeder zählt +1:') + ul(['<b>Kultur:</b> 1 Marker mehr legen', '<b>Wissen:</b> 1 Feld weiter vorrücken', '<b>Handel:</b> 1 Feld weiter ziehen', '<b>Handwerk:</b> 1 Produktion mehr, nur für Weltwunder', '<b>Wehr:</b> 1 Kampfwert mehr nach dem Wurf, auch in der Verteidigung, oder 1 Befestigung mehr', '<b>Landbau:</b> 1 Befestigung mehr'])],
+    ['karten', 'scheibe', 'Wissensscheibe', `<div class="track" role="img" aria-label="Aufstieg auf Stufe II auf Feld 3, 6 und 9, auf Stufe III auf 12, 15 und 18, auf Stufe IV auf 21 und 24">${Array.from({ length: 24 }, (_, i) => `<i class="${E.TECH[i + 1] ? 'th' : ''}">${E.TECH[i + 1] ? stufe(E.TECH[i + 1]) : i + 1}</i>`).join('')}</div>` + pp(`Jedes Wappen hebt eine Karte auf diese Stufe. Du darfst dabei Stufen überspringen. Nach Feld 24 geht es bei Feld ${E.TECH_LOOP} weiter. Kann keine Karte mehr steigen, bekommst du 1 Handelsmarker.`)],
+
+    ['insel', 'gelaende', 'Gelände', `<div class="rplatz">${E.SLOT_TERRAIN.map(t => `<div><b>${D[t].d}</b>${hexIcon(t)}<span>${D[t].name}</span></div>`).join('')}</div>` + pp('Die Zahl ist die Schwierigkeit. Eine Karte erreicht ein Feld, wenn ihr Platz mindestens so hoch ist. Naturwunder zählen 5, Freie Orte 1. Wasser kann niemand besiedeln.')],
+    ['insel', 'gebiet', 'Dein Gebiet', pp('Dazu gehören deine Städte, deine Marker und Freie Orte, die du erobert hast. Neue Marker müssen daran angrenzen. Plünderer und fremde Armeen blockieren ein Feld.')],
+    ['insel', 'rohstoffe', 'Rohstoffe', `<div class="legend">${Object.keys(E.RES).map(r => bild('r-' + r, E.RES[r].name, `+2 Produktion für Weltwunder der Art ${tn(E.RES[r].cat)}.`)).join('')}</div>` + pp('Ein Rohstoff vom Feld ist nach dem Einsetzen verbraucht. Hältst du ein Naturwunder, liefert es seinen Rohstoff in jedem Zug neu.')],
+    ['insel', 'orte', 'Freie Orte', pp('Händler bekommen hier Handelsmarker und eine Bündniskarte mit dauerhaftem Vorteil. Du kannst den Ort auch erobern: Dann behältst du die Karte, die anderen verlieren sie, und niemand handelt dort mehr.') + `<div class="legend">${E.TOWNS.filter((t, i, a) => a.findIndex(x => x.text === t.text) === i).map(t => bild('i-' + t.type, t.name, t.text)).join('')}</div>`],
+    ['insel', 'pluenderer', 'Plünderer', pp('Sie ziehen, wenn das Ereignis kommt, jedes Mal ein Feld in eine gewürfelte Richtung. Was sie treffen:') + ul(['<b>Marker und Händler</b> werden überrannt.', '<b>Städte</b> werden zerstört, samt Weltwunder.', '<b>Befestigte Marker</b> halten einmal stand und verlieren dabei die Befestigung.', '<b>Hauptstädte</b> bleiben stehen, verlieren aber bis zu 2 Handelsmarker.', '<b>Freie Orte, Festungen, Wasser und Felder mit Armeen</b> betreten sie nicht.'])],
+
+    ['stadt', 'gruenden', 'Eine Stadt gründen', ul(['Das Gelände darf höchstens so schwierig sein wie der Platz der Karte.', 'Sie liegt höchstens so weit von deinem Gebiet, wie die Stufe erlaubt, oder dort, wo dein Händler steht.', 'Das Feld ist frei oder trägt deinen eigenen Marker.', 'Direkt daneben liegt keine andere Stadt, kein Freier Ort und keine Festung.', `Jeder Clan hat höchstens ${E.MAX_CITIES} Städte.`])],
+    ['stadt', 'erschlossen', 'Erschlossene Städte', pp('Eine Stadt ist erschlossen, wenn auf allen Nachbarfeldern deine Marker liegen. Wasser, Nebel, Städte und Orte zählen nicht mit. Sie bringt am Markttag 1 Handelsmarker mehr, und Händler können dort starten.')],
+    ['stadt', 'wunder', 'Ein Weltwunder bauen', pp('Deine Produktion muss die Kosten erreichen, und du brauchst eine Stadt ohne Weltwunder.') + `<div class="rechn"><span>${icon('i-bau')}<b>5</b>Platz</span><i>+</i><span>${v('marker')}<b>1</b>Handelsmarker</span><i>+</i><span>${v('r-perlen')}<b>2</b>Rohstoff</span><i>=</i><span class="sum">${v('prod')}<b>8</b>Produktion</span></div>` + pp('Dazu kommen Boni aus Stufe, Clan, Bündnissen und Wundern. Der Vorteil eines Weltwunders gilt, solange du die Stadt hältst.')],
+    ['stadt', 'rotation', 'Wunder kommen und gehen', pp(`Von jeder Art liegt ein Weltwunder aus. Alle ${E.WONDER_ROUNDS} Runden bekommt jedes einen Marker und wird 1 günstiger. Mit dem 2. Marker geht es aus dem Spiel, und das nächste seiner Art rückt nach. Das letzte jeder Art bleibt liegen, bis es jemand baut.`)],
+    ['stadt', 'befestigen', 'Befestigen', pp('Ein befestigter Marker hat +1 Schutz und gibt jedem deiner Nachbarfelder ebenfalls +1. Plünderer hält er einmal auf.')],
+
+    ['kampf', 'ablauf', 'So läuft ein Kampf', `<div class="rechn"><span>${icon('i-wehr')}<b>4</b>Platz</span><i>+</i><span>${v('wuerfel')}<b>3</b>Würfel</span><i>=</i><span class="sum">${v('kampf')}<b>7</b>Angriff</span><i class="um">gegen</i><span>${v('schutz')}<b>3</b>Wald</span><i>+</i><span>${v('wuerfel')}<b>2</b>Würfel</span><i>=</i><span class="sum">${v('schutz')}<b>5</b>Schutz</span></div>` + ul(['Beide Seiten würfeln einmal und zählen ihren Wert dazu.', 'Danach darf zuerst der Angriff, dann die Verteidigung Handelsmarker von der Wehr-Karte einsetzen. Jeder zählt +1.', 'Der höhere Wert gewinnt. <b>Bei Gleichstand hält die Verteidigung.</b>', 'Nur in Neuland: Für 1 Handelsmarker darfst du einmal je Kampf neu würfeln.'])],
+    ['kampf', 'schutz', 'Schutz und Beute', `<div class="tw"><table class="rtab rk"><thead><tr><th scope="col">Ziel</th><th scope="col">Schutz</th><th scope="col">Bei einem Sieg</th></tr></thead><tbody>${[
+      ['p-barb', 'Plünderer', 'Gelände', 'Vertrieben, 1 Handelsmarker'], ['feld', 'Marker', 'Gelände, +1 befestigt, +1 je befestigtem Nachbarn', 'Das Feld gehört dir'],
+      ['stadt', 'Stadt', '2 × Gelände, +1 je befestigtem Nachbarn', 'Die Stadt gehört dir, samt Weltwunder'], ['krone', 'Hauptstadt', 'wie eine Stadt', 'Sie bleibt stehen, du erbeutest bis zu 2 Handelsmarker'],
+      ['dorf', 'Freier Ort', '8', 'Der Ort gehört dir, dazu Bündniskarte und 2 Handelsmarker'], ['p-fort', 'Festung', String(E.FORT_GUARD), 'Du besetzt sie als Stadt'], ['armee', 'Armee', `Gelände +${E.ARMY_GUARD}`, 'Sie muss zurück ins Lager'],
+    ].map(([i, n, s, b]) => `<tr><th scope="row">${v(i)}<span>${n}</span></th><td>${s}</td><td>${b}</td></tr>`).join('')}</tbody></table></div>` + pp('Festungen und Armeen gibt es nur in Neuland. Steht eine Armee auf einem eigenen Feld oder in einer eigenen Stadt, kommen ihre +2 zu deren Schutz dazu.')],
+    ['kampf', 'folgen', 'Folgen', pp('Greifst du einen Clan an, mit dem du ein Handelsabkommen hast, ist es verloren. Wurdest du angegriffen, siehst du danach, wer es war und was es dich gekostet hat. Warst du nicht dabei, bekommst du alles gesammelt, sobald du zurück bist.')],
+
+    ['runde', 'ablauf', 'Reihenfolge', ul(['Zuerst werden die Siegkarten geprüft.', 'Dann kommt genau ein Ereignis. Die Reihe beginnt nach dem letzten wieder von vorn.', 'In jeder 3. Runde altern danach die Weltwunder.'])],
+    ['runde', 'folge', 'Die Ereignisse', '<h4>Grundspiel</h4>' + ereignisse({}) + '<h4>Mit Neuland</h4>' + ereignisse({ x: true })],
+    ['runde', 'markt', 'Markttag', pp('Jeder Clan bekommt 1 Handelsmarker, dazu:') + ul(['+1 je erschlossener Stadt', '+1 je Handelsabkommen', 'den Ertrag seiner Bezirke', 'Boni aus Clan und Weltwundern'])],
+    ['runde', 'rueck', 'Plünderer kehren zurück', pp('Vertriebene Plünderer erscheinen wieder in ihrem Lager. Ein Lager, auf dem ein Marker, eine Stadt oder eine Armee steht, bleibt leer.')],
+
+    ['sieg', 'pruefen', 'Wann ein Ziel zählt', ul(['Geprüft wird nur am Ende einer Runde.', 'Ein erfülltes Ziel bleibt erfüllt, auch wenn du später etwas verlierst. Einzige Ausnahme ist „Herr der Festen“.', 'Schaffen es mehrere zugleich, gewinnt, wer mehr Siegkarten erfüllt hat, dann wer mehr Weltwunder, dann wer mehr Felder besitzt.'])],
+    ['sieg', 'laenge', 'Partielänge', pp('Vor der Partie wählst du kurz, normal oder lang. Das ändert nur, wie schwer die Ziele sind. Mit drei Clans dauert eine Partie etwa 8, 14 oder 23 Runden.')],
+    ['sieg', 'alle', 'Alle Siegkarten', pp('Je Karte genügt eines der beiden Ziele.') + `<div class="rziele">${E.VICTORY.map(V => `<section><h4>${V.name}${V.x ? '<small>nur Neuland</small>' : ''}</h4>${V.ag.map(a => { const A = E.AGENDA[a], n = [1, 2, 3].map(l => A.text(A.z[l - 1], l)); return `<div>${v(AG_ICON[a] || 'sieg')}<span>${n[0] === n[1] && n[1] === n[2] ? n[0] : n.map((x, i) => `<span><i>${E.LENGTHS[i + 1]}</i>${x}</span>`).join('')}</span></div>`; }).join('<em>oder</em>')}</section>`).join('')}</div>`],
+
+    ['neuland', 'neu', 'Was sich ändert', ul(['Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.', `Du hast sechs Fokuskarten. Die Leiste zählt ${E.SLOTS_X.join(', ')}.`, 'Jeder Clan hat auf Stufe I eine Sonderkarte.', 'Bis zu fünf Clans spielen mit.'])],
+    ['neuland', 'armeen', 'Armeen', regelKarte('wehr', pp('Wehr bewegt Armeen. Sie starten in einer deiner Städte. Betritt eine ein gegnerisches Feld, wird gekämpft.'), 'armee') + ul(['Siegt die Armee, rückt sie ein. Verliert sie, sammelt sie sich im Lager.', 'Sie gibt ihrem Feld +2 Schutz.', 'Plünderer meiden Felder mit Armeen.'])],
+    ['neuland', 'nebel', 'Nebel aufdecken', pp('Armeen und Händler lüften den Nebel immer mit ihrem letzten Schritt.') + `<div class="rechn"><span>${v('schritt')}<b>1</b>Land</span><i>›</i><span>${v('schritt')}<b>2</b>Land</span><i>›</i><span class="sum">${v('nebel')}<b>3</b>Nebel</span></div>` + pp('Wer 3 Felder weit kommt, zieht also bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen. Du bekommst 1 Handelsmarker. Vom Wasser aus geht es nicht.')],
+    ['neuland', 'festungen', 'Festungen', pp(`Sie liegen im Nebel und verteidigen sich mit ${E.FORT_GUARD}. Nimmst du eine mit einer Armee ein, wird sie zu deiner Stadt. Neben Festungen entstehen keine Städte.`)],
+    ['neuland', 'bezirke', 'Bezirke', pp('Sie kommen auf ein freies Feld direkt neben einer deiner Städte. Das Feld gehört dann dir. Du brauchst dort keinen Marker.') + distGuide([]) + pp('Am Markttag bringt ein Bezirk 1 Handelsmarker, plus 1 je passendem Nachbarfeld, höchstens 3. Jeder Clan baut jede Art nur einmal und höchstens doppelt so viele Bezirke, wie er Städte hat.')],
+    ['neuland', 'regierung', 'Regierungsformen', pp('Beim Regierungswechsel darfst du eine deiner beiden linken Karten wählen. Sie wirkt ab dann einen Platz stärker, bis du eine andere wählst. Mehr als Platz 5 geht nicht.')],
+
+    ['arten', 'formen', 'Inselformen', `<ul>${Object.values(E.FORMEN).map(f => `<li><b>${f.name}:</b> ${f.text}</li>`).join('')}</ul>` + pp('Nur auf der Inselgruppe ändern sich Regeln: Händler und Armeen fahren über Wasser, jedes Wasserfeld kostet einen Schritt, und niemand bleibt darauf stehen. Städte dürfen am anderen Ufer liegen, wenn die Weite reicht. Plünderer rudern über ein einzelnes Wasserfeld. Armeen von Haus Morgenflut ziehen hier 1 Feld weiter.')],
+    ['arten', 'gemeinsam', 'Gemeinsam gegen die Plünderer', pp('Alle Clans spielen zusammen, auch die der KI. Ihr gewinnt sofort, wenn genug Lager zerstört sind. Siegkarten und Bestenliste zählen nicht, und Clans greifen einander nicht an.') + ul(['<b>Ein Lager fällt,</b> wenn ihr seine Plünderer dort schlagt oder das leere Lager besetzt: mit einem Marker, einer Stadt oder einer Armee.', '<b>Ihr verliert,</b> wenn die Frist abläuft oder die Verwüstung ihre Grenze erreicht.', '<b>Verwüstung:</b> +1 je überranntem Feld und je Überfall auf eine Hauptstadt, +2 je zerstörter Stadt.', 'Die Plünderer ziehen gezielt auf euer nächstes Feld zu, und sie ziehen öfter.'])],
+    ['arten', 'geschichten', 'Clan-Geschichten', pp('In Runde 3, 7 und 11 beginnt dein Zug mit einem Kapitel deines Clans. Du wählst eine von zwei Antworten und siehst vorher, was sie bringt. Bei manchen entscheidet das Glück. Im letzten Kapitel kannst du einen dauerhaften Vorteil gewinnen. Online sind die Geschichten immer dabei, an einem Gerät kannst du sie abschalten.')],
+    ['arten', 'ki', 'KI-Gegner', pp('Jeden Clan kann die KI spielen: leicht, normal oder schwer. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.')],
+
+    ['online', 'countdown', 'Zug-Countdown', pp('Wer einen Tisch eröffnet, kann 2, 5 oder 10 Minuten je Zug festlegen. Läuft die Zeit ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, hast du eine Minute, und seine Uhr steht so lange.')],
+    ['online', 'platz', 'Wenn jemand geht', pp('Verlässt jemand die Partie, wartet sie mit Countdown höchstens eine Minute auf ihn. Wer den Tisch leitet, kann den Platz auch der KI geben.')],
+    ['online', 'nachricht', 'Nachricht, wenn du dran bist', pp('Eiland kann dich auf Handy oder Rechner rufen, sobald du am Zug bist oder angegriffen wurdest. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein, unter Einstellungen oder im Menü der Partie.')],
+    ['kurz', 'steuerung', 'Karte bewegen', ul(['<b>Verschieben:</b> ziehen, am Rechner auch mit W, A, S und D.', '<b>Zoomen:</b> Mausrad oder zwei Finger.', '<b>Drehen:</b> rechte Maustaste oder zwei Finger, nur in 3D.', '<b>Feld erklären:</b> mit der Maus darauf zeigen oder antippen.'])],
+
+    ...Object.entries(GLOSS).filter(([k]) => !/^ev_/.test(k)).sort((a, b) => a[1][1].localeCompare(b[1][1], 'de')).map(([k, d]) => ['begriffe', k, d[1], `<p>${d[2]}</p>`, d[0]]),
+  ];
+}
+/** Öffnet die Regeln, auf Wunsch gleich an einer Stelle: „Kapitel“ oder „Kapitel.Abschnitt“. */
+function openRegeln(ort = '') {
+  const [kap, stelle] = ort.split('.');
+  if (KAPITEL[kap]) regelKap = kap;
+  const partie = !preview && !draussen ? `Deine Partie: ${g.sturm ? 'gemeinsam gegen die Plünderer, ' : ''}${g.x ? 'mit Neuland' : 'Grundspiel'}, Länge ${E.LENGTHS[E.lenOf(g)].toLowerCase()}${g.form ? `, ${E.FORMEN[g.form].name}` : ''}.` : 'Alles zum Nachschlagen, vom ersten Zug bis zu Neuland.';
+  const teile = regelListe().map(([k, id, titel, html, ic]) => `<section class="rg${k === 'begriffe' ? ' rb' : ''}" data-kap="${k}" id="rg-${k}-${id}">${ic ? v(ic) : ''}<h3>${titel}</h3><div>${k === 'begriffe' ? html : kw(html)}</div></section>`).join('');
+  show(head('Regeln', partie, 'u-log') + `<div class="rules"><div class="rnav"><label class="rsuche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.500"/><path d="M15 15l6 6"/></svg><input id="rsuche" type="search" placeholder="Suchen" aria-label="Regeln durchsuchen" autocomplete="off"></label><nav aria-label="Kapitel">${Object.entries(KAPITEL).map(([k, [n, ic]]) => `<button data-do="kapitel:${k}">${v(ic)}<span>${n}</span></button>`).join('')}</nav></div><div class="rtext">${teile}<p class="note" id="rleer" hidden></p>${draussen ? `<button class="btn big" id="rlern" data-do="seite:lehre">${v('u-los')}Lieber ausprobieren: zur Einführung</button>` : ''}</div></div>`, 'regeln', 'wide regeln');
+  $('panel').querySelectorAll(':is(.rtab,.rev,.rziele,.legend,.rechn,.rplatz,.dgd) .kw').forEach(x => x.replaceWith(x.textContent));      // dort steht schon ein Symbol
+  zeigeKapitel(regelKap);
+  const el = stelle && $(`rg-${kap}-${stelle}`);
+  if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('hier'); }
+}
+function zeigeKapitel(k) {
+  regelKap = k; $('rsuche').value = ''; sucheRegel('');
+  $('panel').scrollTop = 0;
+  const b = $('panel').querySelector('.rnav [aria-current]'), n = b && b.parentElement; if (n) n.scrollLeft = b.offsetLeft - n.offsetLeft - 40;
+}
+/** Zeigt das gewählte Kapitel oder, bei einer Suche, alle Abschnitte mit allen Suchwörtern. */
+function sucheRegel(q) {
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean); let n = 0;
+  document.querySelectorAll('#panel .rg').forEach(s => {
+    const da = w.length ? w.every(x => s.textContent.replace(/\u00AD/g, '').toLowerCase().includes(x)) : s.dataset.kap === regelKap;
+    s.hidden = !da; if (da) n++; s.classList.remove('hier');
+  });
+  $('panel').querySelectorAll('.rnav button').forEach(b => { if (!w.length && b.dataset.do === 'kapitel:' + regelKap) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  $('rleer').hidden = !w.length; $('rleer').textContent = n ? plural(n, 'Treffer', 'Treffer') : 'Dazu steht nichts in den Regeln. Versuch es mit einem anderen Wort.';
+  if ($('rlern')) $('rlern').hidden = !!w.length || regelKap !== 'kurz';
+}
+$('panel').addEventListener('input', e => { if (e.target.id === 'rsuche') { sucheRegel(e.target.value); $('panel').scrollTop = 0; } });
+
 // ---------- Ruhmeshalle: Bestenliste und Erfolge ----------
 /* build.py setzt diese Datei in ui.js ein, sie benutzt also dessen Helfer. Gezählt wird in erfolge.js.
    Partien an diesem Gerät stehen im Browser (HALLE), Online-Partien auf dem Server (net.be.ruhm(monat, länge)). */
@@ -11828,7 +12152,7 @@ const SEITEN = {
   online() { tab = 'online'; openSetup(); },
   clans() { show(head('Die Clans', 'Tippe auf ein Bild und lies, wer dort lebt und wie der Clan spielt.', 'v-krone') + gallery(), null, 'wide'); },
   ruhm() { halle.ort = net.st === 'none' ? 'geraet' : 'online'; halle.mon = null; halle.len = 0; openHalle(); },
-  regeln() { SHEETS.rules(); },
+  regeln() { openRegeln(); }, lehre: openLehre,
   opt: openOptionen, konto: openKonto,
 };
 /** Merkt sich für diesen Tab, dass man in einer Partie oder an einem Tisch ist: Neu laden führt dann zurück und nicht ins Menü. */
@@ -11894,7 +12218,7 @@ function zeigeHaupt() {
   const klein = (s, ic, titel) => `<button class="hk" data-do="seite:${s}"${an(s)}>${v(ic)}<span>${titel}</span></button>`;
   const html = `<h1><button data-do="seite:" aria-label="Eiland, Hauptmenü">Ei<span>l</span>and</button></h1><p class="hspruch">Eine Insel, sechs Clans und viel Nebel.</p>
 <nav aria-label="Hauptmenü">${w}${lehreTop()}${gross('solo', 'v-wuerfel', 'Neue Partie', 'Gegen die KI oder reihum an einem Gerät')}${gross('online', 'v-buendnis', 'Online spielen', onlineText())}
-<div class="hklein">${neu ? '' : `<button class="hk" data-do="lehre:start">${v('u-los')}<span>Einführung</span></button>`}${klein('clans', 'v-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-log', 'Regeln')}${klein('opt', 'u-ton', 'Einstellungen')}${neu ? '' : klein('konto', 'v-armee', 'Konto')}</div></nav>
+<div class="hklein">${neu ? '' : klein('lehre', 'u-los', 'Einführung')}${klein('clans', 'v-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-log', 'Regeln')}${klein('opt', 'u-ton', 'Einstellungen')}${neu ? '' : klein('konto', 'v-armee', 'Konto')}</div></nav>
 <button class="hich" data-do="seite:konto"${an('konto')}>${me ? `<i class="hda"></i><span>Angemeldet als <b>${esc(me.name)}</b></span>` : `<i></i><span>${net.st === 'none' ? 'Du spielst ohne Konto' : net.st === 'ready' ? 'Nicht angemeldet. <b>Anmelden</b>' : 'Verbindung wird gesucht …'}</span>`}</button>`;
   document.body.classList.toggle('mitseite', !!seite);
   $('hzurueck').lastElementChild.textContent = unter ? 'Zurück' : 'Hauptmenü';
@@ -11955,7 +12279,7 @@ function beginGame(cfg, kis, tut) {
   geheRein(); if (brett3d) brett3d.buehne(false);
   g = E.newGame(cfg); EilandStat.begin(g); preview = false;
   g.players.forEach((p, i) => { p.ki = kis[i]; });
-  if (tut) g.tut = tut;
+  if (tut) { g.tut = tut; EilandLehre.richte(g); }
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
   store.set(tatenKey(), JSON.stringify({ spiel: 'hier', ids: [] }));
   gemerkt(); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
@@ -12021,7 +12345,7 @@ const DO = {
   },
   frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
-  start: startGame, lehre, meldenAn() { melden.an(); }, meldenAus() { melden.abschalten(); },
+  start: startGame, lehre, regel: openRegeln, kapitel: zeigeKapitel, meldenAn() { melden.an(); }, meldenAus() { melden.abschalten(); },
   ton: EilandTon.schalte,
   clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
   ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },

@@ -1259,7 +1259,7 @@ return {
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,
-  nearFriendly, wonderCost, wonderExit, WONDER_MARKS, nextEvent, govOptions, target, sageNow, sageApply,
+  nearFriendly, wonderCost, wonderExit, WONDER_MARKS, WONDER_ROUNDS, nextEvent, govOptions, target, sageNow, sageApply,
 };
 })();
 if (typeof module !== 'undefined') module.exports = Eiland;

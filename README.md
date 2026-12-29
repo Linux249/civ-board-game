@@ -72,7 +72,9 @@ Clan-Geschichten: Texte und Wirkungen stehen in `geschichten.js`, die Bilder in 
 
 Bilder der Clans stehen in `clans.html`, ihre Geschichten in `clans.js`. `statistik.js` schreibt den Verlauf jeder Partie als `g.stat` in den Spielstand.
 
-`einfuehrung.js` enthält Ablauf und Tipps der Einführungspartie (feste Insel, Stand in `g.tut`).
+`einfuehrung.js` enthält Ablauf und Tipps der beiden Lektionen (Grundspiel und Neuland, je eine feste Insel, Stand in `g.tut`). `ui.js` zeigt sie samt Zeigern auf der Karte.
+
+Die Regelübersicht steht in `regeln.js`: ein Abschnitt je Eintrag in `regelListe()`, Zahlen möglichst aus der Engine. Wer eine Spielregel ändert, prüft beide Dateien.
 
 Nur wenn `brett3d.js` weitere Teile von three.js braucht: in `quellen/three-teil.js` ergänzen, `npm i three@0.188.0 esbuild` in einem
 Ordner daneben und mit `npx esbuild three-teil.js --bundle --minify --format=iife --global-name=THREE` neu nach `quellen/src/three.min.js` packen.

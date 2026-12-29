@@ -740,6 +740,8 @@ function create(el, haken) {
   /** Hinter dem Hauptmenü: flacherer Blick, und die Insel dreht sich langsam. */
   function buehne(an) { if (kreist === an) return; kreist = an; nutzer = false; fit(true); }
   /** Verschiebt die Sicht aus Blickrichtung des Betrachters: x nach rechts, y nach hinten, als Anteil der Entfernung. */
+  /** Rückt ein Feld in die Mitte des Bildes. */
+  function zuFeld(k) { const h = g && g.hex[k]; if (!h) return; [soll.x, soll.z] = ORT(h); grenzen(); nutzer = true; anstoss(); }
   function schiebe(x, y) { const c = Math.cos(soll.w), s = Math.sin(soll.w), d = soll.d; soll.x += (x * c - y * s) * d; soll.z += (-x * s - y * c) * d; grenzen(); nutzer = true; anstoss(); }
   function dreh(w, n = 0) { soll.w += w; soll.n += n; grenzen(); nutzer = true; anstoss(); }
 
@@ -797,7 +799,7 @@ function create(el, haken) {
   if (window.ResizeObserver) new ResizeObserver(groesse).observe(el.parentElement); else addEventListener('resize', groesse);
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (haken.verloren) haken.verloren(); }); el.addEventListener('webglcontextrestored', () => { schatten = true; anstoss(); });
   groesse();
-  return { update, umrande, vorschau(ks) { if (!g || !(ks.length || ks.size || vorher.length || vorher.size)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
+  return { update, umrande, vorschau(ks) { if (!g || !(ks.length || ks.size || vorher.length || vorher.size)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, zuFeld, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
     get sicht() { return { ...soll }; }, get bewegt() { return laeuft.length + brocken.length; },
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };

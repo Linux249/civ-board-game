@@ -850,33 +850,102 @@ function waitText() {
 }
 function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); }
 
-// ---------- Einführungspartie ----------
+// ---------- Einführung ----------
 let coachSig = '';
-/** Begleiter über der Fokusleiste. Zeigt den Tipp zum Stand und umrandet, was man antippen soll. */
+/** Begleiter über der Fokusleiste: Tipp zum Stand, Aufgabe, Rahmen um den Knopf und Zeiger auf der Karte. */
 function renderCoach() {
-  const t = preview ? null : EilandLehre.tip(g), el = $('coach');
+  const t = preview || film || draussen ? null : EilandLehre.tip(g), el = $('coach');
   document.querySelectorAll('.aim').forEach(x => x.classList.remove('aim'));
   el.hidden = !t; $('app').classList.toggle('coached', !!t);
-  if (!t) { coachSig = ''; return; }
-  if (t.aim) { const x = document.querySelector(t.aim); if (x) x.classList.add('aim'); }
-  const done = EilandLehre.played(g), sig = JSON.stringify([t, done]);
-  if (sig === coachSig) return;
+  if (!t) { coachSig = ''; zeiger([]); return; }
+  if (t.aim) document.querySelectorAll(t.aim).forEach(x => x.classList.add('aim'));
+  const K = EilandLehre.kursVon(g), done = EilandLehre.played(g), sig = JSON.stringify([t, done, g.round, g.turn]);
+  if (sig === coachSig) { if (t.karte) handSoll = t.karte; return; }
   coachSig = sig;
-  el.innerHTML = `<div class="cpic">${clanArt(g.players[0].clan)}</div><div class="ctx"><h3>${t.title}</h3><p>${kw(t.text)}</p></div><button class="x" data-do="lehre:aus" aria-label="Einführung beenden" title="Einführung beenden">×</button>
-<div class="cft">${t.end ? '' : `<span class="cdots" role="img" aria-label="${done.length} von 5 Karten ausprobiert">${g.types.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('')}</span>`}${t.next ? '<button class="btn pri" data-do="lehre:weiter">Weiter</button>' : ''}${t.end ? '<button class="btn pri" data-do="lehre:ende">Weiterspielen</button><button class="btn" data-do="lehre:neu">Eigene Partie</button>' : ''}</div>`;
-}
-/** Einstieg für neue Spieler, oben im Startdialog, bis die Einführung einmal geschafft ist. */
-const lehreOffen = () => !net.code && (preview || g.phase === 'over') && store.get('eiland.tut') !== 'fertig';
-const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
-function lehre(a) {
-  if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
-    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + '<div class="btns"><button class="btn pri big" data-do="lehre:los">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>'); unter = true; document.body.classList.add('mitseite'); return;
+  let felder = t.felder || [], ziel = null;
+  if (t.karte) {
+    const z = kartenZiele(t.karte);
+    if (z.size) { ziel = EilandLehre.rat([...z.values()][0].bild, [...z.keys()], t.karte); felder = [{ k: ziel, l: 'Hierher' }]; }
+    else if (t.karte !== 'wissen') t.tun = `Zieh ${tn(t.karte)} auf die Insel.`;
+    if (t.karte === 'wissen') t.tun = 'Zieh Wissen irgendwo auf die Insel.';
   }
-  if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.GAME, EilandLehre.LEVELS, EilandLehre.start()); return; }
+  zeiger(felder); handZeigen(t.karte, ziel, done.length);
+  const punkte = K.karten.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('');
+  el.innerHTML = `<div class="cpic">${clanArt(g.players[0].clan)}</div><div class="ctx">${t.zug ? `<small>${t.zug}</small>` : ''}<h3>${t.title}</h3>${t.text ? `<p>${kw(t.text)}</p>` : ''}</div><button class="x" data-do="lehre:aus" aria-label="Einführung beenden" title="Einführung beenden">×</button>
+${t.tun ? `<p class="ctun">${v('u-los')}<span>${t.tun}</span></p>` : ''}<div class="cft">${t.end ? '' : `<span class="cdots" role="img" aria-label="${done.length} von ${K.karten.length} Karten ausprobiert">${punkte}</span>`}${t.back ? '<button class="btn" data-do="lehre:zurueck">Zurück</button>' : ''}${t.next ? '<button class="btn pri" data-do="lehre:weiter">Weiter</button>' : ''}${t.end ? `<button class="btn pri" data-do="lehre:ende">Weiterspielen</button>${g.x ? '<button class="btn" data-do="lehre:neu">Eigene Partie</button>' : '<button class="btn" data-do="lehre:neuland">Neuland lernen</button>'}` : ''}</div>`;
+}
+/** Zeiger auf Kartenfelder. Sie folgen der Karte, wenn man sie verschiebt oder dreht. */
+let zeigerFelder = [], zeigerLauf = 0;
+function feldOrt(k) {
+  if (!g.hex[k]) return null;
+  if (brett) return brett.lage(k);
+  const [x, y] = hx(g.hex[k]); return { x: view.x + x * view.s, y: view.y + y * view.s };
+}
+function zeiger(felder) {
+  zeigerFelder = felder.filter(f => f.k && g.hex[f.k]);
+  $('zeiger').innerHTML = zeigerFelder.map(f => `<div class="zg"><b>${f.l}</b><i></i></div>`).join('');
+  cancelAnimationFrame(zeigerLauf); zeigerLauf = 0; clearTimeout(zeigerT);
+  if (zeigerFelder.length) { zeigerNach(); zeigerT = setTimeout(freiRuecken, 250); }
+}
+let zeigerT = 0;
+/** Liegt das gezeigte Feld unter einem Knopf oder am Rand, rückt die Karte es in die Mitte. */
+function freiRuecken() {
+  if (!$('sheet').hidden || zieh || draussen || !zeigerFelder.length) return;
+  const s = $('stage').getBoundingClientRect(), verdeckt = f => {
+    const o = feldOrt(f.k); if (!o || o.x < 24 || o.y < 40 || o.x > s.width - 24 || o.y > s.height - 14) return true;
+    const e = document.elementFromPoint(s.left + o.x, s.top + o.y); return !(e && (e === $('brett') || e.closest('#map')));
+  };
+  if (!verdeckt(zeigerFelder[0])) return;
+  if (brett) brett.zuFeld(zeigerFelder[0].k);
+  else { const o = feldOrt(zeigerFelder[0].k); view.x += s.width / 2 - o.x; view.y += s.height / 2 - o.y; view.user = true; applyView(); }
+}
+function zeigerNach() {
+  zeigerLauf = requestAnimationFrame(zeigerNach);
+  const w = $('stage').clientWidth, h = $('stage').clientHeight;
+  zeigerFelder.forEach((f, i) => {
+    const o = feldOrt(f.k), el = $('zeiger').children[i]; if (!o || !el) return;
+    const da = o.x > 0 && o.x < w && o.y > 0 && o.y < h, t = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px)`;
+    if (el.style.transform !== t) el.style.transform = t;
+    el.hidden = !da;
+  });
+}
+/** Eine Hand macht das Ziehen vor, in den ersten beiden Zügen einer Lektion. */
+let handSoll = null, handLauf = null;
+function handZeigen(karte, ziel, zuege) {
+  if (handLauf) { handLauf.onfinish = null; handLauf.cancel(); handLauf = null; }
+  handSoll = karte && zuege < 2 && !calm() ? karte : null; $('hand').hidden = true;
+  const einmal = () => {
+    const el = handSoll && $('row').querySelector(`[data-t="${handSoll}"]`); if (!el || handSoll !== karte || !$('hand').animate) return;
+    const a = el.getBoundingClientRect(), s = $('stage').getBoundingClientRect(), o = (ziel && feldOrt(ziel)) || { x: s.width / 2, y: s.height / 2 };
+    const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = s.left + o.x, y1 = s.top + o.y, an = (x, y, z) => `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) scale(${z})`;
+    $('hand').hidden = false;
+    handLauf = $('hand').animate([{ transform: an(x0, y0, 1.15), opacity: 0 }, { transform: an(x0, y0, 1), opacity: 1, offset: .16 }, { transform: an(x0, y0, .9), opacity: 1, offset: .26, easing: 'cubic-bezier(.5,0,.3,1)' }, { transform: an(x1, y1, .9), opacity: 1, offset: .74 }, { transform: an(x1, y1, 1.1), opacity: 1, offset: .84 }, { transform: an(x1, y1, 1.1), opacity: 0 }], { duration: 2800, delay: 500, fill: 'backwards' });
+    handLauf.onfinish = einmal;
+  };
+  if (handSoll) requestAnimationFrame(einmal);
+}
+/** Kurzer Rat von Eskil in einem Dialog der Einführung. */
+const eskil = text => (g.tut ? `<p class="eskil"><span class="cpic">${clanArt('hainbund')}</span><span>${text}</span></p>` : '');
+const kursDa = k => store.get(EilandLehre.KURSE[k].fertig) === 'fertig';
+/** Einstieg für neue Spieler, oben im Startdialog, bis die Einführung einmal geschafft ist. */
+const lehreOffen = () => !net.code && (preview || g.phase === 'over') && !kursDa('basis');
+const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
+/** Menüseite mit beiden Lektionen. */
+function openLehre() {
+  const karte = (k, n) => { const K = EilandLehre.KURSE[k]; return `<button class="kurs" data-do="lehre:start.${k}"><span class="kb">${k === 'basis' ? `<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#a-kultur"/></svg>` : `<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#a-wehr"/></svg>`}<em>${n}</em></span><span class="kt"><b>${K.titel}</b><span>${K.kurz}</span><span class="kk">${K.karten.map(t => `<i>${v('i-' + t)}</i>`).join('')}${kursDa(k) ? `<strong>${icon('u-ok', 'u-ok')}Geschafft</strong>` : ''}</span></span></button>`; };
+  show(head('Einführung', 'Du spielst echte Züge gegen eine leichte KI, und Eskil erklärt dir jeden davon.', 'u-los') + `<div class="kurse">${karte('basis', 1)}${karte('neuland', 2)}</div><div class="btns" style="margin-top:14px"><button class="btn big" data-do="seite:regeln">${v('u-log')}Lieber die Regeln lesen</button></div>`, 'lehre');
+}
+function lehre(arg) {
+  const [a, kurs = 'basis'] = arg.split('.');
+  if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
+    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + `<div class="btns"><button class="btn pri big" data-do="lehre:los.${kurs}">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>`); unter = true; document.body.classList.add('mitseite'); return;
+  }
+  if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.KURSE[kurs].game, EilandLehre.LEVELS, EilandLehre.start(kurs)); return; }
   if (!g.tut) return;
-  if (a === 'weiter') g.tut.step++;
+  if (a === 'weiter' || a === 'zurueck') EilandLehre.weiter(g, a === 'weiter' ? 1 : -1);
   else {
-    if (a !== 'aus') store.set('eiland.tut', 'fertig');
+    if (a !== 'aus') store.set(EilandLehre.kursVon(g).fertig, 'fertig');
+    if (a === 'neuland') return lehre('los.neuland');
     delete g.tut; undo = null;
     if (a === 'aus') toast('Du spielst ohne Begleiter weiter.');
   }
@@ -1105,7 +1174,7 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
@@ -1127,7 +1196,7 @@ function openDistrict(k) {
     const D = E.DISTRICTS[d], ok = free.includes(d);
     return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Nachbarfeld ${D.adj}</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
   }).join('');
-  show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + `<div class="stack">${cards}</div>`);
+  show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + eskil('Nimm den obersten. Er bringt an diesem Platz am meisten.') + `<div class="stack">${cards}</div>`);
 }
 function openAttack(k) {
   spot = k;
@@ -1171,7 +1240,7 @@ const die = (n, roll) => {
 };
 let lastDice = { a: '', d: '' };
 function openCombat(c, final) {
-  const att = final ? c.att : E.cur(g).id, h = g.hex[c.k];
+  const r = g.res, att = final ? c.att : E.cur(g).id, h = g.hex[c.k];
   const dName = c.kind === 'barb' ? 'Plünderer' : c.kind === 'fort' ? 'Festung' : c.kind === 'town' ? E.TOWNS[g.towns[h.town].def].name : pname(c.def);
   const dCol = c.kind === 'barb' ? '#2a1416' : c.def != null ? col(c.def) : '#a6b3b9', dInk = c.kind === 'barb' ? '#eef4ef' : c.def != null ? clan(c.def).ink : '#081c23';
   const dEm = c.kind === 'barb' ? '#p-barb' : c.kind === 'fort' ? '#v-fest' : c.kind === 'town' && c.def == null ? '#v-dorf' : `#c-${g.players[c.def].clan}`;
@@ -1185,7 +1254,7 @@ function openCombat(c, final) {
   const mich = final && (g.taten || []).find(t => t.id === c.id && betrachter().includes(t.an));
   if (final) foot = `${mich ? `<p class="verdict">${esc(EilandTische.tatSatz(mich, tatVon(mich)))}.</p>${tatFolgen(mich) ? `<p style="text-align:center">${esc(tatFolgen(mich))}</p>` : ''}` : `<p class="verdict">${esc(c.text)}</p>`}<button class="btn pri big" data-do="next">Weiter</button>`;
   else if (!mine()) foot = `<p>${pname(c.stage === 'att' ? att : c.def)} entscheidet, ob noch Handelsmarker fließen. Bei Gleichstand hält die Verteidigung.</p>`;
-  else if (c.stage === 'att') foot = `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>` + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
+  else if (c.stage === 'att') foot = (eskil(lead ? `Du liegst mit ${aT} zu ${dT} vorn. Greif an.` : E.cur(g).tok.wehr ? `Dir fehlen ${dT - aT + 1}. Jeder Handelsmarker auf Wehr zählt +1.` : `Mit ${aT} zu ${dT} reicht es diesmal nicht. ${armyMode(r) ? 'Die Armee sammelt sich im Lager.' : 'Das kostet dich nur den Angriff.'}`) || `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>`) + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
   else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
   show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat');
 }
@@ -1433,34 +1502,7 @@ const SHEETS = {
       + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">Platz von ${pname(a)} übernehmen</button>` : '')
       + (net.code ? `<button class="btn big" data-do="leave">Zur Spieleliste</button>${seatedHere() && g.phase !== 'over' ? '<button class="btn red big" data-do="askQuit">Partie aufgeben</button>' : ''}` : '<button class="btn big" data-do="sheet:setup">Neue Partie</button>') + '</div>');
   },
-  rules() {
-    show(head('Regeln', 'Grundspiel für 2 bis 4 Clans, mit der Erweiterung Neuland für 2 bis 5.') + `<div class="rules">
-<h3>Symbole</h3><div class="legend">${Object.values(GLOSS).map(d => `<div>${v(d[0])}<span><b>${d[1]}</b>${d[2]}</span></div>`).join('')}</div>
-<h3>Ziel</h3><p>Es liegen drei Siegkarten mit je zwei Zielen aus. Wer am Ende einer Runde auf jeder Karte ein Ziel erfüllt hat, gewinnt. Ein erfülltes Ziel bleibt erfüllt.</p><p>Vor der Partie wählst du ihre Länge: kurz, normal oder lang. Sie ändert nur, wie schwer die Ziele sind, zum Beispiel 4, 5 oder 7 Städte. Mit drei Clans dauert eine Partie etwa 8, 14 oder 23 Runden.</p>
-<h3>Inselformen</h3><p>Vor der Partie wählst du die Insel. Die Regeln bleiben gleich, mit einer Ausnahme.</p><ul>${Object.values(E.FORMEN).map(f => `<li><b>${f.name}:</b> ${f.text}</li>`).join('')}</ul><p>Auf der Inselgruppe zählt jedes Wasserfeld als ein Schritt. Niemand bleibt auf dem Wasser stehen, und von dort lüftet niemand den Nebel. Neue Städte dürfen am anderen Ufer liegen, wenn die Reichweite genügt. Plünderer rudern über ein einzelnes Wasserfeld. Weil hier alle Boote haben, ziehen Armeen von Haus Morgenflut 1 Feld weiter.</p>
-<h3>Gemeinsam gegen die Plünderer</h3><p>In diesem Szenario spielen alle Clans zusammen, auch die der KI. Ihr gewinnt sofort, wenn genug Lager zerstört sind. Ein Lager fällt, wenn ihr seine Plünderer dort schlagt oder es nach ihrer Vertreibung besetzt: mit einer Armee, einem Marker oder einer Stadt.</p><p>Ihr verliert, wenn die Frist abläuft oder die Verwüstung ihre Grenze erreicht. Sie steigt um 1 je überranntem Feld und je Überfall auf eine Hauptstadt und um 2 je zerstörter Stadt. Plünderer ziehen hier gezielt auf euer nächstes Feld zu, und sie ziehen öfter. Clans greifen einander nicht an. Siegkarten und Bestenliste zählen nicht. Die Partielänge bestimmt, wie viele Lager fallen müssen und wie viel Zeit ihr habt.</p>
-<h3>KI-Gegner</h3><p>Jeder Clan kann von der KI gespielt werden: leicht, normal oder schwer. An einem Online-Tisch setzt sie, wer den Tisch leitet; dort kann sie auch für jemanden weiterspielen, der die Partie verlassen hat. Sie hält sich an dieselben Regeln, kennt keine Würfel im Voraus und schaut nicht in den Nebel.</p>
-<h3>Clan-Geschichten</h3><p>Ab Runde 3, 7 und 11 beginnt der Zug jedes Clans mit einem Kapitel seiner eigenen Geschichte. Du wählst eine von zwei Antworten; was sie bringt, steht dabei. Bei manchen entscheidet das Glück, dann siehst du beide Ausgänge mit ihrer Chance. Deine Wahl bestimmt, wie es weitergeht. Im letzten Kapitel lässt sich ein dauerhafter Vorteil gewinnen. Kann eine Wirkung nicht eintreten, gibt es dafür 1 Handelsmarker. An Online-Tischen sind die Geschichten immer dabei, an einem Gerät kannst du sie vor der Partie abschalten.</p>
-<h3>Zug-Countdown</h3><p>Wer einen Online-Tisch eröffnet, kann einen Countdown einschalten: 2, 5 oder 10 Minuten je Zug. Läuft er ab, spielt die KI den Zug zu Ende, und beim nächsten bist du wieder selbst dran. Musst du im Zug eines anderen antworten, etwa bei einem Angriff, hast du eine Minute, und seine Uhr steht so lange. Gibt jemand seinen Platz auf, wartet die Partie höchstens eine Minute auf ihn.</p>
-<h3>Nachricht, wenn du dran bist</h3><p>An Online-Tischen kann dich Eiland auf dem Handy oder Rechner rufen, sobald du am Zug bist oder im Zug eines anderen antworten musst. Auch wenn dich ein Clan angegriffen hat oder Plünderer eine Stadt von dir zerstört haben, meldet es sich. So läuft eine Partie auch über Tage. Du schaltest das auf jedem Gerät einzeln ein und wieder aus, unter deinem Namen in der Spieleliste oder im Menü.</p>
-<h3>Dein Zug</h3><p>Spiele eine deiner Fokuskarten: Zieh sie auf die Insel und lass sie los, am besten gleich auf einem leuchtenden Feld. Antippen zeigt vorher, was sie kann. Ihr Platz bestimmt die Stärke und das Gelände, das sie erreicht: 1 Weide, 2 Felder, 3 Wald, 4 Hügel, 5 Gebirge. Danach wandert die Karte ganz nach links und die übrigen rücken nach rechts.</p>
-<h3>Die fünf Karten</h3><ul><li><b>Kultur</b> legt Marker neben deine Städte und Marker und vergrößert so dein Gebiet. Ab Stufe III gilt jedes Gelände als 1 Stufe leichter.</li><li><b>Wissen</b> rückt auf der Wissensscheibe vor und hebt Karten auf höhere Stufen.</li><li><b>Handel</b> schickt Händler zu Freien Orten und fremden Städten.</li><li><b>Handwerk</b> gründet Städte oder baut Weltwunder.</li><li><b>Wehr</b> greift an oder befestigt eigene Marker.</li></ul>
-<h3>Handelsmarker</h3><p>Sie liegen auf Fokuskarten, höchstens drei je Karte. Spielst du die Karte, darfst du sie abgeben: jeder zählt +1 für diese Karte.</p>
-<h3>Wissensscheibe</h3><p>Auf den Feldern 3, 6 und 9 steigt eine Karte deiner Wahl auf Stufe II, auf 12, 15 und 18 auf Stufe III, auf 21 und 24 auf Stufe IV. Nach Feld 24 geht es bei Feld 16 weiter.</p>
-<h3>Städte und Weltwunder</h3><p>Eine Stadt darf nie neben einer anderen Stadt oder einem Freien Ort stehen. Sie gilt als erschlossen, wenn auf allen Nachbarfeldern eigene Marker liegen. Händler starten in der Hauptstadt oder in erschlossenen Städten. Für ein Weltwunder brauchst du Produktion in Höhe der Kosten: Platz der Karte, +1 je Handelsmarker, +2 je passendem Rohstoff. Naturwunder liefern ihren Rohstoff in jedem Zug neu.</p><p>Je Art liegt ein Weltwunder aus. Alle 3 Runden erhält jedes einen Marker und wird 1 günstiger. Mit dem 2. Marker geht es aus dem Spiel, und das nächste seiner Art rückt ohne Marker nach. Nur das letzte jeder Art bleibt liegen, bis es jemand baut.</p>
-<h3>Kampf</h3><p>Beide Seiten würfeln. Du zählst deinen Kampfwert dazu, die Verteidigung ihren Schutz: Plünderer das Gelände, Marker das Gelände plus Befestigungen, Städte das doppelte Gelände, Freie Orte 8. Bei Gleichstand hält die Verteidigung. Hauptstädte fallen nie, ein Sieg erbeutet bis zu 2 Handelsmarker. Wer einen Mitspieler angreift, verliert das Handelsabkommen mit ihm.</p>
-<h3>Angriffe auf dich</h3><p>Greift dich jemand an, siehst du danach, wer es war und was du verloren hast. Warst du nicht dabei, bekommst du alles gesammelt, sobald du zurück bist oder dein Zug beginnt. Das gilt auch für Plünderer.</p>
-<h3>Rundenende</h3><p>Nach dem letzten Spieler folgt reihum ein Ereignis: Plünderer ziehen, Markttag, Plünderer ziehen, Plünderer kehren zurück. Plünderer ziehen ein Feld in eine gewürfelte Richtung. Sie vertreiben Händler, überrennen unbefestigte Marker und zerstören Städte. Befestigte Marker und Hauptstädte halten stand. Am Markttag erhält jeder 1 Handelsmarker plus 1 je erschlossener Stadt und je Handelsabkommen.</p>
-<h3>Erweiterung Neuland</h3><ul>
-<li><b>Sieg:</b> Fünf Siegkarten liegen aus, vier davon brauchst du. „Herr der Festen“ zählt nur, solange du das Ziel hältst.</li>
-<li><b>Sechs Karten:</b> Die Leiste hat die Plätze 1, 1, 2, 3, 4, 5. Neu ist <b>Landbau</b>: Bezirke anlegen oder Marker befestigen. Jeder Clan hat auf Stufe I eine Sonderkarte.</li>
-<li><b>Armeen:</b> Wehr bewegt Armeen statt aus der Ferne anzugreifen. Eine Armee zieht so viele Felder, wie der Platz zeigt, und startet in einer deiner Städte. Betritt sie ein gegnerisches Feld, wird gekämpft. Siegt sie, rückt sie ein; verliert sie, sammelt sie sich im Lager. Eine Armee gibt ihrem Feld +2 Schutz, und Plünderer meiden sie. Im Kampf darfst du für 1 Handelsmarker einmal neu würfeln.</li>
-<li><b>Nebel:</b> Der Rand der Insel liegt im Nebel. Armeen und Händler können ihn lüften. Das kostet einen Schritt und ist immer der letzte: Wer 3 Felder weit kommt, zieht bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen und bringt 1 Handelsmarker. Vom Wasser aus geht es nicht.</li>
-<li><b>Festungen:</b> Sie liegen im Neuland und verteidigen sich mit 6. Wer eine einnimmt, besetzt sie als Stadt. Neben Festungen entstehen keine Städte, auf ihnen keine Marker.</li>
-<li><b>Bezirke:</b> Sie kommen auf freie Felder direkt neben eigene Städte, nicht neben Marker. Das Feld gehört dann dir. Jeder Clan baut jede Art nur einmal, insgesamt höchstens doppelt so viele wie Städte. Am Markttag bringt jeder 1 Handelsmarker auf seine Fokuskarte, plus 1 je passendem Nachbarfeld, höchstens 3.</li>
-<li><b>Regierungsformen:</b> Beim Regierungswechsel darfst du die Regierungsform einer deiner beiden linken Karten ausrufen. Diese Karte wirkt fortan einen Platz stärker.</li>
-<li><b>Ereignisse:</b> Plünderer ziehen, Markttag, Plünderer kehren zurück, Regierungswechsel, Plünderer ziehen, Markttag.</li></ul></div>`);
-  },
+  rules() { openRegeln(); },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
   melden() { melden.dialog(); },
   setup() { if (net.code && net.live) return tableOps.leave(); zuSeite('solo'); },
@@ -1792,6 +1834,7 @@ async function settle() {
   clearTimeout(net.timer);
   for (let i = 0; i < 20 && (net.writing || net.dirty); i++) { if (!net.writing) await flush(); else await new Promise(r => setTimeout(r, 100)); clearTimeout(net.timer); }
 }
+/*REGELN*/
 /*HALLE*/
 /*MELDEN*/
 /*MENUE*/
@@ -1807,7 +1850,7 @@ function beginGame(cfg, kis, tut) {
   geheRein(); if (brett3d) brett3d.buehne(false);
   g = E.newGame(cfg); EilandStat.begin(g); preview = false;
   g.players.forEach((p, i) => { p.ki = kis[i]; });
-  if (tut) g.tut = tut;
+  if (tut) { g.tut = tut; EilandLehre.richte(g); }
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
   store.set(tatenKey(), JSON.stringify({ spiel: 'hier', ids: [] }));
   gemerkt(); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
@@ -1873,7 +1916,7 @@ const DO = {
   },
   frist(s) { syncSetup(); setup.frist = +s; $('newbox').innerHTML = newTableHtml(); },
   count(n) { syncSetup(); setup.n = +n; dedupe(); openSetup(); },
-  start: startGame, lehre, meldenAn() { melden.an(); }, meldenAus() { melden.abschalten(); },
+  start: startGame, lehre, regel: openRegeln, kapitel: zeigeKapitel, meldenAn() { melden.an(); }, meldenAus() { melden.abschalten(); },
   ton: EilandTon.schalte,
   clan(a) { const [i, k] = a.split('.'); chooseClan(+i, k); },
   ki(a) { const [i, n] = a.split('.').map(Number); syncSetup(); setup.p[i].ki = n; const y = $('panel').scrollTop; openSetup(); $('panel').scrollTop = y; },
