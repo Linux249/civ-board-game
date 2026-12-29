@@ -180,7 +180,7 @@ function cleanMeta(m) {
     const seat = { uid: s.uid.slice(0, 80), name: str(s.name, 18).trim() || E.CLANS[clan].name, clan }, ki = s.uid === T.KI ? int(s.ki, 1, 3, 2) : 0;
     return ki ? Object.assign(seat, { ki }) : seat;
   });
-  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, ruhm: EilandRuhm.ergebnis(m.ruhm),
+  return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, dran: int(m.dran, 0, n - 1, null), ruhm: EilandRuhm.ergebnis(m.ruhm),
     ...(T.FORMEN.includes(m.form) && m.form !== 'insel' ? { form: m.form } : {}), ...(m.sturm === true ? { sturm: true } : {}), len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 function cleanState(s) {
@@ -209,8 +209,7 @@ async function claudeBackend() {
     get me() { return me; }, get uid() { return me && me.id; },
     async login(name) { me = { id: String(uid), name: T.cleanName(name) }; keep.set('eiland.name', me.name); },
     async logout() {
-      const own = T.ownTable(await metas(), me.id);
-      if (own) throw { code: 'partie', message: 'Verlasse zuerst deine Partie, dann kannst du dich abmelden.' };
+      if (T.ownTables(await metas(), me.id).length) throw { code: 'partie', message: 'Verlasse zuerst deine Partien, dann kannst du dich abmelden.' };
       me = null; keep.set('eiland.name', null);
     },
     list(cb, err) {
@@ -342,7 +341,16 @@ async function serverBackend() {
       drin(r);
     },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
-    list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },
+    /** Der Server schickt allen dieselbe Liste und kappt sie bei LIST Tischen. Erst dann können eigene fehlen und werden dazugeholt. */
+    list(cb) {
+      let nr = 0;
+      const aus = stream('/stream', async d => {
+        const n = ++nr, l = Array.isArray(d.tables) ? d.tables : [];
+        if (me && l.length >= T.LIST) try { for (const m of (await req('GET', '/me')).tables) if (!l.some(x => x.code === m.code)) l.push(m); } catch (_) {}
+        if (n === nr) cb(l);
+      });
+      return () => { nr = -1; aus(); };
+    },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm(mon, len) { return req('GET', `/ruhm/${mon || 'alle'}/${len || 0}`); },
     // Push-Nachrichten (melden.js); null, wenn der Server keine schickt

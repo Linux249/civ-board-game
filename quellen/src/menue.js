@@ -48,15 +48,21 @@ function weiter() {
   geheRein(); lastSig = null; render(); fit(); pending();
 }
 
-/** Karten zum Weiterspielen: der eigene Tisch und die Partie an diesem Gerät. */
+/** Die anderen am Tisch, damit sich mehrere Partien auseinanderhalten lassen. */
+function mitWem(t) {
+  const l = t.seats.filter(s => s && s.uid !== N.FREI && s.uid !== net.be.uid).map(s => esc(s.name) + (s.ki ? ' (KI)' : ''));
+  return l.length ? `${t.sturm ? 'mit' : 'gegen'} ${l.length > 2 ? `${l[0]} und ${l.length - 1} weitere` : l.join(' und ')}` : 'gerade ohne Mitspieler';
+}
+/** Karten zum Weiterspielen: die eigenen Tische, wartende zuerst, und die Partie an diesem Gerät. Ab dem dritten Tisch führt ein Knopf zur ganzen Liste. */
 function weiterHtml() {
-  const karte = (act, k, titel, text) => `<button class="hweiter" data-do="${act}" style="--c:${E.CLANS[k].color}">${clanArt(k)}<span><b>${titel}</b><small>${text}</small></span>${v('u-los')}</button>`;
-  const t = net.code && net.meta && net.meta.status !== 'over' ? net.meta : ownTable();
+  const karte = (act, k, titel, text, dran) => `<button class="hweiter${dran ? ' dran' : ''}" data-do="${act}" style="--c:${E.CLANS[k].color}">${clanArt(k)}<span><b>${titel}</b><small>${text}</small></span>${v('u-los')}</button>`;
+  const hier = net.code && net.meta && net.meta.status !== 'over' ? net.meta : null, tische = [...(hier ? [hier] : []), ...andere()], rest = tische.splice(2);
   let o = '';
-  if (t && net.be) {
-    const s = t.seats.find(x => x && x.uid === net.be.uid), dran = t.uhr && t.seats[t.uhr.wer] === s;
-    o += karte(net.code ? 'seite:online' : 'watch:' + t.code, (s || t.seats.find(Boolean) || { clan: 'morgenflut' }).clan, t.status === 'lobby' ? 'Zum Tisch' : 'Weiterspielen', t.status === 'lobby' ? `Tisch ${t.code} wartet auf den Start` : `Online, Tisch ${t.code}, Runde ${t.round || 1}${dran ? '. Du bist dran' : ''}`);
+  for (const t of tische) {
+    const s = t.seats.find(x => x && x.uid === net.be.uid), lobby = t.status === 'lobby', da = wartet(t);
+    o += karte(t === hier ? 'seite:online' : 'watch:' + t.code, (s || t.seats.find(Boolean) || { clan: 'morgenflut' }).clan, lobby ? 'Zum Tisch' : da ? dranText(t) : 'Weiterspielen', lobby ? `Tisch ${t.code} wartet auf den Start` : `Tisch ${t.code}, Runde ${t.round || 1}, ${mitWem(t)}${da ? '' : '. ' + esc(dranText(t))}`, da);
   }
+  if (rest.length) { const n = rest.filter(wartet).length; o += `<button class="hmehr" data-do="${net.code ? 'leave' : 'seite:online'}">${v('u-leute')}<span>${plural(rest.length, 'weitere Partie', 'weitere Partien')}${n ? `, <b>${n === 1 ? '1 wartet' : n + ' warten'} auf dich</b>` : ''}</span></button>`; }
   if (lokal()) { const p = g.players.find(x => !kiOf(x.id)); o += karte('weiter', p.clan, g.tut ? 'Einführung fortsetzen' : 'Weiterspielen', `${g.sturm ? 'Gemeinsam' : 'An diesem Gerät'}, ${E.CLANS[p.clan].name}, Runde ${g.round}`); }
   return o;
 }

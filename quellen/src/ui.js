@@ -18,11 +18,16 @@ const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
 const N = EilandNet;
-const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null, ankunft: null, fremd: null, ki: 0, versatz: 0, springt: false, warte: 0 };
+const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null, ankunft: null, fremd: null, ki: 0, versatz: 0, springt: false, warte: 0, wartend: null };
 let tab = 'local';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
   set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (_) {} },
+};
+/** Gilt nur für diesen Tab, denn in jedem kann eine andere Partie offen sein. */
+const tabStore = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (_) {} },
 };
 const seatOf = pid => (net.meta && net.meta.seats[pid]) || null;
 /** Stufe des KI-Gegners auf diesem Platz, 0 für Menschen. Online steht sie am Tisch, sonst im Spielstand. */
@@ -949,6 +954,7 @@ function renderDock() {
   if (einheiten) acts = `<span class="ehn" role="group" aria-label="Einheit wählen">${einheiten}</span>` + acts;
   if (canUndo()) acts = `<button class="btn zur${g.phase === 'confirm' ? '' : ' kurz'}" data-do="undo" aria-label="Zug zurücknehmen" title="Zug zurücknehmen">${v('u-undo')}<span>Zurücknehmen</span></button>` + acts;
   if (achtung) A('u-info', achtung, 'achtung');
+  if (!my && net.live) { const t = andere().find(wartet); if (t) B('u-leute', `Tisch ${t.code}: ${dranText(t)}`, 'watch:' + t.code, 'pri'); }      // die Wartezeit für eine andere Partie nutzen
   $('prompt').innerHTML = `<div class="wer"><button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button>${karte ? `<button class="mit" data-do="card:${karte}" title="Karte ansehen">${v('i-' + karte)}${tn(karte)}${stufe(me.lvl[karte])}</button>` : ''}</div><div class="say">${was ? `<p class="was">${was}</p>` : ''}${extra}${angaben ? `<div class="ans">${angaben}</div>` : ''}</div>`;
   $('acts').innerHTML = acts;
   if (zieh) { if (ziehbar()) ziehZeigen(); else ziehEnde(false); }
@@ -1148,18 +1154,20 @@ function betrachter() {
   const l = g.players.map(p => p.id).filter(isMine);
   return net.code || l.length < 2 ? l : l.filter(p => p === E.actor(g));
 }
+/** Online liegt je Partie ein Eintrag in einer Liste, der zuletzt gebrauchte vorn. */
+const MERKEN = 20;
+function alleGelesen() { let l = null; try { l = JSON.parse(store.get(tatenKey())); } catch (_) {} return (Array.isArray(l) ? l : [l]).filter(o => o && Array.isArray(o.ids)); }
 /** Gelesenes: { spiel, ids }. Ohne Eintrag gilt alles vor der letzten Runde als bekannt, etwa für jemanden, der einen Platz übernimmt. */
 function gelesen() {
-  const spiel = net.code ? `${net.code}.${net.be.uid}` : 'hier'; let o = null;
-  try { o = JSON.parse(store.get(tatenKey())); } catch (_) {}
-  if (o && o.spiel === spiel && Array.isArray(o.ids)) return o;
-  return { spiel, ids: (g.taten || []).filter(t => t.r < g.round - 1).map(t => t.id) };
+  const spiel = net.code ? `${net.code}.${net.be.uid}` : 'hier', o = alleGelesen().find(x => x.spiel === spiel);
+  return o || { spiel, ids: (g.taten || []).filter(t => t.r < g.round - 1).map(t => t.id) };
 }
 const neueTaten = () => { const alle = g.taten || []; if (!alle.length) return []; const b = betrachter(), ids = gelesen().ids; return alle.filter(t => b.includes(t.an) && !ids.includes(t.id)); };
 function merkeTaten(l) {
   if (!l.length) return;
   const o = gelesen(), da = (g.taten || []).map(t => t.id);
-  store.set(tatenKey(), JSON.stringify({ spiel: o.spiel, ids: [...new Set([...o.ids, ...l.map(t => t.id)])].filter(i => da.includes(i)) }));
+  const neu = { spiel: o.spiel, ids: [...new Set([...o.ids, ...l.map(t => t.id)])].filter(i => da.includes(i)) };
+  store.set(tatenKey(), JSON.stringify(net.code ? [neu, ...alleGelesen().filter(x => x.spiel !== o.spiel)].slice(0, MERKEN) : neu));
 }
 const tatVon = t => (t.von == null ? null : g.players[t.von].name);
 /** Was die Tat gekostet hat, als ganze Sätze. */
@@ -1632,7 +1640,7 @@ const SHEETS = {
     show(head('Menü', '', 'u-menu') + online + `<div class="btns mliste"><button class="btn pri big" data-do="haupt">${icon('u-haus')}<span>Zum Hauptmenü<small>Du kannst später weiterspielen</small></span></button>${abbrechbar() ? '<button class="btn red big" data-do="askQuit">' + icon('u-fahne') + '<span>Partie abbrechen<small>Endgültig aufhören</small></span></button>' : ''}<button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik</button><button class="btn big" data-do="sheet:ruhm">${icon('u-pokal')}Ruhmeshalle</button><button class="btn big" data-do="sheet:rules">${icon('u-buch')}Regeln lesen</button><button class="btn big" data-do="sheet:ton">${icon('u-ton')}Töne und Musik</button>${melden.moeglich() ? '<button class="btn big" data-do="sheet:melden">' + icon('u-glocke') + 'Nachricht, wenn du dran bist</button>' : ''}<button class="btn big" data-do="fitclose">${icon('u-fit')}Ganze Insel zeigen</button>`
       + (host && g.phase !== 'over' ? net.meta.seats.map((s, i) => (s && s.uid === N.FREI ? `<button class="btn big" data-do="kiPlatz:${i}.2">${icon('u-ki')}KI für ${pname(i)} einsetzen</button>` : s && s.ki ? `<button class="btn big" data-do="kiPlatz:${i}.0">${icon('u-ki')}KI von ${pname(i)} abziehen</button>` : '')).join('') : '')
       + (host && g.phase !== 'over' && !isMine(a) && !kiOf(a) ? `<button class="btn big" data-do="takeover">${icon('u-person')}Platz von ${pname(a)} übernehmen</button>` : '')
-      + (net.code ? `<button class="btn big" data-do="leave">${icon('u-log')}Zur Spieleliste</button>` : '<button class="btn big" data-do="sheet:setup">' + icon('u-wuerfel') + 'Neue Partie</button>') + '</div>');
+      + (net.code ? `<button class="btn big" data-do="leave">${icon('u-log')}<span>Zur Spieleliste${andereText()}</span></button>` : '<button class="btn big" data-do="sheet:setup">' + icon('u-wuerfel') + 'Neue Partie</button>') + '</div>');
   },
   rules() { openRegeln(); },
   ton() { show(head('Töne und Musik', '', 'u-ton') + EilandTon.dialog()); EilandTon.zeige(); },
@@ -1717,22 +1725,43 @@ ${block('regeln', `<h3>Wie lang soll es dauern?</h3>${lenSeg()}<h3>Was gehört d
 
 // ---------- Online: Tische ----------
 const seatedHere = () => !!(net.meta && net.be && net.be.uid && net.meta.seats.some(s => s && s.uid === net.be.uid));
-/** Der eine Tisch, an dem ich gerade sitze. */
-const ownTable = () => (net.be && net.tables ? EilandTische.ownTable(net.tables, net.be.uid) : null);
+/** Wartet diese Partie auf mich? Auch dann, wenn die KI dran ist und außer mir niemand da ist, dessen Gerät für sie rechnet, oder wenn ich als Tischleitung einen leeren Platz besetzen muss. */
+function wartet(t) {
+  const s = t.status === 'play' && t.dran != null ? t.seats[t.dran] : null, ich = net.be && net.be.uid;
+  if (!s || !ich) return false;
+  return s.uid === ich || (s.ki ? t.seats.every(x => !x || x.ki || x.uid === N.FREI || x.uid === ich) : s.uid === N.FREI && t.host === ich);
+}
+/** Wer in dieser Partie dran ist, als Text ohne HTML. */
+function dranText(t) {
+  const s = t.dran != null ? t.seats[t.dran] : null;
+  return !s ? '' : s.uid === (net.be && net.be.uid) ? 'Du bist dran' : wartet(t) ? 'Wartet auf dich' : s.ki ? 'Die KI ist dran' : s.uid === N.FREI ? 'Ein freier Platz ist dran' : `${s.name} ist dran`;
+}
+/** Alle Tische, an denen ich gerade sitze, zuerst die, die auf mich warten. */
+const ownTables = () => (net.be && net.tables ? EilandTische.ownTables(net.tables, net.be.uid).sort((a, b) => wartet(b) - wartet(a) || b.at - a.at) : []);
+const seatIn = t => t.seats.some(s => s && s.uid === net.be.uid);
+const andere = () => ownTables().filter(t => t.code !== net.code);
+const voll = () => ownTables().length >= EilandTische.MAX_PARTIEN;
+/** Zusatz am Knopf zur Spieleliste: wie viele eigene Partien es sonst noch gibt. */
+function andereText() {
+  const l = andere(), n = l.filter(wartet).length;
+  return l.length ? `<small>${plural(l.length, 'weitere Partie', 'weitere Partien')}${n ? `, ${n === 1 ? '1 wartet' : n + ' warten'} auf dich` : ''}</small>` : '';
+}
 const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 6e4)); return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Minuten` : m < 1440 ? `vor ${plural(Math.round(m / 60), 'Stunde', 'Stunden')}` : `vor ${plural(Math.round(m / 1440), 'Tag', 'Tagen')}`; };
 const seatChips = t => t.seats.map(s => (s && s.uid !== N.FREI ? `<span class="pg" style="--c:${E.CLANS[s.clan].color}"><i></i>${esc(s.name)}${s.ki ? ' <small>KI</small>' : ''}</span>` : `<span class="pg gfree"${s ? ` style="--c:${E.CLANS[s.clan].color}"` : ''}><i></i>frei</span>`)).join('');
-function gameCard(t, own) {
-  const free = t.seats.filter(s => !s || s.uid === N.FREI).length, lobby = t.status === 'lobby', here = own && own.code === t.code;
-  const enterable = free && !own && net.be.canWrite;
+function gameCard(t, here) {
+  const free = t.seats.filter(s => !s || s.uid === N.FREI).length, lobby = t.status === 'lobby', dran = here && wartet(t);
+  const enterable = free && !here && !voll() && net.be.canWrite;
   const label = here ? (lobby ? 'Zum Tisch' : 'Weiterspielen') : enterable ? (lobby ? 'Mitspielen' : 'Einsteigen') : lobby ? 'Ansehen' : 'Zuschauen';
   const info = lobby ? (free ? `${plural(free, 'Platz', 'Plätze')} frei` : 'voll besetzt, startet gleich') : `Runde ${t.round || 1}${free ? `, ${plural(free, 'Platz', 'Plätze')} frei` : ''}`;
-  return `<div class="card gcard${here ? ' mine' : ''}"><div class="ghead"><b>Tisch ${t.code}</b><span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${t.sturm ? `<span class="tag">${icon('p-camp')}Gemeinsam</span>` : ''}${t.form ? `<span class="tag">${E.FORMEN[t.form].name}</span>` : ''}${E.lenOf(t) !== 2 ? `<span class="tag">${E.LENGTHS[t.len]}</span>` : ''}${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${lobby ? 'Letzte Änderung' : 'Letzter Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">${icon('u-auge')}Zuschauen</button>` : ''}<button class="btn ${here || enterable ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
+  return `<div class="card gcard${here ? ' mine' : ''}${dran ? ' dran' : ''}"><div class="ghead"><b>Tisch ${t.code}</b>${dran ? '<span class="tag jetzt">' + dranText(t) + '</span>' : ''}<span class="tag">${t.x ? 'Neuland' : 'Grundspiel'}</span>${t.sturm ? `<span class="tag">${icon('p-camp')}Gemeinsam</span>` : ''}${t.form ? `<span class="tag">${E.FORMEN[t.form].name}</span>` : ''}${E.lenOf(t) !== 2 ? `<span class="tag">${E.LENGTHS[t.len]}</span>` : ''}${t.frist ? `<span class="tag" title="Countdown: ${fristText(t.frist)}">${icon('u-uhr')}${t.frist / 60} Min.</span>` : ''}<span class="ginfo">${info}</span></div><div class="prog">${seatChips(t)}</div><div class="gfoot"><small>${here && !dran && dranText(t) ? esc(dranText(t)) + ', letzter' : lobby ? 'Letzte Änderung' : 'Letzter'}${lobby ? '' : ' Zug'} ${ago(t.at)}</small><span class="gact">${enterable && !lobby ? `<button class="btn" data-do="watch:${t.code}">${icon('u-auge')}Zuschauen</button>` : ''}<button class="btn ${dran || enterable || (here && lobby) ? 'pri' : ''}" data-do="${here || !enterable ? 'watch' : 'join'}:${t.code}">${label}</button></span></div></div>`;
 }
+const spielGruppe = (title, list, empty) => `<h3>${title} <span class="gcount">${list.length}</span></h3>${list.length ? `<div class="stack">${list.map(t => gameCard(t, seatIn(t))).join('')}</div>` : `<p class="note">${empty}</p>`}`;
+/** Die eigenen Partien stehen ganz oben, noch vor dem neuen Tisch. */
+function meineHtml() { const l = ownTables(); return l.length ? spielGruppe(l.length > 1 ? 'Deine Partien' : 'Deine Partie', l) : ''; }
 function tablesHtml() {
   if (!net.tables) return '<p class="note">Spiele werden geladen …</p>';
-  const own = ownTable(), rest = net.tables.filter(t => t !== own), open = rest.filter(t => t.status === 'lobby'), play = rest.filter(t => t.status === 'play');
-  const group = (title, list, empty) => `<h3>${title} <span class="gcount">${list.length}</span></h3>${list.length ? `<div class="stack">${list.map(t => gameCard(t, own)).join('')}</div>` : `<p class="note">${empty}</p>`}`;
-  return (own ? `<h3>Deine Partie</h3>${gameCard(own, own)}` : '') + group('Offene Tische', open, own ? 'Sonst wartet gerade niemand auf Mitspieler.' : 'Gerade wartet niemand auf Mitspieler. Eröffne den ersten Tisch.') + group('Laufende Partien', play, own && own.status === 'play' ? 'Sonst läuft gerade keine Partie.' : 'Gerade läuft keine Partie.');
+  const own = ownTables(), rest = net.tables.filter(t => !own.includes(t)), open = rest.filter(t => t.status === 'lobby'), play = rest.filter(t => t.status === 'play');
+  return spielGruppe('Offene Tische', open, own.some(t => t.status === 'lobby') ? 'Sonst wartet gerade niemand auf Mitspieler.' : 'Gerade wartet niemand auf Mitspieler. Eröffne den ersten Tisch.') + spielGruppe('Laufende Partien', play, own.some(t => t.status === 'play') ? 'Sonst läuft gerade keine Partie.' : 'Gerade läuft keine Partie.');
 }
 // ---------- Anmelden mit Google oder GitHub ----------
 /* Der Weg führt über die Seite des Anbieters und zurück. Was danach geschehen soll, merkt sich der Tab in WEG: { verbinden, wish }.
@@ -1769,7 +1798,7 @@ function ankommen() {
 async function angemeldet() {
   const wish = net.wish; net.wish = null; net.fremd = null;
   if (document.activeElement) document.activeElement.blur();
-  if (wish && !ownTable()) try { await net.be.act(wish, { t: 'join' }); return enter(wish); } catch (e) { neuZeigen(); throw e; }
+  if (wish) try { await net.be.act(wish, { t: 'join' }); return enter(wish); } catch (e) { neuZeigen(); throw e; }
   neuZeigen();
 }
 function fremdHtml() {
@@ -1791,14 +1820,14 @@ function meHtml() {
   if (!me && net.fremd) return fremdHtml();
   if (!me) return `<form class="card login">${net.wish ? `<b>Weiter zu Tisch ${net.wish}</b>` : ''}${dort.length ? anbieterKnoepfe(dort, 'Mit') + '<div class="oder">oder mit Passwort</div>' : ''}<label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="${pw ? 'username' : 'nickname'}" autocapitalize="words" spellcheck="false"></label>${pw ? `<label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><div class="btns two"><button type="button" class="btn pri" data-do="login">${icon('u-person')}Anmelden</button><button type="button" class="btn alt" data-do="register">${icon('u-plus')}Neues Konto</button></div><small>Noch nicht dabei? Name und Passwort ausdenken (mindestens 6 Zeichen) und „Neues Konto“ drücken. Ein vergessenes Passwort lässt sich noch nicht zurücksetzen.</small>` : '<button type="button" class="btn pri big" data-do="login">' + icon('u-los') + 'Los geht’s</button>'}</form>`;
   if (pw && !me.pw) return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span></div><form class="card login"><b>Leg ein Passwort fest</b><input name="username" value="${esc(me.name)}" autocomplete="username" hidden><label class="fld">Neues Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="new-password"></label><button type="button" class="btn pri big" data-do="secure">${icon('u-schloss')}Passwort festlegen</button><small>Mindestens 6 Zeichen. Damit gehört der Name samt Ruhm dir, und du kannst dich auch auf anderen Geräten anmelden.</small>${dort.length ? '<div class="oder">oder ohne Passwort</div>' + anbieterKnoepfe(dort, 'Konto mit') : ''}</form>`;
-  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">' + icon('u-raus') + 'Abmelden</button>'}</div>${melden.zeile()}`;
+  return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTables().length && !pw ? '' : '<button class="btn" data-do="logout">' + icon('u-raus') + 'Abmelden</button>'}</div>${melden.zeile()}`;
 }
-const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
+const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : voll() ? `<p class="note">Du sitzt schon an ${EilandTische.MAX_PARTIEN} Tischen, mehr geht nicht gleichzeitig. Einen neuen eröffnest du, sobald eine Partie zu Ende ist oder du sie verlässt.</p>`
   : `<h3>Neuen Tisch eröffnen</h3><div class="card neu"><div class="newrow"><span>Plätze</span>${countSeg()}<button class="btn pri" data-do="create">${icon('u-plus')}Tisch eröffnen</button></div>
 <div class="newrow"><small id="kurz">${kurz()}</small><button class="btn" data-do="neuOffen" aria-expanded="${neuOffen}">${icon('u-regler')}${neuOffen ? 'Weniger zeigen' : 'Anpassen'}</button></div></div>
 <div id="neumehr"${neuOffen ? '' : ' hidden'}>${xToggle()}${uhrToggle()}${formHtml()}${zielHtml()}${lenSeg()}</div>`);
 function lobbyHtml() {
-  const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !ownTable();
+  const m = net.meta, uid = net.be.uid, host = m.host === uid, clans = Object.keys(E.CLANS), taken = m.seats.filter(Boolean), seated = seatedHere(), canSit = net.be.canWrite && !seated && !voll();
   const rows = m.seats.map((s, i) => {
     if (!s) return `<div class="seat free"><span>Platz ${i + 1} ist frei</span>${canSit ? `<button class="btn pri" data-do="seat:${i}">${icon('u-person')}Platz nehmen</button>` : ''}${host ? `<button class="btn" data-do="kiPlatz:${i}.2">${icon('u-ki')}KI dazusetzen</button>` : ''}</div>`;
     const c = E.CLANS[s.clan], me = s.uid === uid;
@@ -1817,7 +1846,7 @@ function openOnline() {
   else if (net.code && !net.meta) body = '<p class="note">Tisch wird geladen …</p><div class="btns"><button class="btn big" data-do="leave">' + icon('u-x') + 'Abbrechen</button></div>';
   else if (net.code && net.meta.status === 'lobby') body = lobbyHtml();
   else if (net.code) body = `<p class="note">${net.meta.status === 'over' ? 'Diese Partie ist zu Ende.' : 'Die Partie an diesem Tisch läuft.'}</p><div class="btns"><button class="btn pri big" data-do="leave">${icon('u-zurueck')}Zur Spieleliste</button></div>`;
-  else body = `<div id="mebox">${meHtml()}</div><div id="newbox">${newTableHtml()}</div><div id="tlist">${tablesHtml()}</div><p class="note">Dein Name, deine Züge und dein Platz in der Bestenliste sind für alle sichtbar, die diese Seite öffnen können.</p>`;
+  else body = `<div id="mebox">${meHtml()}</div><div id="meine">${meineHtml()}</div><div id="newbox">${newTableHtml()}</div><div id="tlist">${tablesHtml()}</div><p class="note">Dein Name, deine Züge und dein Platz in der Bestenliste sind für alle sichtbar, die diese Seite öffnen können.</p>`;
   show(head('Online spielen', 'Jeder an seinem Gerät, alle an einem Tisch.', 'u-leute') + body, 'setup');
 }
 /** Neue Spieleliste: nur die betroffenen Teile tauschen, damit ein Name beim Tippen stehen bleibt. */
@@ -1825,14 +1854,23 @@ function refreshList() {
   zeigeHaupt();
   if (!$('tlist')) return refreshSetup();
   syncSetup();
-  $('tlist').innerHTML = tablesHtml(); $('newbox').innerHTML = newTableHtml();
+  $('meine').innerHTML = meineHtml(); $('tlist').innerHTML = tablesHtml(); $('newbox').innerHTML = newTableHtml();
   if (net.be.me && !($('mypw') && ($('mypw').value || $('mypw') === document.activeElement))) $('mebox').innerHTML = meHtml();
 }
-/** Die Liste läuft nur mit, solange man nicht in einer Partie steckt. */
+/** Im Menü läuft die Liste immer mit, am Spielbrett nur, wenn man noch an anderen Tischen sitzt (siehe imSpiel). */
 function watchList(on) {
   if (!on) { if (net.unlist) net.unlist(); net.unlist = null; net.tables = null; return; }
   if (net.unlist || !net.be) return;
-  net.unlist = net.be.list(ts => { net.tables = ts.map(N.cleanMeta).filter(Boolean); refreshList(); }, () => {});
+  net.unlist = net.be.list(ts => { net.tables = ts.map(N.cleanMeta).filter(Boolean); if (net.live) imSpiel(); else refreshList(); }, () => {});
+}
+/** Neue Spieleliste während einer Online-Partie: sagt Bescheid, wenn eine andere eigene Partie auf mich wartet. */
+function imSpiel() {
+  if (!net.tables) return;
+  if (!andere().length) { setTimeout(() => { if (net.live && net.tables && !andere().length) watchList(false); }, 0); if (!net.wartend || !net.wartend.length) return; }
+  const l = andere().filter(wartet), alt = net.wartend;
+  net.wartend = l.map(t => t.code);
+  if (alt) for (const t of l) if (!alt.includes(t.code)) meldungen.ruf(t);
+  if (String(alt || '') !== String(net.wartend) && !mine()) renderDock();
 }
 /** Zeichnet den Online-Dialog neu, aber nie unter einem Feld weg, in dem gerade jemand tippt. */
 function refreshSetup() {
@@ -1871,8 +1909,8 @@ async function guard(fn) {
 function dropTable() {
   if (net.unsub) net.unsub();
   clearTimeout(net.timer); clearTimeout(net.wait);
-  Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0, ki: 0, warte: 0 });
-  store.set('eiland.table', null);
+  Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0, ki: 0, warte: 0, wartend: null });
+  tabStore.set('eiland.table', null);
 }
 /** Holt die Partie an diesem Gerät zurück, sonst die Insel für das Menü. */
 function holeLokal() {
@@ -1892,8 +1930,8 @@ function leaveTable(msg) {
   if (msg) toast(msg);
 }
 function enter(code) {
-  if (net.live) { dropTable(); holeLokal(); lastSig = null; render(); } else dropTable();      // eine Nachricht hat an einen anderen Tisch gerufen
-  net.code = code; store.set('eiland.table', code);
+  if (net.live) { dropTable(); holeLokal(); lastSig = null; render(); } else dropTable();      // Wechsel von einer Partie in eine andere
+  net.code = code; tabStore.set('eiland.table', code);
   net.unsub = net.be.watch(code, onTable, () => toast('Die Verbindung zum Tisch ist abgerissen. Bitte öffne die Seite neu.'));
   net.wait = setTimeout(() => { if (net.code === code && !net.meta) leaveTable('Der Tisch ist nicht erreichbar.'); }, 12000);
   tab = 'online'; openSetup(); merkeOrt();
@@ -1920,11 +1958,11 @@ function onTable(d) {
   const first = !net.live;
   kiHier = false; g = ng; net.rev = st.rev; net.live = true; net.dirty = false; preview = false; undo = null;
   if (first) {
-    watchList(false);
+    watchList(true);
     seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = -1; gemerkt();
     geheRein();
   }
-  render(); if (first) fit(); pending(); tick();
+  render(); if (first) { fit(); imSpiel(); } pending(); tick();
   if (sprung) sagUhr(meta.uhr);
 }
 /** Sagt den anderen, wenn jemand geht oder einsteigt. */
@@ -2015,7 +2053,7 @@ const tableOps = {
   },
   logout() { return guard(async () => { await melden.aus(); await net.be.logout(); neuZeigen(); }); },
   create() { return guard(async () => { syncSetup(); enter((await net.be.create({ x: setup.x, n: setup.n, frist: setup.uhr ? setup.frist : 0, len: setup.len, form: setup.form, sturm: setup.sturm })).code); }); },
-  watch(code) { if (N.CODE.test(code) && net.be) enter(code); },
+  watch(code) { if (N.CODE.test(code) && net.be) return guard(async () => { if (net.live) await settle(); enter(code); }); },
   join(code) {
     if (!N.CODE.test(code) || !net.be) return;
     if (!net.be.me) { net.wish = code; const n = $('myname') ? $('myname').value : null; openSetup(); if (n != null) $('myname').value = n; ($('myname').value && $('mypw') ? $('mypw') : $('myname')).focus(); toast('Melde dich an, dann geht es an den Tisch.'); return; }
@@ -2036,7 +2074,7 @@ const tableOps = {
       await net.be.act(net.code, { t: 'start', rev: m.rev, state: { s: N.pack(ng), rev: net.srev + 1, by: N.cid } });
     });
   },
-  /** Zurück zur Liste. Der eigene Platz bleibt bestehen, die Partie steht dort unter „Deine Partie“. */
+  /** Zurück zur Liste. Der eigene Platz bleibt bestehen, die Partie steht dort unter den eigenen. */
   leave() { return guard(async () => { await settle(); leaveTable(); }); },
   /** Platz endgültig räumen. Aus einer laufenden Partie geht es ins Hauptmenü, vom wartenden Tisch in die Liste. */
   quit() {
@@ -2173,8 +2211,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 
 // ---------- Start ----------
 function start(data) {
   const ruf = (data && data.table) || melden.ausAdresse(), drin = warDrin();      // ruf: eine Nachricht führt direkt an den Tisch
-  if (!drin && !ruf) store.set('eiland.table', null);
-  const code = ruf || store.get('eiland.table');
+  store.set('eiland.table', null);      // lag früher für alle Tabs gemeinsam im Browser
+  if (!drin && !ruf) tabStore.set('eiland.table', null);
+  const code = ruf || tabStore.get('eiland.table');
   const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : load());
   if (s) {
     g = s; preview = false;
