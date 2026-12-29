@@ -165,3 +165,8 @@ nach 7 Tagen ohne Besuch frei, wenn sie an keinem Tisch sitzen. Der Server prüf
 sitzt, schreibt Züge, und jeder sitzt höchstens an einem Tisch. Zuschauen kann jeder, der die Adresse kennt.
 Ob ein Zug den Spielregeln entspricht, prüft der Server nicht; das tun die Geräte der Mitspieler. Wer am Tisch sitzt, könnte also
 auch einen falschen Endstand für die Bestenliste schicken. Einträge dort hängen am Konto.
+
+## Lizenz
+
+Eiland steht unter der [MIT-Lizenz](LICENSE): Du darfst den Code nutzen, ändern und weitergeben, solange der Lizenztext dabei bleibt.
+Das eingebettete [three.js](https://threejs.org) steht ebenfalls unter der MIT-Lizenz, die Rechte daran liegen bei den Three.js Authors.
