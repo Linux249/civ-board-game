@@ -436,6 +436,33 @@ function zoomAt(f, cx, cy) {
   view.x = cx - (cx - view.x) * (s / view.s); view.y = cy - (cy - view.y) * (s / view.s); view.s = s; view.user = true;
   applyView();
 }
+// W, A, S und D verschieben die Karte, solange sie gedrückt sind. Es zählt die Lage der Taste, nicht der Buchstabe.
+const LAUF = { KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0] }, laufTasten = new Set(); let laufT = 0;
+const tippt = e => e && (e.isContentEditable || /^(TEXTAREA|SELECT)$/.test(e.tagName) || (e.tagName === 'INPUT' && !/^(range|checkbox)$/.test(e.type)));
+const karteFrei = () => !draussen && $('sheet').hidden && !tippt(document.activeElement);
+function lauf(jetzt) {
+  if (!laufTasten.size || !karteFrei()) { laufTasten.clear(); laufT = 0; return; }
+  const dt = laufT ? Math.min(.1, (jetzt - laufT) / 1000) : .016; laufT = jetzt;
+  let x = 0, y = 0; for (const c of laufTasten) { x += LAUF[c][0]; y += LAUF[c][1]; }
+  const n = Math.hypot(x, y);
+  if (n) {
+    x *= dt / n; y *= dt / n; if (!$('tip').hidden) hideTip();
+    if (brett) brett.schiebe(x * .7, y * .7);
+    else {
+      const b = svg.getBoundingClientRect(), halt = (v, mitte, r) => Math.max(mitte - r, Math.min(mitte + r, v)); let rx = 0, ry = 0;
+      for (const k in g.hex) { const [a, c] = hx(g.hex[k]); rx = Math.max(rx, Math.abs(a)); ry = Math.max(ry, Math.abs(c)); }
+      view.x = halt(view.x - x * 750, b.width / 2, rx * view.s); view.y = halt(view.y + y * 750, b.height / 2, ry * view.s); view.user = true; applyView();      // die Insel bleibt im Bild
+    }
+  }
+  requestAnimationFrame(lauf);
+}
+document.addEventListener('keydown', e => {
+  if (!LAUF[e.code] || e.ctrlKey || e.metaKey || e.altKey || !karteFrei()) return;
+  e.preventDefault(); if (laufTasten.has(e.code)) return;
+  laufTasten.add(e.code); if (laufTasten.size === 1 && !laufT) requestAnimationFrame(lauf);
+});
+document.addEventListener('keyup', e => { if (e.key === 'Meta') laufTasten.clear(); else laufTasten.delete(e.code); });
+addEventListener('blur', () => laufTasten.clear());
 const ptr = new Map(); let drag = null, pinch = null, moved = false, tapped = null;
 svg.addEventListener('pointerdown', e => {
   tapped = null;

@@ -1077,7 +1077,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <svg id="map" role="img" aria-label="Inselkarte"><g id="world"><g id="hexes"></g><g id="ghost" class="nopt"></g><g id="fx" class="nopt"></g><polygon id="cursor" display="none"/></g></svg>
     <div id="when"></div>
     <div id="uhr" role="timer" hidden><svg aria-hidden="true"><use href="#u-uhr"/></svg><span id="uhrt"></span></div>
-    <div id="zoom"><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
+    <div id="zoom"><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen (Karte verschieben: ziehen oder W, A, S, D)"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
     <button id="vorrat" hidden></button>
     <div id="toast" role="status"></div>
     <div id="filmtext" hidden></div>
@@ -9701,6 +9701,8 @@ function create(el, haken) {
   function zoom(f, px = breite / 2, py = hoehe / 2) { const a = boden(px, py, soll); soll.d /= f; grenzen(); const b = boden(px, py, soll); soll.x += a[0] - b[0]; soll.z += a[1] - b[1]; grenzen(); nutzer = true; anstoss(); }
   /** Hinter dem Hauptmenü: flacherer Blick, und die Insel dreht sich langsam. */
   function buehne(an) { if (kreist === an) return; kreist = an; nutzer = false; fit(true); }
+  /** Verschiebt die Sicht aus Blickrichtung des Betrachters: x nach rechts, y nach hinten, als Anteil der Entfernung. */
+  function schiebe(x, y) { const c = Math.cos(soll.w), s = Math.sin(soll.w), d = soll.d; soll.x += (x * c - y * s) * d; soll.z += (-x * s - y * c) * d; grenzen(); nutzer = true; anstoss(); }
   function dreh(w, n = 0) { soll.w += w; soll.n += n; grenzen(); nutzer = true; anstoss(); }
 
   // ---------- Zeiger ----------
@@ -9756,8 +9758,8 @@ function create(el, haken) {
   if (window.ResizeObserver) new ResizeObserver(groesse).observe(el.parentElement); else addEventListener('resize', groesse);
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (haken.verloren) haken.verloren(); }); el.addEventListener('webglcontextrestored', () => { schatten = true; anstoss(); });
   groesse();
-  return { update, vorschau(ks) { if (!g || (!ks.length && !vorher.length)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
-    get bewegt() { return laeuft.length + brocken.length; },
+  return { update, vorschau(ks) { if (!g || (!ks.length && !vorher.length)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
+    get sicht() { return { ...soll }; }, get bewegt() { return laeuft.length + brocken.length; },
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };
 }
@@ -10204,6 +10206,33 @@ function zoomAt(f, cx, cy) {
   view.x = cx - (cx - view.x) * (s / view.s); view.y = cy - (cy - view.y) * (s / view.s); view.s = s; view.user = true;
   applyView();
 }
+// W, A, S und D verschieben die Karte, solange sie gedrückt sind. Es zählt die Lage der Taste, nicht der Buchstabe.
+const LAUF = { KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0] }, laufTasten = new Set(); let laufT = 0;
+const tippt = e => e && (e.isContentEditable || /^(TEXTAREA|SELECT)$/.test(e.tagName) || (e.tagName === 'INPUT' && !/^(range|checkbox)$/.test(e.type)));
+const karteFrei = () => !draussen && $('sheet').hidden && !tippt(document.activeElement);
+function lauf(jetzt) {
+  if (!laufTasten.size || !karteFrei()) { laufTasten.clear(); laufT = 0; return; }
+  const dt = laufT ? Math.min(.1, (jetzt - laufT) / 1000) : .016; laufT = jetzt;
+  let x = 0, y = 0; for (const c of laufTasten) { x += LAUF[c][0]; y += LAUF[c][1]; }
+  const n = Math.hypot(x, y);
+  if (n) {
+    x *= dt / n; y *= dt / n; if (!$('tip').hidden) hideTip();
+    if (brett) brett.schiebe(x * .7, y * .7);
+    else {
+      const b = svg.getBoundingClientRect(), halt = (v, mitte, r) => Math.max(mitte - r, Math.min(mitte + r, v)); let rx = 0, ry = 0;
+      for (const k in g.hex) { const [a, c] = hx(g.hex[k]); rx = Math.max(rx, Math.abs(a)); ry = Math.max(ry, Math.abs(c)); }
+      view.x = halt(view.x - x * 750, b.width / 2, rx * view.s); view.y = halt(view.y + y * 750, b.height / 2, ry * view.s); view.user = true; applyView();      // die Insel bleibt im Bild
+    }
+  }
+  requestAnimationFrame(lauf);
+}
+document.addEventListener('keydown', e => {
+  if (!LAUF[e.code] || e.ctrlKey || e.metaKey || e.altKey || !karteFrei()) return;
+  e.preventDefault(); if (laufTasten.has(e.code)) return;
+  laufTasten.add(e.code); if (laufTasten.size === 1 && !laufT) requestAnimationFrame(lauf);
+});
+document.addEventListener('keyup', e => { if (e.key === 'Meta') laufTasten.clear(); else laufTasten.delete(e.code); });
+addEventListener('blur', () => laufTasten.clear());
 const ptr = new Map(); let drag = null, pinch = null, moved = false, tapped = null;
 svg.addEventListener('pointerdown', e => {
   tapped = null;
@@ -11776,7 +11805,7 @@ function openKonto() {
 function openOptionen() {
   const push = melden.moeglich() ? melden.zeile() : `<p class="note">${net.st === 'ready' && !net.be.me ? 'Melde dich an, damit Eiland dich rufen kann, sobald du am Zug bist.' : 'Nachrichten gibt es nur für Online-Partien und in Browsern, die sie unterstützen.'}</p>`;
   show(head('Einstellungen', 'Sie gelten für dieses Gerät.', 'u-ton') + `<h3>Töne und Musik</h3>${EilandTon.dialog()}
-<h3>Spielbrett</h3><div class="seg tabs" role="group" aria-label="Ansicht des Spielbretts"><button data-do="sicht:3" aria-pressed="${!!brett}">3D</button><button data-do="sicht:2" aria-pressed="${!brett}">Flache Karte</button></div><p class="note">Die flache Karte läuft auch auf älteren Geräten flüssig.</p>
+<h3>Spielbrett</h3><div class="seg tabs" role="group" aria-label="Ansicht des Spielbretts"><button data-do="sicht:3" aria-pressed="${!!brett}">3D</button><button data-do="sicht:2" aria-pressed="${!brett}">Flache Karte</button></div><p class="note">Die flache Karte läuft auch auf älteren Geräten flüssig. Am Rechner verschiebst du die Karte durch Ziehen oder mit den Tasten W, A, S und D.</p>
 <h3>Nachrichten</h3>${push}`, 'opt');
   EilandTon.zeige();
 }

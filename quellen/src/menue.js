@@ -95,7 +95,7 @@ function openKonto() {
 function openOptionen() {
   const push = melden.moeglich() ? melden.zeile() : `<p class="note">${net.st === 'ready' && !net.be.me ? 'Melde dich an, damit Eiland dich rufen kann, sobald du am Zug bist.' : 'Nachrichten gibt es nur für Online-Partien und in Browsern, die sie unterstützen.'}</p>`;
   show(head('Einstellungen', 'Sie gelten für dieses Gerät.', 'u-ton') + `<h3>Töne und Musik</h3>${EilandTon.dialog()}
-<h3>Spielbrett</h3><div class="seg tabs" role="group" aria-label="Ansicht des Spielbretts"><button data-do="sicht:3" aria-pressed="${!!brett}">3D</button><button data-do="sicht:2" aria-pressed="${!brett}">Flache Karte</button></div><p class="note">Die flache Karte läuft auch auf älteren Geräten flüssig.</p>
+<h3>Spielbrett</h3><div class="seg tabs" role="group" aria-label="Ansicht des Spielbretts"><button data-do="sicht:3" aria-pressed="${!!brett}">3D</button><button data-do="sicht:2" aria-pressed="${!brett}">Flache Karte</button></div><p class="note">Die flache Karte läuft auch auf älteren Geräten flüssig. Am Rechner verschiebst du die Karte durch Ziehen oder mit den Tasten W, A, S und D.</p>
 <h3>Nachrichten</h3>${push}`, 'opt');
   EilandTon.zeige();
 }
