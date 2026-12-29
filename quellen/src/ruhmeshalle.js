@@ -115,7 +115,7 @@ function openWer(i) {
   const x = hierVon(b);
   const feld = (ic, wert, name) => `<div>${v(ic)}<b>${wert}</b><small>${name}</small></div>`;
   show(`<div class="sh">${crest(liebling(b), 'xl')}<div style="flex:1;min-width:0"><h2>${esc(b.name)}</h2><p class="sub">Platz ${i + 1}${eng ? ` (${listenTitel()})` : ''}, spielt am liebsten ${E.CLANS[liebling(b)].name}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
-<div class="werte">${feld('krone', R.ruhm(x), 'Ruhm')}${feld('stufe', x.s, x.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', x.p, x.p === 1 ? 'Partie' : 'Partien')}${eng ? feld('sieg', x.k, x.k === 1 ? 'Siegkarte' : 'Siegkarten') : feld('welle', b.lang, 'Siege in Folge')}</div>
+<div class="werte">${feld('krone', R.ruhm(x), 'Ruhm')}${feld('u-pokal', x.s, x.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', x.p, x.p === 1 ? 'Partie' : 'Partien')}${eng ? feld('sieg', x.k, x.k === 1 ? 'Siegkarte' : 'Siegkarten') : feld('welle', b.lang, 'Siege in Folge')}</div>
 <p class="note">${halle.mon ? monatName(halle.mon) : 'Insgesamt'}: ${Object.entries(E.LENGTHS).map(([n, t]) => `${t.toLowerCase()} ${R.ruhm(R.sicht(b, halle.mon, +n))}`).join(', ')} Ruhm.</p>${erfolgeHtml(b, hier)}
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="ruhm:zurueck">Zurück zur Bestenliste</button></div>`, null, 'wide');
   unter = draussen; zeigeHaupt();

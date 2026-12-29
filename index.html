@@ -159,8 +159,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .slotno{position:absolute;left:0;top:0;min-width:23px;height:25px;padding:0 6px 2px;display:grid;place-items:center;background:var(--ink);color:color-mix(in srgb,var(--t),#fff 30%);font:800 21px/1 var(--display);border-radius:0 0 9px 0}
 .slotno .gv{font:700 11px/1 var(--body);font-style:normal;color:var(--buoy)}
 .slotno:has(.gv){grid-auto-flow:column;gap:3px}
-.lvl{position:absolute;right:4px;top:4px;background:var(--paper);color:var(--ink);border-radius:5px;padding:0 5px;font:700 12px/17px var(--body);box-shadow:0 0 0 1.5px var(--ink)}
-.lvl.up{background:var(--buoy)}
+.lv{display:inline-block;width:.8em;height:1em;font-size:24px;vertical-align:-.28em;flex:none}
+.lvl{position:absolute;right:3px;top:3px;display:flex;align-items:center;gap:1px;filter:drop-shadow(0 1px 1px rgba(4,18,26,.55))}
+.lvl .lv{font-size:26px}.lvl.up .lv{font-size:33px}.lvl.up .alt{display:none}.lvl.up .v{position:absolute;left:-7px;bottom:-5px;width:17px;height:17px}
 .fc .bd{display:grid;gap:3px;padding:5px 5px 6px;align-content:start;flex:1}
 .fc .ty{font-weight:700;font-size:clamp(10.5px,3vw,12.5px);line-height:1.1;overflow-wrap:anywhere;display:flex;align-items:center;gap:4px}
 .fc .ty svg{width:15px;height:15px;flex:none;display:none}
@@ -172,7 +173,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .tk i{width:12px;height:12px;border-radius:50%;border:1.6px dashed var(--ink2);opacity:.55}
 .tk svg{width:13px;height:13px;margin:-.5px}
 .fc.can{box-shadow:0 0 0 2px var(--ink),0 0 0 4.5px var(--buoy)}
-.fc.act{box-shadow:0 0 0 2px var(--ink),0 0 0 5px var(--foam);transform:translateY(-5px)}
+.fc.act{margin:0;padding:0;gap:0;align-items:stretch;font-weight:inherit;z-index:1;box-shadow:0 0 0 2px var(--ink),0 0 0 5px var(--foam);transform:translateY(-5px)}
 .fc.dim{filter:brightness(.5) saturate(.6)}
 @media (hover:hover){.fc:hover{transform:translateY(-9px);filter:none;z-index:2}}
 @media (min-width:640px){
@@ -218,7 +219,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .tc .art>svg{width:100%;height:100%;display:block}
 .tc .slotno{min-width:54px;height:56px;font-size:48px;border-radius:0 0 16px 0;padding-bottom:4px}
 .tc .slotno .gv{font-size:16px}
-.tc .lvl{right:9px;top:9px;font-size:18px;line-height:27px;padding:0 10px;border-radius:7px;box-shadow:0 0 0 2.5px var(--ink)}
+.tc .lvl{right:9px;top:8px}.tc .lvl .lv{font-size:54px}
 .tc .tb{padding:0 15px 13px;display:flex;flex-direction:column;flex:1}
 .tc .rib{align-self:flex-start;display:flex;align-items:center;gap:7px;background:var(--ink);color:var(--foam);margin:-17px 0 7px;padding:5px 13px 5px 9px;border-radius:8px;font-weight:700;font-size:16px;position:relative}
 .tc .rib svg{width:20px;height:20px;color:var(--t)}
@@ -244,9 +245,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .or{align-self:center;color:var(--mist);font-weight:700;font-size:14px}
 .lad{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
 .lad li{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:10px;padding:6px 10px 6px 6px;border-radius:10px;background:rgba(8,28,35,.35);color:var(--mist);font-weight:600}
-.lad li>b{display:grid;place-items:center;height:30px;border-radius:7px;background:var(--panel);font-size:16px}
+.lad li>b{display:grid;place-items:center}.lad li>b .lv{font-size:36px}
 .lad li.cur{background:var(--paper);color:var(--ink)}
-.lad li.cur>b{background:var(--ink);color:var(--foam)}
 .lad li.old{opacity:.55}
 .lad .le{display:flex;gap:11px;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
 .lad .le span{display:flex;align-items:center;gap:3px}
@@ -317,9 +317,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .mini .slotno{min-width:22px;height:23px;font-size:19px}.mini .bd{padding:5px 6px 6px}
 .track{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
 .track i{position:relative;height:30px;border-radius:7px;background:var(--raised);font:700 12px/30px var(--body);font-style:normal;text-align:center;color:var(--mist)}
-.track i.th{background:none;box-shadow:inset 0 0 0 2px var(--buoy);color:var(--buoy);font-size:14px}
+.track i.th{background:none;box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center}.track i .lv{font-size:27px}
 .track i.done{background:var(--line);color:var(--foam)}
-.track i.th.done{background:var(--buoy);color:var(--ink)}
+.track i.th.done{background:var(--line)}
 .track i.at{background:var(--foam);color:var(--deep);box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--foam)}
 .log{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:14.5px}
 .log li{--c:var(--line);background:rgba(8,28,35,.35);border-radius:8px;padding:6px 10px;display:grid;grid-template-columns:12px 1fr auto;gap:9px;align-items:start}
@@ -642,7 +642,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .evl svg{width:25px;height:25px;flex:none}.evl small{display:block;color:var(--mist);font-size:12px}
 #tip.up{width:290px}
 #tip.up .hx-h>svg{width:30px;height:30px;color:var(--foam)}
-.upl{font:800 17px/1 var(--body);background:var(--buoy);color:var(--ink);border-radius:7px;padding:5px 8px;white-space:nowrap}
 #tip.up .fr em{font-style:normal;font-weight:800;font-size:18px;background:var(--buoy);border-radius:6px;padding:0 6px}
 #tip.up .fr .hexi{width:21px;height:23px}
 #tip.up .weg{opacity:.62}
@@ -772,6 +771,28 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (max-width:359px){#haupt .lehre{grid-template-columns:92px 1fr}#haupt h1{font-size:64px}}
 @media (prefers-reduced-motion:no-preference){#haupt h1,.hspruch,#haupt nav>*{animation:hrein .4s cubic-bezier(.2,.8,.3,1) both}@keyframes hrein{from{transform:translateX(-26px);opacity:0}}}
 
+/* Aufstieg: Zielstufe, Zahl der Aufstiege und alle Karten, die aufsteigen können */
+@media (min-width:640px){.lvl .lv{font-size:32px}.lvl.up .lv{font-size:44px}.lvl.up .alt{display:block;font-size:26px;opacity:.85}.lvl.up .v{position:static;width:17px;height:17px;transform:rotate(90deg)}}
+.fc.bald{filter:brightness(.8) saturate(.85)}
+.ups{display:flex;align-items:center;gap:11px}.ups .gross{font-size:50px}.ups b{display:block;font-size:19px;line-height:1.15;color:var(--buoy)}
+.upv{display:flex;align-items:center;flex-wrap:wrap;gap:3px 7px;margin-top:3px}.upv:empty{display:none}.upv b{color:var(--buoy)}.upv .lv{font-size:28px}.lvs{display:inline-flex;gap:2px}
+.btn .lv{font-size:24px;margin:-4px 6px -4px 0;vertical-align:middle}
+.uz{display:flex;align-items:center;gap:4px}.uz i{font:800 20px/1 var(--body);color:var(--buoy)}.uz .lv{font-size:42px}.uz .alt{font-size:28px;opacity:.8}
+#panel.auf{max-width:620px}
+.uph{display:flex;align-items:center;gap:16px;margin-bottom:12px}.uph>div{flex:1;min-width:0}.uph .gross{font-size:92px}.uph h2{margin:0;color:var(--buoy);line-height:1.02}.uph p{margin:5px 0 0;color:var(--foam);font-weight:600}.uph .x{align-self:flex-start}
+.upz{display:flex;gap:6px;margin-top:7px}.upz i{display:grid;place-items:center;padding:3px 6px;border-radius:9px;background:rgba(8,28,35,.35)}.upz .lv{font-size:26px}.upz .fertig{opacity:.4}.upz .jetzt{box-shadow:0 0 0 2px var(--buoy)}
+.upl{display:grid;gap:9px}
+.upr{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:3px 11px;width:100%;text-align:left;border:0;border-radius:12px;background:var(--paper);color:var(--ink);padding:7px 12px 8px 7px;box-shadow:0 0 0 2px var(--ink),0 3px 0 2px #04121a;cursor:pointer}
+.upr .art{grid-row:1/3;align-self:stretch;min-height:56px;background:var(--t);border-radius:8px;border:2px solid var(--ink);overflow:hidden;display:grid;place-items:center}.upr .art svg{width:150px;height:56px;margin:0 -50px}
+.un b{display:block;font-size:18px;line-height:1.1}.un small{color:var(--ink2);font-size:13.5px}
+.upr .uz i{color:var(--ink)}
+.ug{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:2px 13px;font-size:14px;line-height:1.3}.gn{display:flex;align-items:center;gap:4px}.gn .v,.gn .hexi{width:18px;height:18px;flex:none}.gn b{font-variant-numeric:tabular-nums;white-space:nowrap}.gn em{font-style:normal;background:var(--buoy);border-radius:5px;padding:0 5px}.gn.weg{color:var(--ink2)}
+.upx{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;margin:12px 0 0;color:var(--mist);font-size:14px}.upx span{display:flex;align-items:center;gap:4px}.upx .lv{font-size:22px}
+@media (hover:hover){.upr:hover{box-shadow:0 0 0 2px var(--ink),0 0 0 5px var(--buoy)}}
+@media (max-width:480px){.uph .gross{font-size:78px}.uph{gap:12px}.uph h2{font-size:30px}}
+@media (prefers-reduced-motion:no-preference){.uph .gross{animation:stufenpraegung .5s cubic-bezier(.3,.8,.3,1)}}
+@keyframes stufenpraegung{0%{transform:scale(2.4) rotate(-12deg);opacity:0}60%{transform:scale(.9)}100%{transform:none}}
+
 </style>
 </head>
 <body>
@@ -847,6 +868,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <symbol id="v-buendnis" viewBox="0 0 24 24"><circle cx="8.500" cy="12" r="5.500" fill="none" stroke="#081c23" stroke-width="5"/><circle cx="15.500" cy="12" r="5.500" fill="none" stroke="#081c23" stroke-width="5"/><circle cx="8.500" cy="12" r="5.500" fill="none" stroke="#ffc83d" stroke-width="2.200"/><circle cx="15.500" cy="12" r="5.500" fill="none" stroke="#7fc0cd" stroke-width="2.200"/></symbol>
     <symbol id="v-krone" viewBox="0 0 24 24"><path d="M3 19.500L2 7l5.500 4L12 3.500 16.500 11 22 7l-1 12.500z" fill="#ffc83d" stroke="#081c23" stroke-width="1.900" stroke-linejoin="round"/><path d="M4 16h16" stroke="#081c23" stroke-width="1.600"/></symbol>
     <symbol id="v-dorf" viewBox="0 0 24 24"><path d="M2 20.500v-7L6.500 9l4.500 4.500v7zM13 20.500v-7L17.500 9l4.500 4.500v7z" fill="#cc7650" stroke="#081c23" stroke-width="1.600" stroke-linejoin="round"/><path d="M7 21.500V10l5-5.500L17 10v11.500z" fill="#eef4ef" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/><path d="M10.300 21.500V16h3.400v5.500z" fill="#081c23"/></symbol>
+    <symbol id="lv-1" viewBox="0 0 48 60"><path d="M4 13.500h40V36c0 11-9 17.500-20 22C13 53.500 4 47 4 36z" fill="#4f7480" stroke="#081c23" stroke-width="2.800" stroke-linejoin="round"/><path d="M24 58C13 53.500 4 47 4 36v-3c0 11 9 17.500 20 22 11-4.500 20-11 20-22v3c0 11-9 17.500-20 22z" fill="#33525d"/><g fill="none" stroke="#eef6f2" stroke-width="4.600"><path d="M19.4 20h9.200M24 20v20M19.4 40h9.200"/></g></symbol>
+    <symbol id="lv-2" viewBox="0 0 48 60"><path d="M15 15L24 2l9 13z" fill="#a4532a" stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"/><path d="M4 13.500h40V36c0 11-9 17.500-20 22C13 53.500 4 47 4 36z" fill="#e58d52" stroke="#081c23" stroke-width="2.800" stroke-linejoin="round"/><path d="M24 58C13 53.500 4 47 4 36v-3c0 11 9 17.500 20 22 11-4.500 20-11 20-22v3c0 11-9 17.500-20 22z" fill="#a4532a"/><g fill="none" stroke="#081c23" stroke-width="4.600"><path d="M12.9 20h9.200M17.5 20v20M12.9 40h9.200"/><path d="M25.9 20h9.200M30.5 20v20M25.9 40h9.200"/></g></symbol>
+    <symbol id="lv-3" viewBox="0 0 48 60"><path d="M6 15L14.500 2 24 12 33.500 2 42 15z" fill="#93aab3" stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"/><path d="M4 13.500h40V36c0 11-9 17.500-20 22C13 53.500 4 47 4 36z" fill="#e6eef0" stroke="#081c23" stroke-width="2.800" stroke-linejoin="round"/><path d="M24 58C13 53.500 4 47 4 36v-3c0 11 9 17.500 20 22 11-4.500 20-11 20-22v3c0 11-9 17.500-20 22z" fill="#93aab3"/><g fill="none" stroke="#081c23" stroke-width="4.600"><path d="M7.9 20h9.200M12.5 20v20M7.9 40h9.200"/><path d="M19.4 20h9.200M24 20v20M19.4 40h9.200"/><path d="M30.9 20h9.200M35.5 20v20M30.9 40h9.200"/></g></symbol>
+    <symbol id="lv-4" viewBox="0 0 48 60"><path d="M4 16L6 3l9.500 7L24 1l8.500 9L42 3l2 13z" fill="#d08a12" stroke="#081c23" stroke-width="2.600" stroke-linejoin="round"/><path d="M4 13.500h40V36c0 11-9 17.500-20 22C13 53.500 4 47 4 36z" fill="#ffc83d" stroke="#081c23" stroke-width="2.800" stroke-linejoin="round"/><path d="M24 58C13 53.500 4 47 4 36v-3c0 11 9 17.500 20 22 11-4.500 20-11 20-22v3c0 11-9 17.500-20 22z" fill="#d08a12"/><g fill="none" stroke="#081c23" stroke-width="4.600"><path d="M8.500 20h7.500M12.200 20v20M8.500 40h7.500M20.500 20h6M37 20h5M23.500 20l8 20 8-20"/></g></symbol>
     <symbol id="v-stufe" viewBox="0 0 24 24"><path d="M12 2.500l8 8h-4.500V15h-7v-4.500H4z" fill="#ffc83d" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/><path d="M8.500 17.500h7v4h-7z" fill="#ffc83d" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/></symbol>
     <symbol id="v-wissen" viewBox="0 0 24 24"><path d="M12 6.200C9.500 4.300 6.200 3.500 2 3.800v14.800c4.200-.3 7.500.4 10 2.400 2.500-2 5.800-2.700 10-2.400V3.800c-4.200-.3-7.500.5-10 2.400z" fill="#c9b6ff" stroke="#081c23" stroke-width="1.800" stroke-linejoin="round"/><path d="M12 6.200V21" stroke="#081c23" stroke-width="1.800"/><path d="M5 8.200q2.300 0 4.300.9M5 12.200q2.300 0 4.300.9M19 8.200q-2.300 0-4.300.9M19 12.200q-2.300 0-4.300.9" fill="none" stroke="#081c23" stroke-width="1.400" stroke-linecap="round"/></symbol>
     <symbol id="v-sieg" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2.800" fill="#ffc83d" stroke="#081c23" stroke-width="1.900"/><path d="M8 12.300l3 3.200 5.200-6.500" fill="none" stroke="#081c23" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -3317,10 +3342,10 @@ const ERFOLGE = [
   { id: 'treu10', name: 'Inselkundig', text: 'Spiele zehn Partien zu Ende.', ic: 'v-fest', ziel: 10, laufend: true, wert: (f, b) => b.p },
   { id: 'clans6', name: 'Sechs Banner', text: 'Gewinne mit jedem der sechs Clans.', ic: 'v-sieg', ziel: 6, laufend: true, wert: (f, b) => CLANS.filter(c => b.clans[c] && b.clans[c][1] > 0).length },
   { id: 'runde4', name: 'Voller Tisch', text: 'Gewinne gegen mindestens drei Gegner.', ic: 'v-buendnis', ziel: 1, wert: f => ja(f.sieg && f.gegner >= 3) },
-  { id: 'schwer', name: 'Schachmatt', text: 'Besiege einen schweren KI-Gegner.', ic: 'v-stufe', ziel: 1, geraet: true, wert: f => ja(f.sieg && f.schwer) },
+  { id: 'schwer', name: 'Schachmatt', text: 'Besiege einen schweren KI-Gegner.', ic: 'v-kampf', ziel: 1, geraet: true, wert: f => ja(f.sieg && f.schwer) },
   { id: 'blitz', name: 'Sturmschritt', text: 'Gewinne in höchstens 14 Runden. Kurze Partien zählen nicht.', ic: 'v-schritt', ziel: 1, wert: f => ja(f.sieg && !f.kurz && f.runden <= 14) },
   { id: 'knapp', name: 'Um Haaresbreite', text: 'Gewinne, während einem Gegner nur noch eine Siegkarte fehlt.', ic: 'v-sieg', ziel: 1, wert: f => ja(f.sieg && f.knapp) },
-  { id: 'aufholen', name: 'Aufholjagd', text: 'Gewinne, obwohl du zur Halbzeit bei den Siegkarten hinten lagst.', ic: 'v-stufe', ziel: 1, wert: f => ja(f.sieg && f.hinten) },
+  { id: 'aufholen', name: 'Aufholjagd', text: 'Gewinne, obwohl du zur Halbzeit bei den Siegkarten hinten lagst.', ic: 'u-vor', ziel: 1, wert: f => ja(f.sieg && f.hinten) },
   { id: 'alle5', name: 'Fünf von fünf', text: 'Erfülle in Neuland alle fünf Siegkarten.', ic: 'v-sieg', ziel: 5, wert: f => (f.x ? f.karten : 0) },
   { id: 'frieden', name: 'Ohne Klinge', text: 'Gewinne, ohne ein einziges Mal anzugreifen.', ic: 'v-buendnis', ziel: 1, wert: f => ja(f.sieg && f.chronik && !f.angriffe) },
   { id: 'reich30', name: 'Weites Land', text: 'Besitze am Ende 30 Felder.', ic: 'v-feld', ziel: 30, wert: f => f.felder },
@@ -9784,6 +9809,8 @@ const pname = pid => esc(g.players[pid].name);
 const terrName = n => E.TERRAIN[E.SLOT_TERRAIN[Math.max(1, Math.min(5, n)) - 1]].name;
 const who = pid => `<span class="pg" style="--c:${col(pid)}"><i></i>${pname(pid)}</span>`;
 const icon = (id, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+/** Abzeichen einer Kartenstufe: überall dasselbe Schild mit römischer Zahl. */
+const stufe = (n, cls = '') => `<svg class="lv ${cls}" aria-hidden="true"><use href="#lv-${n}"/></svg>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const tn = t => E.TYPE_NAME[t].replace('\u00AD', '');      // Kartenname ohne Trennzeichen für Fließtext
 const armyMode = r => r && r.type === 'wehr' && r.mode === 'army';
@@ -10284,6 +10311,35 @@ function nextTech(p, n) {
   for (let i = 1; i <= 24; i++) { t = t >= 24 ? E.TECH_LOOP : t + 1; if (E.TECH[t]) return { lvl: E.TECH[t], at: t, now: i <= n }; }
   return null;
 }
+/** Alle Aufstiege, die das Vorrücken um n Felder bringt, als Liste der Zielstufen. */
+function techUps(p, n) {
+  const out = [];
+  for (let i = 0, t = p.tech; i < n; i++) { t = t >= 24 ? E.TECH_LOOP : t + 1; if (E.TECH[t] && g.types.some(k => p.lvl[k] < E.TECH[t])) out.push(E.TECH[t]); }
+  return out;
+}
+/** „2 Aufstiege: II, III“ mit Abzeichen. */
+const upsText = l => `<span class="lvs">${l.map(x => stufe(x)).join('')}</span><b>${l.length === 1 ? `1 Aufstieg auf Stufe ${E.ROMAN[l[0]]}` : new Set(l).size === 1 ? `${l.length} Aufstiege auf Stufe ${E.ROMAN[l[0]]}` : `${l.length} Aufstiege: Stufe ${l.map(x => E.ROMAN[x]).join(' und ')}`}</b>`;
+const gainRow = e => `<span class="gn${e.b === null ? ' weg' : e.a === null ? ' neu' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span>${e.b == null ? '' : `<b>${e.a != null ? `${e.a} › ` : ''}<em>${e.b}</em></b>`}</span>`;
+let upSeen = '', upSince = 0, upZug = { k: '', n: 0 };
+/** Offene Aufstiege des Spielers und wie viele es in diesem Zug zusammen sind. */
+function upStand() {
+  const pid = E.actor(g), offen = g.queue.filter(q => q.k === 'upgrade' && q.pid === pid).map(q => q.level), k = `${g.round}:${g.turn}:${pid}`;
+  if (upZug.k !== k || offen.length > upZug.n) upZug = { k, n: offen.length, l: offen };
+  return { offen, alle: upZug.l, nr: upZug.n - offen.length + 1, key: `${k}:${offen.length}:${offen[0]}` };
+}
+/** Übersicht beim Aufstieg: Zielstufe, Zahl der Aufstiege und jede Karte, die aufsteigen kann. */
+function openUp() {
+  if (g.phase !== 'upgrade' || !mine()) return;
+  const p = g.players[E.actor(g)], to = g.queue[0].level, st = upStand(), kann = p.row.filter(t => p.lvl[t] < to), rest = p.row.filter(t => p.lvl[t] >= to);
+  upSeen = st.key; upSince = Date.now();
+  show(`<div class="uph">${stufe(to, 'gross')}<div><h2>Aufstieg auf Stufe ${E.ROMAN[to]}</h2><p>${st.alle.length > 1 ? `Aufstieg ${st.nr} von ${st.alle.length} in diesem Zug` : 'Ein Aufstieg in diesem Zug'}</p>${st.alle.length > 1 ? `<div class="upz">${st.alle.map((l, i) => `<i class="${i + 1 < st.nr ? 'fertig' : i + 1 === st.nr ? 'jetzt' : ''}">${stufe(l)}</i>`).join('')}</div>` : ''}</div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<h3>${kann.length === 1 ? 'Diese Karte kann' : `Diese ${kann.length} Karten können`} aufsteigen, wähle eine</h3>
+<div class="upl">${kann.map(t => {
+    const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [t]: to }) });
+    return `<button class="upr s${E.rawSlot(g, p, t)}" data-do="steige:${t}" aria-label="${tn(t)} von Stufe ${E.ROMAN[p.lvl[t]]} auf Stufe ${E.ROMAN[to]} heben"><span class="art"><svg aria-hidden="true"><use href="#a-${t}"/></svg></span><span class="un"><b>${tn(t)}</b><small>${E.cardDef(g, q, t).name}</small></span><span class="uz">${stufe(p.lvl[t], 'alt')}<i>›</i>${stufe(to)}</span><span class="ug">${gains(t, p, to).map(gainRow).join('')}</span></button>`;
+  }).join('')}</div>
+${rest.length ? `<p class="upx">Schon so weit: ${rest.map(t => `<span>${stufe(p.lvl[t])}${tn(t)}</span>`).join('')}</p>` : ''}`, 'up', 'auf');
+}
 /** Vorschau auf den Aufstieg beim Zeigen auf eine Fokuskarte, solange geforscht oder aufgestiegen wird. */
 function upTip(type, el) {
   const p = g.players[viewPid()], up = g.phase === 'upgrade', nt = up ? { lvl: g.queue[0].level, now: true } : nextTech(p, g.res.adv), t = $('tip');
@@ -10293,9 +10349,9 @@ function upTip(type, el) {
   if (t.className !== 'up' || t.dataset.k !== key) {
     const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [type]: nt.lvl }) }), list = ok ? gains(type, p, nt.lvl) : [];
     t.className = 'up'; t.dataset.k = key;
-    t.innerHTML = `<div class="hx-h dk" style="--t:var(--raised)">${icon('i-' + type)}<div style="min-width:0;flex:1"><b>${tn(type)}</b><small>${ok ? E.cardDef(g, q, type).name : E.cardDef(g, p, type).name}</small></div><span class="upl">${E.ROMAN[lvl]}${ok ? ` › ${E.ROMAN[nt.lvl]}` : ''}</span></div>
+    t.innerHTML = `<div class="hx-h dk" style="--t:var(--raised)">${icon('i-' + type)}<div style="min-width:0;flex:1"><b>${tn(type)}</b><small>${ok ? E.cardDef(g, q, type).name : E.cardDef(g, p, type).name}</small></div><span class="uz">${stufe(lvl, ok ? 'alt' : '')}${ok ? `<i>›</i>${stufe(nt.lvl)}` : ''}</span></div>
 <div class="hx-b">${ok ? list.map(e => `<div class="fr${e.b === null ? ' weg' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span><b>${e.b === null || e.b == null ? '' : e.a != null ? `${e.a} › <em>${e.b}</em>` : `<em>${e.b}</em>`}</b></div>`).join('') || '<div>Keine Änderung.</div>' : `<div>Steht schon auf Stufe ${E.ROMAN[lvl]}. Dieser Aufstieg bringt ihr nichts.</div>`}
-${up ? (ok ? `<div class="act">${v('stufe')}<span>Klicken: auf Stufe ${E.ROMAN[nt.lvl]} heben</span></div>` : '') : `<div class="act no"><span>${nt.now ? `Beim Vorrücken erreichst du Feld ${nt.at} und darfst eine Karte auf Stufe ${E.ROMAN[nt.lvl]} heben.` : `Den Aufstieg gibt es erst auf Feld ${nt.at}, dafür reicht dieser Zug nicht.`}</span></div>`}</div>`;
+${up ? (ok ? `<div class="act">${stufe(nt.lvl)}<span>Klicken: auf Stufe ${E.ROMAN[nt.lvl]} heben</span></div>` : '') : `<div class="act no"><span>${nt.now ? `Beim Vorrücken erreichst du Feld ${nt.at} und darfst eine Karte auf Stufe ${E.ROMAN[nt.lvl]} heben.` : `Den Aufstieg gibt es erst auf Feld ${nt.at}, dafür reicht dieser Zug nicht.`}</span></div>`}</div>`;
   }
   t.hidden = false;
   const b = el.getBoundingClientRect(), w = t.offsetWidth;      // über der Karte, damit die Nachbarkarten frei bleiben
@@ -10308,7 +10364,7 @@ function cardFace(p, type, o = {}) {
   const raw = E.rawSlot(g, p, type), lvl = p.lvl[type], c = E.cardDef(g, p, type), cap = E.tokenCap(g, p.id), gov = p.gov === type;
   const neu = o.to ? gains(type, p, o.to) : [];
   const ef = effects(type, p).filter(e => !e.x && e.n != null).map(e => { const d = neu.find(x => x.i === e.i && x.b != null && x.a != null); return `<span${d ? ' class="nu"' : ''}>${v(e.i)}${d ? `${d.a}›${d.b}` : e.n}</span>`; }).join('');
-  return `<${o.tag || 'div'} class="fc s${raw} ${o.cls || ''}" data-t="${type}"${o.attr || ''}><span class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${gov ? '<i class="gv">+1</i>' : ''}</span><span class="lvl${o.up ? ' up' : ''}">${o.up || E.ROMAN[lvl]}</span></span><span class="bd"><span class="ty">${icon('i-' + type)}<span>${E.TYPE_NAME[type]}</span></span><span class="nm">${c.name}</span><span class="ef">${ef}</span><span class="tk">${coins(p.tok[type], cap)}</span></span></${o.tag || 'div'}>`;
+  return `<${o.tag || 'div'} class="fc s${raw} ${o.cls || ''}" data-t="${type}"${o.attr || ''}><span class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${gov ? '<i class="gv">+1</i>' : ''}</span><span class="lvl${o.up ? ' up' : ''}">${o.up ? `${stufe(lvl, 'alt')}${v('stufe')}` : ''}${stufe(o.up || lvl)}</span></span><span class="bd"><span class="ty">${icon('i-' + type)}<span>${E.TYPE_NAME[type]}</span></span><span class="nm">${c.name}</span><span class="ef">${ef}</span><span class="tk">${coins(p.tok[type], cap)}</span></span></${o.tag || 'div'}>`;
 }
 let dealt = null;
 function renderDock() {
@@ -10316,18 +10372,19 @@ function renderDock() {
   const govs = my && g.phase === 'gov' ? E.govOptions(g, pid) : [];
   $('dock').style.setProperty('--c', col(pid));
   $('row').className = p.row.length > 5 ? 'six' : '';
+  const ups = my && r && r.type === 'wissen' && g.phase === 'resolve' ? techUps(p, r.adv) : [];
   const box = $('row'), old = {};
   if (dealt && dealt.pid === pid) box.querySelectorAll('.fc').forEach(el => { old[el.dataset.t] = el.getBoundingClientRect().left; });
   box.innerHTML = p.row.map(type => {
     const slot = E.rawSlot(g, p, type), lvl = p.lvl[type], gov = p.gov === type;
-    let cls = '', act = `card:${type}`, up = '', to = 0;
+    let cls = '', act = `card:${type}`, up = 0, to = 0;
     if (!my) { if (live && r && g.phase === 'resolve') cls = r.type === type ? 'act' : 'dim'; }
     else if (g.phase === 'choose') cls = 'can';
     else if (g.phase === 'token') { if (p.tok[type] < cap) { cls = 'can'; act = `token:${type}`; } else cls = 'dim'; }
-    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = `${E.ROMAN[lvl]} › ${E.ROMAN[q.level]}`; to = q.level; } else cls = 'dim'; }
+    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = to = q.level; } else cls = 'dim'; }
     else if (g.phase === 'gov') { if (govs.includes(type)) { cls = 'can'; act = `gov:${type}`; } else cls = 'dim'; }
-    else if (r) cls = r.type === type ? 'act' : 'dim';
-    return cardFace(p, type, { tag: 'button', cls, up, to, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
+    else if (r) { cls = r.type === type ? 'act' : 'dim'; up = ups.find(l => lvl < l) || 0; if (up && cls === 'dim') cls = 'bald'; }
+    return cardFace(p, type, { tag: 'button', cls, up, to, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]}${up ? `, kann auf Stufe ${E.ROMAN[up]} steigen,` : ''} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
   }).join('');
   if (!calm() && !preview) box.querySelectorAll('.fc').forEach((el, i) => {      // Karten gleiten auf ihren neuen Platz; beim Spielerwechsel wird neu ausgeteilt
     if (!el.animate) return;
@@ -10335,7 +10392,13 @@ function renderDock() {
     if (!dealt || dealt.pid !== pid) el.animate([{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: i * 35, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'backwards' });
     else if (x != null && Math.abs(x - el.getBoundingClientRect().left) > 4) el.animate([{ transform: `translateX(${x - el.getBoundingClientRect().left}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,.8,.3,1)' });
   });
-  dealt = preview ? null : { pid };
+  if (!calm() && dealt && dealt.pid === pid && dealt.lvl) box.querySelectorAll('.fc').forEach(el => {      // frisch aufgestiegen: Das neue Abzeichen wird aufgeprägt
+    const t = el.dataset.t;
+    if (!el.animate || !(p.lvl[t] > dealt.lvl[t])) return;
+    el.querySelector('.lvl').animate([{ transform: 'scale(3.2) rotate(-14deg)', opacity: 0 }, { transform: 'scale(.86)', opacity: 1, offset: .55 }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.3,.8,.3,1)' });
+    el.animate([{ boxShadow: '0 0 0 2px var(--ink),0 0 0 6px var(--buoy),0 0 34px 8px var(--buoy)' }, {}], { duration: 1300, easing: 'ease-out' });
+  });
+  dealt = preview ? null : { pid, lvl: Object.assign({}, p.lvl) };
 
   let say = '', acts = '';
   const B = (label, d, cls = '', dis = false) => { acts += `<button class="btn ${cls}" data-do="${d}"${dis ? ' disabled' : ''}>${label}</button>`; };
@@ -10345,7 +10408,11 @@ function renderDock() {
   else if (!my) say = waitText();
   else if (g.phase === 'choose') say = 'Wähle eine Fokuskarte. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. <span class="mouse">Zeig auf eine Karte, um ihre Ziele auf der Insel zu sehen.</span></small>';
   else if (g.phase === 'token') say = `Lege ${q.n} Handelsmarker auf ${q.n === 1 ? 'eine Fokuskarte' : 'deine Fokuskarten'}. <small>${esc(q.why)}</small>`;
-  else if (g.phase === 'upgrade') say = `Neue Erkenntnis: Tippe die Karte an, die auf Stufe ${E.ROMAN[q.level]} steigt.`;
+  else if (g.phase === 'upgrade') {
+    const st = upStand(), n = p.row.filter(t => p.lvl[t] < q.level).length;
+    say = `<span class="ups">${stufe(q.level, 'gross')}<span><b>Aufstieg auf Stufe ${E.ROMAN[q.level]}</b>${st.alle.length > 1 ? `Aufstieg ${st.nr} von ${st.alle.length}. ` : ''}Tippe eine Karte an, ${n === 1 ? '1 kann' : `${n} können`} aufsteigen.</span></span>`;
+    B(stufe(q.level) + 'Alle Aufstiege ansehen', 'sheet:up', 'pri');
+  }
   else if (g.phase === 'gov') {
     say = `Regierungswechsel: Tippe eine deiner beiden linken Karten an. Ihre Regierungsform lässt sie einen Platz stärker wirken. <small>${govs.map(t => `${tn(t)}: ${E.GOV[t]}`).join(', ')}. Bisher: ${p.gov ? E.GOV[p.gov] : 'keine'}.</small>`;
     B(p.gov ? `${E.GOV[p.gov]} behalten` : 'Keine ausrufen', 'gov:');
@@ -10364,7 +10431,8 @@ function renderDock() {
       say = `Kultur: Tippe Felder an, noch ${r.left} Marker. <small>Gelände bis ${terrName(r.reach)}, neben deinen Städten oder Markern.</small>`;
       B(`${v('marker')}+1 Marker <small>(${tok})</small>`, 'spend', '', tok <= 0); B('Fertig', 'done', r.left <= 0 ? 'pri' : '');
     } else if (r.type === 'wissen') {
-      say = `Wissen: ${r.adv} Felder auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small>`;
+      const nt = nextTech(me, r.adv), fehlt = nt && !ups.length ? (nt.at > me.tech ? nt.at - me.tech : nt.at - me.tech + 25 - E.TECH_LOOP) - r.adv : 0;
+      say = `Wissen: ${plural(r.adv, 'Feld', 'Felder')} auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small><span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}.` : ''}</span>`;
       B(v('wissen') + 'Vorrücken', 'go', 'pri'); B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0);
     } else if (r.type === 'handel') {
       say = r.sel == null ? 'Handel: Wähle einen Händler.' : `Handel: Tippe das Ziel für Händler ${r.sel + 1}. <small>${r.range} Felder weit, Gelände bis ${terrName(r.maxD)}${r.water ? ', auch über Wasser' : ''}.${g.x ? ' Hell: hinziehen und mit dem letzten Schritt den Nebel lüften.' : ''}${none ? ' Gerade ist nichts erreichbar.' : ''}</small>`;
@@ -10439,7 +10507,7 @@ const lehreOffen = () => !net.code && (preview || g.phase === 'over') && store.g
 const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
 function lehre(a) {
   if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
-    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'v-stufe') + '<div class="btns"><button class="btn pri big" data-do="lehre:los">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>'); unter = true; document.body.classList.add('mitseite'); return;
+    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + '<div class="btns"><button class="btn pri big" data-do="lehre:los">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>'); unter = true; document.body.classList.add('mitseite'); return;
   }
   if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.GAME, EilandLehre.LEVELS, EilandLehre.start()); return; }
   if (!g.tut) return;
@@ -10501,6 +10569,10 @@ function nextDialog() {
   if (g.phase !== 'over' && neueTaten().length) return openTaten();
   if (g.phase === 'over' && !seen.over) return openOver();
   if (g.phase === 'sage' && mine()) { lastActor = E.actor(g); return openSage(); }
+  if (g.phase === 'upgrade' && mine() && !EilandLehre.tip(g)) {
+    if (upStand().key !== upSeen) { lastActor = E.actor(g); return openUp(); }
+    if (modal === 'up') return;
+  }
   if (modal && modal !== 'setup') hide();
   const a = E.actor(g);
   if (a !== lastActor) { if (lastActor !== -1 && g.phase !== 'over') toast(net.code && isMine(a) ? `Du bist dran, ${g.players[a].name}.` : `${g.players[a].name} ist dran.`); lastActor = a; }
@@ -10659,11 +10731,11 @@ function openCard(type) {
   const u = g.x && clan(pid).unique.type === type ? clan(pid).unique : null;
   const levels = E.CARDS[type].map((lc0, j) => {
     const own = u && j === 0, lc = own ? Object.assign({}, lc0, u.card) : lc0;
-    return `<li class="${j + 1 === lvl ? 'cur' : j + 1 < lvl ? 'old' : ''}"><b>${E.ROMAN[j + 1]}</b><span>${lc.name}</span><span class="le">${levelBits[type](lc).map(([ic, x]) => `<span>${v(ic)}${x}</span>`).join('')}</span>${own ? `<small>Sonderkarte: ${u.text}</small>` : ''}</li>`;
+    return `<li class="${j + 1 === lvl ? 'cur' : j + 1 < lvl ? 'old' : ''}"><b>${stufe(j + 1)}</b><span>${lc.name}</span><span class="le">${levelBits[type](lc).map(([ic, x]) => `<span>${v(ic)}${x}</span>`).join('')}</span>${own ? `<small>Sonderkarte: ${u.text}</small>` : ''}</li>`;
   }).join('');
   const playable = !preview && g.phase === 'choose' && mine();
   const effs = effects(type, p).map(e => `${e.or ? '<span class="or">oder</span>' : ''}<div class="ef1">${e.t ? hexIcon(e.t) : v(e.i)}${e.n != null ? `<b>${e.n}${e.plus ? `<small title="Bonus aus Stufe, Clan, Bündnissen und Wundern">+${e.plus}</small>` : ''}</b>` : ''}<span>${e.l}</span></div>`).join('');
-  show(`<div class="cv"><article class="tc s${raw}"><div class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${slot !== raw ? '<i class="gv">+1</i>' : ''}</span><span class="lvl">${E.ROMAN[lvl]}</span></div>
+  show(`<div class="cv"><article class="tc s${raw}"><div class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${slot !== raw ? '<i class="gv">+1</i>' : ''}</span><span class="lvl">${stufe(lvl)}</span></div>
 <div class="tb"><div class="rib">${icon('i-' + type)}${tn(type)}</div><h2>${c.name}</h2><p>${kw(cardText(type))}</p><div class="coins">${coins(p.tok[type], cap)}<span>${p.tok[type] ? `bis zu +${p.tok[type]} beim Ausspielen` : 'noch keine Handelsmarker'}</span></div></div></article>
 <div><div class="hd"><button class="nav" data-do="card:${p.row[(i + n - 1) % n]}" aria-label="Vorige Karte">‹</button><h3>${`Auf Platz ${raw}`}</h3><button class="nav" data-do="card:${p.row[(i + 1) % n]}" aria-label="Nächste Karte">›</button><button class="x" data-do="close" aria-label="Schließen">×</button></div>
 <div class="rail" role="img" aria-label="Platz ${raw}, reicht bis ${terrName(slot)}">${E.SLOT_TERRAIN.map((t, j) => `<i class="s${j + 1}${j + 1 === slot ? ' at' : j + 1 < slot ? ' on' : ''}">${j + 1}${`<svg viewBox="-36 -36 72 72"><use href="#t-${t}" x="-36" y="-36" width="72" height="72"/></svg>`}</i>`).join('')}</div>
@@ -10710,7 +10782,7 @@ function techTrack(p) {
   let s = '';
   for (let i = 1; i <= 24; i++) {
     const th = E.TECH[i], cls = ((p.top || i < p.tech) && i !== p.tech ? 'done' : '') + (th ? ' th' : '') + (i === p.tech ? ' at' : '');
-    s += `<i class="${cls}">${th ? E.ROMAN[th] : i}</i>`;
+    s += `<i class="${cls}">${th ? stufe(th) : i}</i>`;
   }
   return `<div class="track" role="img" aria-label="Wissensscheibe, Feld ${p.tech} von 24">${s}</div>`;
 }
@@ -10779,7 +10851,7 @@ function openClan(k, from) {
   show(`<div class="chero">${clanArt(k)}<button class="x" data-do="close" aria-label="Schließen">×</button><div>${crest(k, 'xl')}<div><h2>${c.name}</h2><q>${s.motto}</q></div></div></div>
 <div class="cp cnav" role="group" aria-label="Clan ansehen">${Object.keys(E.CLANS).map(o => `<button data-do="lore:${from}.${o}" aria-pressed="${o === k}" title="${E.CLANS[o].name}" aria-label="${E.CLANS[o].name}">${crest(o)}</button>`).join('')}</div>
 <div class="clore"><div><h3>Die Geschichte</h3>${s.text.map(t => `<p>${t}</p>`).join('')}</div>
-<div><h3>So spielt der Clan</h3><div class="stack"><div class="mw"><span class="em">${v('krone')}</span><span>${s.head}<small>führt den Clan</small></span></div><div class="mw"><span class="em">${v('stufe')}</span><span>${s.style}<small>passende Spielweise</small></span></div></div>
+<div><h3>So spielt der Clan</h3><div class="stack"><div class="mw"><span class="em">${v('krone')}</span><span>${s.head}<small>führt den Clan</small></span></div><div class="mw"><span class="em">${v('u-pokal')}</span><span>${s.style}<small>passende Spielweise</small></span></div></div>
 <p class="cbonus">${kw(c.text)}</p>${from === 'p' && !g.x ? '' : `<p class="cbonus"><b>${c.unique.card.name}</b> (Sonderkarte mit Neuland): ${kw(c.unique.text)}</p>`}
 <h3>Fokusleiste zu Beginn</h3><ol class="crow">${row.map(t => `<li>${v('i-' + t)}<span>${tn(t)}</span></li>`).join('')}</ol></div></div>
 <div class="btns" style="margin-top:14px">${seat ? `<button class="btn pri big" data-do="clan:${i}.${k}">Als Spieler ${i + 1} wählen</button>` : from === 'm' ? `<button class="btn pri big" data-do="spiele:${k}">Mit diesem Clan spielen</button>` : ''}<button class="btn big" data-do="${from === 'p' ? 'back' : 'close'}">${i != null ? 'Zurück zur Auswahl' : from === 'm' ? 'Alle Clans' : 'Zurück zur Insel'}</button></div>`, null, 'clan');
@@ -10956,6 +11028,7 @@ function openStand() {
 <div class="btns two" style="margin-top:14px"><button class="btn pri big" data-do="sheet:victory">${g.sturm ? 'So gewinnt ihr' : 'Ziele ansehen'}</button><button class="btn big" data-do="sheet:stats">Statistik</button></div>`);
 }
 const SHEETS = {
+  up: openUp,
   stand: openStand,
   victory() {
     if (g.sturm) return openStorm();
@@ -11473,7 +11546,7 @@ function openWer(i) {
   const x = hierVon(b);
   const feld = (ic, wert, name) => `<div>${v(ic)}<b>${wert}</b><small>${name}</small></div>`;
   show(`<div class="sh">${crest(liebling(b), 'xl')}<div style="flex:1;min-width:0"><h2>${esc(b.name)}</h2><p class="sub">Platz ${i + 1}${eng ? ` (${listenTitel()})` : ''}, spielt am liebsten ${E.CLANS[liebling(b)].name}</p></div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
-<div class="werte">${feld('krone', R.ruhm(x), 'Ruhm')}${feld('stufe', x.s, x.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', x.p, x.p === 1 ? 'Partie' : 'Partien')}${eng ? feld('sieg', x.k, x.k === 1 ? 'Siegkarte' : 'Siegkarten') : feld('welle', b.lang, 'Siege in Folge')}</div>
+<div class="werte">${feld('krone', R.ruhm(x), 'Ruhm')}${feld('u-pokal', x.s, x.s === 1 ? 'Sieg' : 'Siege')}${feld('fest', x.p, x.p === 1 ? 'Partie' : 'Partien')}${eng ? feld('sieg', x.k, x.k === 1 ? 'Siegkarte' : 'Siegkarten') : feld('welle', b.lang, 'Siege in Folge')}</div>
 <p class="note">${halle.mon ? monatName(halle.mon) : 'Insgesamt'}: ${Object.entries(E.LENGTHS).map(([n, t]) => `${t.toLowerCase()} ${R.ruhm(R.sicht(b, halle.mon, +n))}`).join(', ')} Ruhm.</p>${erfolgeHtml(b, hier)}
 <div class="btns" style="margin-top:14px"><button class="btn big" data-do="ruhm:zurueck">Zurück zur Bestenliste</button></div>`, null, 'wide');
   unter = draussen; zeigeHaupt();
@@ -11675,7 +11748,7 @@ function zeigeHaupt() {
   const klein = (s, ic, titel) => `<button class="hk" data-do="seite:${s}"${an(s)}>${v(ic)}<span>${titel}</span></button>`;
   const html = `<h1><button data-do="seite:" aria-label="Eiland, Hauptmenü">Ei<span>l</span>and</button></h1><p class="hspruch">Eine Insel, sechs Clans und viel Nebel.</p>
 <nav aria-label="Hauptmenü">${w}${lehreTop()}${gross('solo', 'v-wuerfel', 'Neue Partie', 'Gegen die KI oder reihum an einem Gerät')}${gross('online', 'v-buendnis', 'Online spielen', onlineText())}
-<div class="hklein">${neu ? '' : `<button class="hk" data-do="lehre:start">${v('v-stufe')}<span>Einführung</span></button>`}${klein('clans', 'v-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-log', 'Regeln')}${klein('opt', 'u-ton', 'Einstellungen')}${neu ? '' : klein('konto', 'v-armee', 'Konto')}</div></nav>
+<div class="hklein">${neu ? '' : `<button class="hk" data-do="lehre:start">${v('u-los')}<span>Einführung</span></button>`}${klein('clans', 'v-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-log', 'Regeln')}${klein('opt', 'u-ton', 'Einstellungen')}${neu ? '' : klein('konto', 'v-armee', 'Konto')}</div></nav>
 <button class="hich" data-do="seite:konto"${an('konto')}>${me ? `<i class="hda"></i><span>Angemeldet als <b>${esc(me.name)}</b></span>` : `<i></i><span>${net.st === 'none' ? 'Du spielst ohne Konto' : net.st === 'ready' ? 'Nicht angemeldet. <b>Anmelden</b>' : 'Verbindung wird gesucht …'}</span>`}</button>`;
   document.body.classList.toggle('mitseite', !!seite);
   $('hzurueck').lastElementChild.textContent = unter ? 'Zurück' : 'Hauptmenü';
@@ -11749,7 +11822,8 @@ const DO = {
   card: openCard,
   play(t) { hide(); run({ t: 'play', card: t }); },
   token(t) { run({ t: 'token', card: t }); },
-  upgrade(t) { run({ t: 'upgrade', card: t }); },
+  upgrade(t) { hideTip(); run({ t: 'upgrade', card: t }); },
+  steige(t) { if (Date.now() - upSince > 350) { hide(); run({ t: 'upgrade', card: t }); } },      // ein Doppeltipp soll nicht zwei Karten heben
   gov(t) { run({ t: 'gov', card: t || null }); },
   spend() { run({ t: 'spend' }); }, reroll() { run({ t: 'reroll' }); }, done() { run({ t: 'done' }); }, go() { run({ t: 'go' }); }, pass() { run({ t: 'pass' }); },
   end() { undo = null; run({ t: 'end' }); },
@@ -11760,7 +11834,7 @@ const DO = {
   wonder(id) { hide(); run({ t: 'wonder', id }); },
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
   attack() { hide(); run({ t: 'hex', k: spot }); },
-  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; gemerkt(); commit(); render(); toast('Zug zurückgenommen.'); },
+  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; upSeen = ''; upZug.k = ''; gemerkt(); commit(); render(); toast('Zug zurückgenommen.'); },
   seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter,
   teil(n) { teil = TEILE[n] ? n : 'clans'; gedrueckt('teil', teil); document.querySelectorAll('#panel [data-teil]').forEach(x => { x.hidden = x.dataset.teil !== teil; }); $('panel').scrollTop = 0; },
   neuOffen() { syncSetup(); neuOffen = !neuOffen; $('newbox').innerHTML = newTableHtml(); },
