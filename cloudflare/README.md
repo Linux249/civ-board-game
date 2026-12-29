@@ -42,4 +42,5 @@ npx wrangler dev          # http://localhost:8787, läuft in der Cloudflare-Lauf
 - **Einmalig:** Beim ersten Start dieser Fassung werden Tische aus der Zeit vor den Benutzernamen gelöscht.
 - **Geprüft** ist der Worker lokal in der Cloudflare-Laufzeit (`wrangler dev`, wrangler 4.177): zwei Spieler
   und ein Zuschauer über eine ganze Partie, Wiedereinstieg nach Neuladen, Weiterspielen nach einer Pause und
-  nach einem Neustart. Auf Cloudflares Netz selbst lief er noch nicht.
+  nach einem Neustart.
+  Live läuft er unter <https://eiland.julian-libor.workers.dev>.
