@@ -712,6 +712,31 @@ function create(el, haken) {
     weg(auswahl); auswahl = null;
     if (opt.wahl != null && g.hex[opt.wahl]) { const f = [...figuren.values()].find(q => q.k === opt.wahl && q.f === opt.wahlFarbe && q.art === opt.wahlArt), b = new Bau(); b.leucht(() => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; b.kasten(.17, .035, .05, '#ffffff', Math.cos(a) * .38, 0, Math.sin(a) * .38, -a + Math.PI / 2); } b.bei(0, .98, 0, 0, 1, () => b.setz(form('r0.000/4', () => new T.CylinderGeometry(0, 1, 1, 4).translate(0, .5, 0)), '#ffffff', 0, .2, 0, .1, .2, .1, Math.PI)); }); auswahl = gruppe(b.fertig()); auswahl.userData.f = f; const [x, z] = ORT(g.hex[opt.wahl]); auswahl.position.set(x, HOEHE[g.hex[opt.wahl].t] + .02, z); welt.add(auswahl); }
   }
+  // Plünderer ziehen: Ein dunkler Schleier wird als letztes Durchsichtiges gezeichnet, nur die Plünderer kommen danach und bleiben hell.
+  // Dafür tragen ihre Teile solange durchsichtige Zwillinge der Materialien. Der Zwilling des Leuchtmaterials pulsiert: Sockelrand und Augen glühen auf.
+  let spot = false, spotVon = 0, spotZu = 0, spotT0 = 0;
+  const SPOT_MS = 450, schleierForm = new T.BufferGeometry(), zwillinge = new Map();
+  schleierForm.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));      // Fläche über das ganze Bild, unabhängig von der Kamera
+  const schleierMat = new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { a: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform float a;void main(){gl_FragColor=vec4(.008,.07,.1,a);}' });
+  const schleier = new T.Mesh(schleierForm, schleierMat); schleier.frustumCulled = false; schleier.renderOrder = 10; schleier.visible = false; schleier.raycast = () => {}; szene.add(schleier);
+  const zwilling = m => { if (!zwillinge.has(m)) { const z = m.clone(); z.transparent = true; z.depthWrite = true; z.onBeforeCompile = m.onBeforeCompile; z.customProgramCacheKey = () => 'zw' + m.uuid; zwillinge.set(m, z); } return zwillinge.get(m); };
+  /** an: Plünderer über den Schleier heben; aus: alles zurück. */
+  function hebe(q, an) {
+    q.traverse(x => { if (!x.isMesh) return; if (an) { if (!x.userData.orig) { x.userData.orig = x.material; x.material = zwilling(x.material); } x.renderOrder = 20; } else if (x.userData.orig) { x.material = x.userData.orig; delete x.userData.orig; x.renderOrder = 0; } });
+  }
+  const spotWert = () => spotVon + (spotZu - spotVon) * (ruhig() ? 1 : sanft(klemm((performance.now() - spotT0) / SPOT_MS, 0, 1)));
+  function scheinwerfer(an) { spotVon = spot ? spotWert() : 0; spotZu = an ? 1 : 0; spotT0 = performance.now(); if (an) spot = true; anstoss(); }
+  /** Vor jedem Bild. Rückgabe: weiterzeichnen, solange der Sockel pulsiert. */
+  function spotStellen(z) {
+    if (!spot) return false;
+    const s = spotWert();
+    if (s < .004 && spotZu === 0) { for (const [id, f] of figuren) if (id[0] === 'b') hebe(f.q, false); schleier.visible = false; spot = false; return false; }
+    for (const [id, f] of figuren) if (id[0] === 'b') hebe(f.q, true);
+    const p = s * (ruhig() ? .7 : .5 + .5 * Math.sin(z * 5)), w = 1 + .9 * p;      // das Rot (#ff5252) wird heller, fast weißglühend
+    zwilling(glanz).color.setRGB(1, w, w);
+    schleier.visible = true; schleierMat.uniforms.a.value = .62 * s;
+    return true;
+  }
   const zb = new Bau(); ringBand(zb, .9, .97, 0, '#ffffff'); zeiger = gruppe(zb.fertig()); zeiger.visible = false; szene.add(zeiger);
 
   /** o: farbe(pid), tinte(pid), nat(i), ort(i), felder: Map Feld → 'ziel' | 'angriff' | 'nebel', wahl: Feld, wahlFarbe, wahlArt, taten: was seit dem letzten Mal geschah (bewegung.js), knapp: ohne Rohstoffflug */
@@ -807,7 +832,7 @@ function create(el, haken) {
       for (const a of alt) { const v = klemm((jt - a.t0) / a.ms, 0, 1); if (jt >= a.t0) { a.fn(v); if (!a.still && (v >= 1 || (ambient.an && !opt.knapp))) schatten = true; } if (v < 1) laeuft.push(a); } }
     if (brocken.length) fliegen(dt);
     zeichne();
-    if (ambient.an || rege) lauf = requestAnimationFrame(bild);
+    if (ambient.an || rege || dreck) lauf = requestAnimationFrame(bild);
   }
   function zeichne() {
     const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .1 + puls * .85;
@@ -815,13 +840,14 @@ function create(el, haken) {
     for (const o of schweber) { if (!o.parent || !o.parent.parent) { schweber.delete(o); continue; } const u = o.userData.schwebt, w = u.gr * klemm(ist.d / 15, .85, 1.6); o.scale.setScalar(w); o.position.y = u.y + (w - .9) * .2 + Math.sin(z * 1.6 + u.f) * .035; o.rotation.y = u.pendel ? Math.sin(z * .8 + u.f) * .7 + ist.w : z * .7 + u.f; }
     if (nebel) nebel.userData.setz(z); if (auswahl) { const f = auswahl.userData.f; if (f) auswahl.position.set(f.q.position.x, f.q.position.y + .02, f.q.position.z); auswahl.rotation.y = z * .9; }
     if (schatten) { r.shadowMap.needsUpdate = true; schatten = false; }
+    if (spotStellen(z)) dreck = true;
     stell(ist); r.render(szene, kam);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) anstoss(); });
   if (window.ResizeObserver) new ResizeObserver(groesse).observe(el.parentElement); else addEventListener('resize', groesse);
   el.addEventListener('webglcontextlost', e => { e.preventDefault(); if (haken.verloren) haken.verloren(); }); el.addEventListener('webglcontextrestored', () => { schatten = true; anstoss(); });
   groesse();
-  return { update, umrande, vorschau(ks) { if (!g || !(ks.length || ks.size || vorher.length || vorher.size)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, zuFeld, nah, steht, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
+  return { update, umrande, scheinwerfer, vorschau(ks) { if (!g || !(ks.length || ks.size || vorher.length || vorher.size)) return; vorher = ks; setzeMarken(); anstoss(); }, fit, zoom, dreh, schiebe, zuFeld, nah, steht, buehne, feldBei, lage, zeige(an) { zeigt = an; if (an) { groesse(); schatten = true; anstoss(); } }, get nutzer() { return nutzer; }, verloren: () => r.getContext().isContextLost(),
     get sicht() { return { ...soll }; }, get bewegt() { return laeuft.length + brocken.length; },
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };

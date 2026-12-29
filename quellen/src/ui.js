@@ -72,8 +72,9 @@ const corner = (i, s) => { const a = Math.PI / 180 * (60 * i - 90); return [s * 
 const ownerOf = h => (h.owner != null ? h.owner : h.city ? h.city.o : h.town != null ? g.towns[h.town].lord : null);
 let lastSig = null, brett = null, brett3d = null;      // brett: das 3D-Brett, solange es zu sehen ist
 /** Neuer, geladener oder zurückgenommener Stand: nichts davon als Zug vertonen oder abspielen. */
-function gemerkt(zurueck) { EilandTon.merke(g); EilandBewegt.vergiss(); unterwegs = {}; bewegtBis = 0; clearTimeout(kino); kino = 0; if (zurueck) meldungen.zurueck(); else meldungen.beginne(); }
+function gemerkt(zurueck) { EilandTon.merke(g); EilandBewegt.vergiss(); unterwegs = {}; bewegtBis = 0; clearTimeout(kino); kino = 0; if (zurueck) meldungen.zurueck(); else meldungen.beginne(); scheinwerfer(false); spotEv = g && g.eventLog ? g.eventLog.id : 0; }
 let bewegtBis = 0;      // so lange läuft auf der Karte noch etwas
+let spotEv = 0, spotT = 0;      // Plünderer ziehen: zuletzt abgedunkeltes Ereignis, Uhr bis es wieder hell wird
 const flugzielEl = (pid, was) => (!film && pid === vorratPid() && !$('vorrat').hidden ? $('vorrat').querySelector(`[data-r="${was}"]`) : $('chips').children[pid]);
 /** Hier kommt ein Rohstoff an: beim eigenen Clan im Vorrat, sonst am Wappen. */
 function angekommen(pid, was) {
@@ -1087,11 +1088,24 @@ function commit() { if (net.code) { net.rev++; push(); } else { verbucheHier(); 
 /** Zeigt den nächsten Pflichtdialog (Kampf, Ereignis, Spielende) oder gibt die Karte frei. */
 function pending() {
   if (preview || draussen) return;
-  EilandTon.sieh(g); const w = erstZusehen();
+  EilandTon.sieh(g); pluenderSpot(); const w = erstZusehen();
   if (w > 60) { if (modal === 'combat') hide(); clearTimeout(kino); kino = setTimeout(() => { kino = 0; if (!preview && !draussen) nextDialog(); }, w); } else if (!kino) nextDialog();
   kiSoon();
 }
 let kino = 0;      // Uhr, solange ein Dialog auf die Karte wartet
+/** Ziehen oder kehren Plünderer zurück, tritt die Karte kurz zurück und nur die Plünderer leuchten, solange sie sich bewegen. */
+function pluenderSpot() {
+  const e = g.eventLog; if (!e || e.id <= spotEv) return; spotEv = e.id;
+  if (!(e.ev === 'zug' || e.ev === 'rueck') || !g.barbs.some(b => b.pos != null && g.hex[b.pos] && !g.hex[b.pos].fog)) return;
+  scheinwerfer(true); clearTimeout(spotT);
+  spotT = setTimeout(() => scheinwerfer(false), Math.min(4500, Math.max(2600, bewegtBis - performance.now() + 1200)));
+}
+/** an: alles außer den Plünderern abdunkeln, in 3D und auf der flachen Karte. */
+function scheinwerfer(an) {
+  if (!an) clearTimeout(spotT);
+  if (brett) brett.scheinwerfer(an);
+  $('map').classList.toggle('pspot', !!an);
+}
 const quiet = (a, d) => kiOf(a) && (d == null || kiOf(d));        // Kämpfe unter KI-Gegnern brauchen keinen Dialog
 /** Ein Ergebnis kommt erst als Dialog, wenn es auf der Karte zu sehen war. Rückgabe: Wartezeit in Millisekunden. */
 function erstZusehen() {
