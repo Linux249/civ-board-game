@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /* Eiland – Server zum Selbsthosten. Keine Abhängigkeiten, nur Node.js ab Version 18.
    Er liefert die Seite aus (index.html im selben Ordner) und hält die Online-Tische synchron.
-   Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Cloudflare-Worker.
+   Was erlaubt ist (Namen, Plätze, mehrere Partien pro Person), entscheidet tische.js, gemeinsam mit dem Cloudflare-Worker.
 
      GET    /api/health                 Lebenszeichen ({ push: öffentlicher Schlüssel für Push-Nachrichten })
      POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
-     GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
+     GET    /api/me                     wer bin ich, und an welchen Tischen sitze ich gerade
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
      GET    /api/ruhm[/MONAT[/LÄNGE]]   Bestenliste: { n, top, ich, monate }; MONAT: JJJJ-MM oder alle, LÄNGE: 1 bis 3
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)

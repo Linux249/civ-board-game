@@ -84,7 +84,7 @@ const melden = (() => {
     if (a < 0 || !push() || !isMine(a)) { gesehen = ''; return; }
     const key = [net.code, g.round, g.turn, a].join(':');
     if (gesehen === key || !da() || net.dirty || net.writing || Date.now() < still) return;      // erst muss der eigene Stand am Tisch sein
-    gesehen = key; aufraeumen();
+    gesehen = key; aufraeumen(net.code);
     push().gesehen(net.code).catch(() => { gesehen = ''; still = Date.now() + 3000; });
   }
   /** Dasselbe für Angriffe: Wer sie am Tisch miterlebt, braucht keine Nachricht darüber. */
@@ -95,13 +95,13 @@ const melden = (() => {
     gesehenTat = key;
     push().gesehen(net.code, id).catch(() => { gesehenTat = ''; still = Date.now() + 3000; });
   }
-  /** Nimmt Nachrichten weg, die sich mit dem Öffnen erledigt haben. */
-  function aufraeumen() {
+  /** Nimmt Nachrichten weg, die sich mit dem Öffnen erledigt haben. Mit code nur die zu diesem Tisch, andere Partien können noch warten. */
+  function aufraeumen(code) {
     if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
-    if (sw) sw.then(r => r.getNotifications()).then(l => l.forEach(n => n.close())).catch(() => {});
+    if (sw) sw.then(r => r.getNotifications()).then(l => l.forEach(n => { if (!code || n.tag === 'eiland-' + code || n.tag === 'eiland-tat-' + code) n.close(); })).catch(() => {});
   }
   for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(t, () => { eingabe = Date.now(); }, { passive: true, capture: true });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { eingabe = Date.now(); if (kann && store.get(AN)) aufraeumen(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { eingabe = Date.now(); if (kann && store.get(AN)) aufraeumen(net.live ? net.code : null); } });
   // Eine Nachricht wurde angetippt, während die Seite schon offen war
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
     const c = e.data && e.data.eiland === 'tisch' ? e.data.code : null;

@@ -131,12 +131,13 @@ const ergebnis = a => (Array.isArray(a) ? a : []).slice(0, 5).filter(r => r && N
 
 return { ERFOLGE, NACH, MONAT, bilanz, altesTeil, ruhm, sicht, monat, monate, ordnen, zuEnde, fakten, verbuche, ergebnis };
 })();
-/* Eiland – Tischregeln: Anmeldung mit Benutzername und Passwort oder über Google und GitHub, Plätze, eine Partie pro Person.
+/* Eiland – Tischregeln: Anmeldung mit Benutzername und Passwort oder über Google und GitHub, Plätze, mehrere Partien pro Person.
    Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
    Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
 
    Tisch (meta): { v, code, host, x, n, seats: [{uid, name, clan, ki?} | null], status: 'lobby' | 'play' | 'over', round, rev, at,
+                   dran: Platz, auf den die Partie gerade wartet, null oder fehlend: keiner,
                    frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
                    len: Partielänge 1 kurz, 2 normal (auch fehlend), 3 lang; wirkt nur auf die Siegziele,
                    form: Inselform, fehlt bei der gewohnten Insel; sturm: true, wenn alle gemeinsam gegen die Plünderer spielen,
@@ -149,7 +150,7 @@ const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const FORMEN = ['insel', 'inseln', 'lagune', 'fjorde'];
 const R = EilandRuhm;
-const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RUHM = 2000, TOP = 50;
+const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_PARTIEN = 10, MAX_RUHM = 2000, TOP = 50;
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
@@ -217,11 +218,11 @@ async function vorab(db, { method, parts, body, now }) {
 
 // ---------- Plätze ----------
 const sits = (m, uid) => m.seats.some(s => s && s.uid === uid);
-/** Der eine Tisch, an dem jemand gerade sitzt (wartend oder in laufender Partie). */
-const ownTable = (metas, uid) => (uid && metas.find(m => m.status !== 'over' && sits(m, uid))) || null;
+/** Alle Tische, an denen jemand gerade sitzt (wartend oder in laufender Partie). */
+const ownTables = (metas, uid) => (uid ? metas.filter(m => m.status !== 'over' && sits(m, uid)) : []);
+/** Die Obergrenze hält Platz für andere frei, denn auch die Zahl aller Tische ist begrenzt. */
 function assertFree(metas, user, except) {
-  const own = ownTable(metas.filter(m => m.code !== except), user.id);
-  if (own) fail('partie', `Du bist schon an Tisch ${own.code}. Mehr als eine Partie gleichzeitig geht nicht.`, { code: own.code });
+  if (ownTables(metas.filter(m => m.code !== except), user.id).length >= MAX_PARTIEN) fail('partie', `Du sitzt schon an ${MAX_PARTIEN} Tischen, mehr geht nicht gleichzeitig. Beende oder verlasse zuerst eine Partie.`);
 }
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
@@ -253,10 +254,11 @@ function amZug(text) {
   return Number.isInteger(wer) ? { zug: g.round + ':' + g.turn, wer, eigen: wer === g.turn && g.cont !== 'afterEvent' } : null;
 }
 const dauer = (m, eigen) => (eigen ? m.frist * 1000 : Math.min(RUECKFRAGE, m.frist * 1000));
-/** Stellt die Uhr nach einem neuen Spielstand. Liefert, ob sich etwas geändert hat. */
+/** Hält nach einem neuen Spielstand fest, wer dran ist, und stellt die Uhr. Liefert, ob sich an ihr etwas geändert hat. */
 function stelle(m, text, now, auto) {
+  const z = amZug(text); m.dran = z ? z.wer : null;
   if (!m.frist) return false;
-  const z = amZug(text), u = m.uhr || null, ki = (u ? u.ki : 0) + (auto ? 1 : 0), fuer = auto ? u.wer : u ? u.fuer : null;
+  const u = m.uhr || null, ki = (u ? u.ki : 0) + (auto ? 1 : 0), fuer = auto ? u.wer : u ? u.fuer : null;
   if (!z) { m.uhr = null; return !!u; }
   if (u && !auto && u.zug === z.zug && u.wer === z.wer && u.eigen === z.eigen) return false;
   const gleich = u && u.zug === z.zug, uebrig = !gleich ? null : u.eigen ? (auto ? 0 : Math.max(MIN_REST, u.bis - now)) : u.rest;      // wessen Zug abgelaufen ist, für den spielt die KI ihn auch nach einer Rückfrage zu Ende
@@ -345,10 +347,10 @@ function pruefeUhr(m, st, now) {
 /** Trägt einen neuen Spielstand in die Kopfdaten ein (Runde, Spielende, Uhr). */
 function progress(meta, st, now) {
   const m = copy(meta), round = Number.isInteger(st.round) && st.round > 0 && st.round < 10000 ? st.round : m.round | 0, over = st.over === true;
-  const news = round !== (m.round | 0) || over;
+  const vorher = m.dran == null ? null : m.dran, neueRunde = round !== (m.round | 0);
   m.round = round; m.at = now;
   if (over) m.status = 'over';
-  const uhr = stelle(m, st.s, now, st.auto === true);
+  const uhr = stelle(m, st.s, now, st.auto === true), news = neueRunde || over || m.dran !== vorher;      // die Spieleliste zeigt, wer dran ist
   if (news) m.rev = (m.rev | 0) + 1;
   return { meta: m, news, uhr };
 }
@@ -402,6 +404,10 @@ const nachgetragen = new WeakSet();
 function nachtragen(db) {
   if (nachgetragen.has(db)) return;
   nachgetragen.add(db);
+  for (const m of db.metas()) if (m.status === 'play' && m.dran === undefined) {      // Partien aus der Zeit, als am Tisch noch nicht stand, wer dran ist
+    const t = db.table(m.code), z = t.state && amZug(t.state.s);
+    db.saveTable(m.code, Object.assign(t.meta, { dran: z ? z.wer : null }), t.state);
+  }
   const alte = db.ruhmAlle().filter(b => !b.teil);
   if (!alte.length) return;
   const andere = {};
@@ -433,8 +439,8 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
   const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
   if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
   const user = () => found || fail('anmelden', 'Bitte melde dich an.');
-  const own = u => { const t = ownTable(db.metas(), u.id); return t && !expired(t, now) ? t.code : null; };
-  const pub = u => ({ id: u.id, name: u.name, pw: fest(u), mit: Object.keys(ANBIETER).filter(a => u[a]), table: own(u) });      // pw: ob das Konto gesichert ist, gleich womit
+  const own = u => ownTables(db.metas(), u.id).filter(m => !expired(m, now));
+  const pub = u => ({ id: u.id, name: u.name, pw: fest(u), mit: Object.keys(ANBIETER).filter(a => u[a]), tables: own(u) });      // pw: ob das Konto gesichert ist, gleich womit
   const drin = (u, status) => ({ status, body: Object.assign(pub(u), { token: u.token }) });
   /** Legt ein Konto an. womit: { pw } oder { google } oder { github }. */
   const anlegen = (name, womit) => {
@@ -444,11 +450,11 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
       return drin(old, 200);
     }
     if (old) {
-      if (fest(old) || now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
+      if (fest(old) || now - old.seen <= NAME_IDLE || own(old).length) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
       db.dropUser(old.id);
     }
     if (db.userCount() >= MAX_USERS) {
-      for (const u of db.users()) if (now - u.seen > (fest(u) ? KONTO_IDLE : NAME_IDLE) && !own(u)) db.dropUser(u.id);
+      for (const u of db.users()) if (now - u.seen > (fest(u) ? KONTO_IDLE : NAME_IDLE) && !own(u).length) db.dropUser(u.id);
       if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade gibt es zu viele Konten.');
     }
     const u = Object.assign({ id: 'n-' + random(16, HEX), name, key, token: random(32, HEX), seen: now }, womit);
@@ -492,7 +498,7 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     if (method === 'DELETE') {
       const u = user();
       if (fest(u)) return { status: 200, body: { ok: true } };      // das Konto bleibt, der Browser vergisst nur den Schlüssel
-      if (own(u)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du dich abmelden.', { code: own(u) });
+      if (own(u).length) fail('partie', 'Verlasse zuerst deine Partien, dann kannst du dich abmelden.');
       db.dropUser(u.id);
       return { status: 200, body: { ok: true } };
     }
@@ -547,6 +553,6 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, ownTable, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, LIST, MAX_PARTIEN, ownTables, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

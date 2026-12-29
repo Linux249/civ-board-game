@@ -2,11 +2,11 @@
    alles unter /api/ an ein einziges Durable Object weiter. Dieses hält die Online-Tische in seiner
    eingebauten SQLite-Ablage und meldet Änderungen über WebSockets an alle verbundenen Geräte.
 
-   Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Node-Server.
+   Was erlaubt ist (Namen, Plätze, mehrere Partien pro Person), entscheidet tische.js, gemeinsam mit dem Node-Server.
 
      GET    /api/health                 Lebenszeichen ({ ws: true }: Änderungen kommen per WebSocket; push: öffentlicher Schlüssel für Push-Nachrichten; anbieter: eingerichtete Anmeldungen)
      POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
-     GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
+     GET    /api/me                     wer bin ich, und an welchen Tischen sitze ich gerade
      POST   /api/me/extern              { verbinden | name, alt }: Anmeldung über Google oder GitHub einlösen (siehe anbieter.js); ohne Konto kommt { neu: true, art, vorschlag }
      *      /api/auth/…                 Anmeldung beim Anbieter, übernimmt Auth.js
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
