@@ -3,10 +3,10 @@
    brett3d.js zeigt die Liste in 3D, flach() unten zeigt sie auf der flachen Karte.
    Eintrag: { art, k Feld, pid Clan, warte: Millisekunden bis zum Beginn, … }. Arten:
    res (was: Rohstoff, bleibt: Naturwunder), marker, bezirk, stadt, wunder, fest, bruch, erobert (von), einsturz (gross: Stadt), nebel, lager,
-   kampf (win, fig: angreifende Armee, zurueck: sie rückt nicht ein), anprall (fig: Plünderer), handel (fig, von), ertrag (n) */
+   lohn (t: Karte, n, why: Handelsmarker gehen vom Feld auf eine Fokuskarte), kampf (win, fig: angreifende Armee, zurueck: sie rückt nicht ein), anprall (fig: Plünderer), handel (fig, von), ertrag (n) */
 const EilandBewegt = (() => {
 const NACHBAR = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-const DAUER = { res: 1150, marker: 500, bezirk: 600, stadt: 750, wunder: 1300, fest: 500, bruch: 500, erobert: 650, einsturz: 850, nebel: 900, lager: 850, kampf: 650, anprall: 550, handel: 1000, ertrag: 900 };
+const DAUER = { res: 1150, marker: 500, bezirk: 600, stadt: 750, wunder: 1300, fest: 500, bruch: 500, erobert: 650, einsturz: 850, nebel: 900, lager: 850, kampf: 650, anprall: 550, handel: 1000, ertrag: 900, lohn: 1300 };
 const VIEL = 40;        // ändert sich mehr auf einmal, war man lange weg: dann nur den neuen Stand zeigen
 
 /** Alles Sichtbare eines Spielstands. */
@@ -15,7 +15,7 @@ function bild(g) {
   for (const k in g.hex) { const h = g.hex[k]; hex[k] = { n: h.fog, o: h.owner, f: !!h.rf, d: h.dist, c: h.city ? h.city.o : null, w: h.city ? h.city.w : null, r: h.res, s: h.spawn != null, l: h.town != null ? g.towns[h.town].lord : null, nat: h.nat }; }
   g.barbs.forEach((b, i) => { fig['b' + i] = b.pos; });
   g.players.forEach(p => { (p.arm || []).forEach((k, i) => { fig[`a${p.id}.${i}`] = k; }); p.car.forEach((k, i) => { fig[`c${p.id}.${i}`] = k; }); });
-  return { hex, fig, runde: g.round, kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, fahrt: g.fahrt ? g.fahrt.id : 0, tat: Math.max(0, ...(g.taten || []).map(t => t.id)) };
+  return { hex, fig, runde: g.round, kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, fahrt: g.fahrt ? g.fahrt.id : 0, her: Math.max(0, ...(g.her || []).map(h => h.id)), tat: Math.max(0, ...(g.taten || []).map(t => t.id)) };
 }
 const nah = k => { const [q, r] = k.split(',').map(Number); return NACHBAR.map(([a, b]) => (q + a) + ',' + (r + b)); };
 
@@ -35,6 +35,7 @@ function vergleich(a, b, g) {
     if (g.eventLog.ev === 'markt') { let i = 0; for (const k in b.hex) if (b.hex[k].d && b.hex[k].o != null) add('ertrag', k, b.hex[k].o, i++ % 8 * 70, { was: b.hex[k].d }); }
   }
   if (b.fahrt > a.fahrt) { const f = g.fahrt; add('handel', f.k, f.pid, 0, { fig: `c${f.pid}.${f.i}`, von: f.von, n: 2 }); }
+  { let i = 0; for (const h of g.her || []) if (h.id > (a.her || 0) && h.k && b.hex[h.k]) add('lohn', h.k, h.pid, (h.why === 'Handel' || h.why === 'Eroberung' ? 450 : 0) + i++ * 90, { t: h.t, n: h.n, why: h.why }); }
   let neuland = 0;
   for (const k in b.hex) {
     const A = a.hex[k], B = b.hex[k]; if (!A || B.n) continue;
@@ -52,7 +53,7 @@ function vergleich(a, b, g) {
     else if (B.f && !A.f) add('fest', k, wer, warte);
     else if (A.f && !B.f && B.o != null) add('bruch', k, wer, 200);
   }
-  if (liste.filter(t => t.art !== 'ertrag').length > VIEL) return leer;
+  if (liste.filter(t => t.art !== 'ertrag' && t.art !== 'lohn').length > VIEL) return leer;
   return { liste, dauer: Math.max(0, ...liste.map(t => t.warte + DAUER[t.art])) };
 }
 
@@ -64,10 +65,10 @@ function vergiss() { letztes = null; }
 
 // ---------- Über der Karte: Gutschrift am Wappen ----------
 /** Ein Rohstoff kommt beim Clan an: Das Wappen leuchtet, darunter steht „+1“. el: Schaltfläche des Clans */
-function gutschrift(el, symbol, farbe) {
+function gutschrift(el, symbol, farbe, n = 1) {
   if (!el || !document.body.animate) return;
   const b = el.getBoundingClientRect(), d = document.createElement('div'); d.className = 'plus1'; d.setAttribute('aria-hidden', 'true'); d.style.setProperty('--c', farbe);
-  d.innerHTML = `<b>+1</b><svg><use href="#${symbol}"/></svg>`; d.style.left = Math.max(34, Math.min(innerWidth - 34, b.left + Math.min(b.width / 2, 40))) + 'px'; const unten = b.top > innerHeight / 2, y = unten ? b.top - 40 : b.bottom; d.style.top = y + 'px'; document.body.append(d);      // unten am Bildrand steht es über der Anzeige
+  d.innerHTML = `<b>+${n}</b><svg><use href="#${symbol}"/></svg>`; d.style.left = Math.max(34, Math.min(innerWidth - 34, b.left + Math.min(b.width / 2, 40))) + 'px'; const unten = b.top > innerHeight / 2, y = unten ? b.top - 40 : b.bottom; d.style.top = y + 'px'; document.body.append(d);      // unten am Bildrand steht es über der Anzeige
   d.animate([{ transform: 'translate(-50%,-14px) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,8px) scale(1.18)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,6px) scale(1)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,0) scale(.9)', opacity: 0 }], { duration: 1300, easing: 'ease-out' }).onfinish = () => d.remove();
 }
 
@@ -84,6 +85,7 @@ function flach(liste, o) {
   const staub = ['#cdb58b', '#a48b65', '#e7d6b4'], glut = ['#ffc83d', '#ff8a3c', '#fff3b0'];
   for (const t of liste) {
     const f = t.pid != null ? o.farbe(t.pid) : '#eef4ef';
+    if (t.art === 'lohn') continue;      // fliegt über der Karte, siehe lohnFlug() in ui.js
     if (t.art === 'res') setTimeout(() => o.flug(o.resVon(t), t.k, t.pid), t.warte);
     else if (t.art === 'kampf') { zeichen(t.k, t.win ? 'v-kampf' : 'v-schutz', 120); brocken(t.k, glut, 9, 200); ring(t.k, t.win ? '#ff4d4d' : t.def != null ? o.farbe(t.def) : '#eef4ef', 200); }
     else if (t.art === 'einsturz' || t.art === 'lager' || t.art === 'bruch') {

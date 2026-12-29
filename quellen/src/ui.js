@@ -84,7 +84,7 @@ function angekommen(pid, was) {
 const resVon = t => t.was || E.NATURALS[g.nats[t.nat].def].res;
 /** Was seit dem letzten Zeichnen geschah, zum Abspielen auf der Karte. */
 function neueBewegung() {
-  const n = EilandBewegt.sieh(g); if (!n.liste.length || calm() || document.hidden) return [];
+  const n = EilandBewegt.sieh(g); lohnNeu = n.liste.filter(t => t.art === 'lohn'); if (!n.liste.length || calm() || document.hidden) return [];
   bewegtBis = performance.now() + n.dauer;
   if (!film) for (const t of n.liste) if (t.art === 'res' && !t.bleibt && t.pid === vorratPid()) { unterwegs[t.was] = (unterwegs[t.was] || 0) + 1; const u = unterwegs; setTimeout(() => { if (u === unterwegs && u[t.was]) { u[t.was] = 0; renderVorrat(); } }, 3500); }      // die Zahl springt erst, wenn der Rohstoff da ist
   renderVorrat();
@@ -96,6 +96,7 @@ function renderMap() {
   const my = !preview && mine(), r = g.res, me = E.cur(g), opts = new Set(my ? E.hexOptions(g) : []);
   const atk = r && r.type === 'wehr' && r.mode === 'attack';
   const info = my && armyMode(r) && r.sel != null && !r.combat ? E.armyInfo(g, me.id, r.sel, r) : null;
+  const lohn = film ? new Map() : lohnMarken(my, opts, atk, info);
   const carts = {}, arms = {};
   g.players.forEach(p => {
     p.car.forEach((c, i) => { if (c != null) (carts[c] = carts[c] || []).push({ pid: p.id, i }); });
@@ -105,7 +106,7 @@ function renderMap() {
   if (brett) {
     const felder = new Map([...opts].map(k => [k, g.hex[k].fog ? 'nebel' : atk || (info && info.get(k) && info.get(k).kind === 'attack') ? 'angriff' : 'ziel']));
     ghostOf = null;
-    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], taten, knapp: !!film, wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
+    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], taten, knapp: !!film, lohn, wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
     if (hoverK) hoverHex(g.hex[hoverK] ? hoverK : null);
     return;
   }
@@ -146,7 +147,7 @@ function renderMap() {
     if (h.res) s += `<circle cy="15" r="11" fill="#eef4ef" stroke="#081c23" stroke-width="1.800"/><use href="#r-${h.res}" x="-8" y="7" width="16" height="16"/>`;
     if (h.town != null) {
       const t = g.towns[h.town];
-      s += `<use href="#p-dorf" x="-24" y="-27" width="48" height="38"/><circle cy="13" r="12.500" fill="#081c23" stroke="${t.lord != null ? col(t.lord) : '#ffc83d'}" stroke-width="2.600"/><use href="#i-${E.TOWNS[t.def].type}" x="-8" y="5" width="16" height="16" style="color:#eef4ef"/>`;
+      s += `<use href="#p-dorf" x="-24" y="-27" width="48" height="38"/>${lohn.has(k) ? '' : `<circle cy="13" r="12.500" fill="#081c23" stroke="${t.lord != null ? col(t.lord) : '#ffc83d'}" stroke-width="2.600"/><use href="#i-${E.TOWNS[t.def].type}" x="-8" y="5" width="16" height="16" style="color:#eef4ef"/>`}`;
     }
     if (h.fort) s += `<use href="#p-fort" x="-22" y="-25" width="44" height="44" style="color:${h.city ? col(h.city.o) : '#8b97a4'}"/>`;
     else if (h.city) s += `<use href="#${h.city.cap ? 'p-cap' : 'p-city'}" x="${h.city.cap ? -24 : -20}" y="${h.city.cap ? -28 : -23}" width="${h.city.cap ? 48 : 40}" height="${h.city.cap ? 48 : 40}" style="color:${col(h.city.o)}"/>`;
@@ -158,6 +159,7 @@ function renderMap() {
     if (s) pieces += `<g ${at}><g data-teile="${k}"${lastSig && lastSig[k] !== undefined && lastSig[k] !== sig[k] ? ' class="pop"' : ''}>${s}</g></g>`;
     if (selHex === k) marks += `<polygon ${at} class="selc" points="${P_IN}"/>`;
   }
+  for (const [k, l] of lohn) { const h = g.hex[k]; if (h) { const [x, y] = hx(h); pieces += `<g transform="translate(${x.toFixed(1)},${(y + (h.fog ? 0 : 17)).toFixed(1)})">${lohnSchild(l)}</g>`; } }
   lastSig = sig;
   const vorherBild = new Map(taten.filter(t => t.art === 'einsturz' || t.art === 'lager').map(t => { const e = $('hexes').querySelector(`[data-teile="${t.k}"]`); return [t.k, e ? e.innerHTML.replace(/ data-fig="[^"]*"/g, '') : '']; }));
   $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}</g>`;
@@ -165,6 +167,60 @@ function renderMap() {
   ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
 }
 
+/** Schildchen auf der Landkarte: Was bringt hier Handelsmarker, wie viele und auf welche Karte? Feld → { n, t Karte (fehlt: freie Wahl), hell: jetzt zu holen } */
+function lohnMarken(my, opts, atk, info) {
+  const m = new Map(), r = g.res, q = g.queue[0], handel = my && r && r.type === 'handel' && g.phase === 'resolve', zieht = my && r && (handel || info || atk);
+  g.towns.forEach((t, i) => { if (t.lord == null) { const k = t.k || Object.keys(g.hex).find(x => g.hex[x].town === i); if (k && !g.hex[k].fog) m.set(k, { n: 2, t: E.TOWNS[t.def].type, hell: !!(zieht && opts.has(k)) }); } });
+  if (zieht) for (const k of opts) { const h = g.hex[k]; if (m.has(k)) continue; if (h.fog) m.set(k, { n: 1, hell: true }); else if (handel && h.city && h.city.o !== E.cur(g).id) m.set(k, { n: 2, hell: true }); else if (!handel && E.barbAt(g, k)) m.set(k, { n: 1, hell: true }); }
+  const seq = E.events(g); if (!preview && seq[g.ev % seq.length] === 'markt') for (const k in g.hex) { const h = g.hex[k]; if (h.dist && h.owner != null && isMine(h.owner)) m.set(k, { n: E.districtYield(g, k, h.dist), t: h.dist }); }      // am Ende dieser Runde zahlen die Bezirke
+  if (my && g.phase === 'token' && q && q.wo && g.hex[q.wo]) m.set(q.wo, { n: q.n, hell: true });
+  return m;
+}
+const lohnSchild = l => { const b = l.t ? 29 : 21, f = l.hell ? '#081c23' : '#eef4ef'; return `<rect x="${-b}" y="-11.500" width="${2 * b}" height="23" rx="11.500" fill="${l.hell ? '#ffc83d' : '#081c23'}" stroke="${l.hell ? '#081c23' : '#ffc83d'}" stroke-width="2"/><use href="#v-marker" x="${-b + 3}" y="-7.500" width="15" height="15"/><text x="${-b + 19}" y="5.200" class="ln" fill="${f}">+${l.n}</text>${l.t ? `<use href="#i-${l.t}" x="${b - 20}" y="-7.500" width="15" height="15" style="color:${f}"/>` : ''}`; };
+/** Woher ein Handelsmarker kam, in Worten. */
+function lohnVon(h) {
+  const x = h.k && g.hex[h.k];
+  if (h.why === 'Handel') return x && x.town != null ? E.TOWNS[g.towns[x.town].def].name : x && x.city ? `Handel mit ${g.players[x.city.o].name}` : 'Handel';
+  if (h.why === 'Eroberung') return x && x.town != null ? `${E.TOWNS[g.towns[x.town].def].name} erobert` : 'Eroberung';
+  if (h.why === 'Bezirk' || (h.why === 'Markttag' && h.k)) return `${E.DISTRICTS[h.t] ? E.DISTRICTS[h.t].name : 'Bezirk'}${h.why === 'Markttag' ? ' am Markttag' : ''}`;
+  return { Entdeckerlohn: 'Erkunden', Beute: 'Plünderer besiegt', Tribut: 'Hauptstadt geplündert', Geschichte: 'Clan-Geschichte' }[h.why] || h.why;
+}
+/** Woraus sich die frei verteilten Handelsmarker am Markttag zusammensetzen: [Symbol, Anzahl, Text]. */
+const marktLohn = pid => { const p = g.players[pid], m = E.matureCount(g, pid), b = E.mods(g, pid).tradeEvent; return [['marker', 1, 'für jeden Clan'], ['erschl', m, m === 1 ? 'erschlossene Stadt' : 'erschlossene Städte'], ['buendnis', p.pacts.length, 'Handelsabkommen'], ['krone', b, 'Clan, Wunder und Geschichte']].filter(z => z[1] > 0); };
+/** Kartenansicht: Wo gibt es Handelsmarker für diese Karte, und woher kamen die letzten? */
+function lohnQuellen(pid, type) {
+  const orte = g.towns.map((t, i) => [t, i]).filter(([t]) => t.lord == null && E.TOWNS[t.def].type === type && !g.hex[t.k].fog).map(([t, i]) => ({ k: t.k, ic: 'dorf', n: 2, a: E.TOWNS[t.def].name, b: g.players[pid].towns.includes(i) ? 'wenn dein Händler dort handelt' : 'wenn dein Händler dort handelt, dazu die Bündniskarte' }));
+  const bez = Object.keys(g.hex).filter(k => g.hex[k].owner === pid && g.hex[k].dist === type).map(k => ({ k, ic: 'bezirk', n: E.districtYield(g, k, type), a: E.DISTRICTS[type].name, b: 'an jedem Markttag' }));
+  const war = []; for (const h of (g.her || []).filter(h => h.pid === pid && h.t === type).reverse()) { const z = war.find(q => q.r === h.r && q.why === h.why && q.k === h.k); if (z) z.n += h.n; else if (war.length < 3) war.push({ ...h }); }
+  const zeile = (z, extra) => `<${z.k ? `button data-do="zeig:${z.k}" title="Auf der Karte zeigen"` : 'div'} class="lq">${v(z.ic)}<span><b>${esc(z.a)}</b><small>${extra}</small></span><em>${v('marker')}+${z.n}</em>${z.k ? v('u-auge') : ''}</${z.k ? 'button' : 'div'}>`;
+  return `<h3>Handelsmarker für ${tn(type)}</h3><div class="lqs">${orte.concat(bez).map(z => zeile(z, z.b)).join('')}<div class="lq">${v('marker')}<span><b>Freie Wahl</b><small>Erkunden, Handel mit fremden Städten, besiegte Plünderer und Markttag</small></span></div></div>${war.length ? `<h3>Zuletzt erhalten</h3><div class="lqs">${war.map(h => zeile({ ...h, ic: lohnIcon(h), a: lohnVon(h) }, `Runde ${h.r}`)).join('')}</div>` : ''}`;
+}
+const lohnIcon = h => ({ Handel: 'haendler', Eroberung: 'dorf', Bezirk: 'bezirk', Entdeckerlohn: 'nebel', Beute: 'p-barb', Tribut: 'p-cap', 'Lager zerstört': 'p-camp', Geschichte: 'u-buch', Erkenntnis: 'wissen' }[h.why] || (h.k ? 'bezirk' : 'marker'));
+/** Zeigt über der Leiste, welche Marker gerade woher auf welche Karte kamen. */
+let lohnT = 0, lohnNeu = [];
+function lohnBand(neu) {
+  const el = $('lohn'), zeilen = [];
+  for (const t of neu) { const z = zeilen.find(q => q.k === t.k && q.t === t.t); if (z) z.n += t.n; else zeilen.push({ ...t }); }
+  el.innerHTML = zeilen.slice(0, 3).map(t => `<div data-t="${t.t}">${v(lohnIcon(t))}<b>${esc(lohnVon(t))}</b><i>${v('u-weiter')}</i><span class="mz">${v('marker').repeat(t.n)}</span><b>+${t.n}</b><i>auf</i>${v('i-' + t.t)}<b>${tn(t.t)}</b></div>`).join('');
+  el.classList.add('on'); clearTimeout(lohnT); lohnT = setTimeout(() => el.classList.remove('on'), 4200);
+}
+/** Münzen fliegen vom Feld auf die Fokuskarte. Ist sie nicht zu sehen, zum Hinweis, bei anderen Clans zum Wappen. */
+function lohnFlug(taten) {
+  const alle = taten.filter(t => t.art === 'lohn'); if (!alle.length || film) return;
+  const ich = vorratPid(), fest = alle.filter(t => t.pid === ich && (!$('row').offsetHeight || !['Entdeckerlohn', 'Beute', 'Tribut', 'Lager zerstört'].includes(t.why) && !(t.why === 'Handel' && g.hex[t.k].city))); if (fest.length) lohnBand(fest);
+  const ziel = t => { if (t.pid !== ich) return $('chips').children[t.pid]; const c = viewPid() === ich && $('row').querySelector(`[data-t="${t.t}"]`); return c && c.offsetHeight ? c : $('lohn').querySelector(`[data-t="${t.t}"]`) || $('chips').children[t.pid]; };
+  if (calm() || document.hidden) return;
+  for (const t of alle) for (let i = 0; i < (t.pid === ich ? t.n : 1); i++) setTimeout(() => {
+    const o = feldOrt(t.k), s = $('stage').getBoundingClientRect(), el = ziel(t); if (!o || !el || !$('sheet').hidden || draussen) return;
+    const z = el.getBoundingClientRect(), klemm = (w, a, b) => Math.max(a, Math.min(b, w)), x0 = s.left + klemm(o.x, 10, s.width - 10) - 15, y0 = s.top + klemm(o.y, 10, s.height - 10) - 15, x1 = z.left + z.width / 2 - 15, y1 = z.top + z.height / 2 - 15, d = document.createElement('div');
+    d.className = 'flug muenze'; d.innerHTML = v('marker'); document.body.append(d);
+    d.animate([{ transform: `translate(${x0}px,${y0}px) scale(.3)`, opacity: 0 }, { transform: `translate(${x0}px,${y0 - 40}px) scale(1.5)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: `translate(${x1}px,${y1}px) scale(.8)`, opacity: 1 }], { duration: 850, easing: 'ease-out' }).onfinish = () => {
+      d.remove(); const e = ziel(t); if (!e) return;
+      if (e.animate) e.animate([{ filter: 'brightness(1.5)' }, { filter: 'none' }], { duration: 450 });
+      if (!i) EilandBewegt.gutschrift(e, 'v-marker', col(t.pid), t.n);
+    };
+  }, t.warte + i * 160);
+}
 let flachWo = {};
 /** Bewegung auf der flachen Karte: Figuren laufen, dazu Ringe, Brocken und Zeichen. */
 function flachBewegen(taten, vorherBild) {
@@ -794,7 +850,7 @@ function renderDock() {
   else if (g.phase === 'over') { was = endText(); if (EilandFilm.lohnt(g)) B('u-los', 'Zeitraffer', 'film'); B('u-wuerfel', 'Neue Partie', 'sheet:setup', 'pri aussen'); }
   else if (!my) was = waitText();
   else if (g.phase === 'choose') { was = 'Zieh eine Fokuskarte auf die Insel'; A('u-weiter', 'Rechts wirkt stärker'); A('u-finger', 'Antippen erklärt'); }
-  else if (g.phase === 'token') { was = `Lege ${q.n === 1 ? '1 Handelsmarker auf eine Karte' : `${q.n} Handelsmarker auf deine Karten`}`; A('marker', `noch ${q.n}`, 'wichtig', 'marker'); A('u-info', `Grund: ${esc(q.why)}`); }
+  else if (g.phase === 'token') { was = `Lege ${q.n === 1 ? '1 Handelsmarker auf eine Karte' : `${q.n} Handelsmarker auf deine Karten`}`; A('marker', `noch ${q.n}`, 'wichtig', 'marker'); if (q.why === 'Markttag') marktLohn(pid).forEach(([ic, n, t]) => A(ic, `+${n} ${t}`)); else A(lohnIcon({ ...q, k: q.wo }), `${esc(lohnVon({ ...q, k: q.wo }))}`); }
   else if (g.phase === 'upgrade') {
     const st = upStand(), n = p.row.filter(t => p.lvl[t] < q.level).length;
     extra = `<span class="ups">${stufe(q.level, 'gross')}<span><b>Aufstieg auf Stufe ${E.ROMAN[q.level]}</b>${st.alle.length > 1 ? `Aufstieg ${st.nr} von ${st.alle.length}. ` : ''}Tippe eine Karte an, ${n === 1 ? '1 kann' : `${n} können`} aufsteigen.</span></span>`;
@@ -893,7 +949,7 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); fahrtEnde(); }
+function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); fahrtEnde(); if (lohnNeu.length) { const l = lohnNeu; lohnNeu = []; lohnFlug(l); } }
 
 // ---------- Einführung ----------
 let coachSig = '';
@@ -1219,7 +1275,7 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${preview ? '' : lohnQuellen(pid, type)}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
@@ -1306,9 +1362,15 @@ function openCombat(c, final) {
 const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone' };
 /** Was das Ereignis denen vor diesem Gerät angetan hat. */
 const tatenVon = e => { const b = betrachter(); return (g.taten || []).filter(t => t.von == null && t.r === e.round && t.id < e.id && b.includes(t.an)); };
+/** Markttag: was der eigene Clan bekommt und woher. */
+function marktBlatt(e) {
+  const pid = vorratPid(); if (pid == null) return '';
+  const bez = (g.her || []).filter(h => h.pid === pid && h.why === 'Markttag' && h.k && h.r === e.round);
+  return `<h3>Deine Handelsmarker</h3><div class="lqs">${marktLohn(pid).map(([ic, n, t]) => `<div class="lq">${v(ic)}<span><b>${t[0].toUpperCase() + t.slice(1)}</b><small>nach Wahl</small></span><em>${v('marker')}+${n}</em></div>`).join('')}${bez.map(h => `<div class="lq">${v('i-' + h.t)}<span><b>${E.DISTRICTS[h.t].name}</b><small>auf ${tn(h.t)}</small></span><em>${v('marker')}+${h.n}</em></div>`).join('')}</div><h3>Alle Clans</h3>`;
+}
 function openEvent() {
   const e = g.eventLog, meine = tatenVon(e), rest = e.lines.filter((_, i) => !meine.some(t => t.z === i));
-  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div>${meine.length ? `<h3>Das trifft dich</h3><ul class="log taten">${meine.map(tatZeile).join('')}</ul>${rest.length ? '<h3>Außerdem</h3>' : ''}` : ''}<ul class="log" style="margin-bottom:14px">${rest.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">${icon('u-weiter')}Weiter</button>`, 'event');
+  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div>${meine.length ? `<h3>Das trifft dich</h3><ul class="log taten">${meine.map(tatZeile).join('')}</ul>${rest.length ? '<h3>Außerdem</h3>' : ''}` : ''}${e.ev === 'markt' ? marktBlatt(e) : ''}<ul class="log" style="margin-bottom:14px">${rest.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">${icon('u-weiter')}Weiter</button>`, 'event');
 }
 // ---------- Clans: Bilder und Geschichten ----------
 let clanFrom = null, setupY = 0;      // Platz, für den im Startdialog gerade ein Clan angesehen wird
@@ -1936,6 +1998,7 @@ const DO = {
   sage(o) { if (Date.now() - sageSince > 450) run({ t: 'sage', o: +o }); },      // ein Doppeltipp auf „Zug beenden“ soll nichts entscheiden
   mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
   pick(i) { run({ t: 'pick', i: +i }); },
+  zeig(k) { hide(); const h = g.hex[k]; if (!h) return; const [x, y] = hx(h); if (brett) brett.nah(x / S, y / S, 2.5); else { const b = svg.getBoundingClientRect(), s = Math.max(view.s, 1); gleite(b.width / 2 - x * s, b.height / 2 - y * s, s); } setTimeout(() => zeiger([{ k, l: hexTitle(h) }]), 60); setTimeout(() => { coachSig = ''; zeiger([]); renderCoach(); }, 3800); },
   einheit(i) { if (!g.res || !mine()) return; if (g.res.sel !== +i) run({ t: 'pick', i: +i }); if (g.res && g.res.sel === +i) zeigeEinheit(+i); },
   useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
   wonder(id) { hide(); run({ t: 'wonder', id }); },

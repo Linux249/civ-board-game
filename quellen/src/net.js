@@ -91,7 +91,7 @@ function unpack(s) {
   if (victory.length !== (x ? 5 : 3)) fail('Siegkarten');
   const queue = arr(o.queue).slice(0, 40).map(q => {
     if (!q || pid(q.pid) == null) return null;
-    if (q.k === 'token') return { k: 'token', pid: q.pid, n: int(q.n, 1, 30, 1), why: str(q.why, 40) };
+    if (q.k === 'token') return { k: 'token', pid: q.pid, n: int(q.n, 1, 30, 1), why: str(q.why, 40), ...(hk(q.wo) ? { wo: q.wo } : {}) };
     if (q.k === 'upgrade') return { k: 'upgrade', pid: q.pid, level: int(q.level, 2, 4, 2) };
     if (q.k === 'sage') return o.sagen === true && EilandSagen.naechstes(players[q.pid].clan, players[q.pid].sage) ? { k: 'sage', pid: q.pid } : null;
     return q.k === 'gov' && x ? { k: 'gov', pid: q.pid } : null;
@@ -135,6 +135,7 @@ function unpack(s) {
       for (const [f, hi] of [['n', 9], ['a', 9], ['z', 99]]) if (int(t[f], 0, hi, null) != null) c[f] = t[f];
       return c;
     }),
+    ...(Array.isArray(o.her) ? { her: o.her.slice(-30).filter(h => h && pid(h.pid) != null && types.includes(h.t)).map(h => ({ id: int(h.id, 0, 1e9, 0), r: int(h.r, 0, 9999, 0), pid: h.pid, t: h.t, n: int(h.n, 1, 9, 1), why: str(h.why, 40), k: hk(h.k) })) } : {}),
     ...(o.fahrt && hk(o.fahrt.k) && pid(o.fahrt.pid) != null ? { fahrt: { id: int(o.fahrt.id, 0, 1e9, 0), pid: o.fahrt.pid, i: int(o.fahrt.i, 0, 9, 0), von: hk(o.fahrt.von), k: o.fahrt.k } } : {}),
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };

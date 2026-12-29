@@ -433,7 +433,7 @@ function endStorm(g, how) {
 function raze(g, pid, b) {
   b.pos = null; b.tot = pid + 1; g.hex[b.home].spawn = null; g.sturm.von[pid]++;
   log(g, pid, `zerstört ein Lager der Plünderer (${razed(g)} von ${g.sturm.ziel}).`);
-  if (razed(g) >= g.sturm.ziel) endStorm(g, 'sieg'); else gainFree(g, pid, 1, 'Lager zerstört');
+  if (razed(g) >= g.sturm.ziel) endStorm(g, 'sieg'); else gainFree(g, pid, 1, 'Lager zerstört', b.home);
 }
 function razeOccupied(g) {
   for (const b of g.barbs) {
@@ -534,12 +534,14 @@ function checkAgendas(g) {
 }
 
 // ---------- Handelsmarker ----------
-function gainFixed(g, pid, type, n) {
+/** g.her: woher zuletzt Handelsmarker kamen, nur für die Anzeige. { id, r Runde, pid, t Karte, n, why Grund, k Feld oder null } */
+function her(g, pid, t, n, why, k) { g.her = [...(g.her || []), { id: ++g.seq, r: g.round, pid, t, n, why, k: k || null }].slice(-30); }      // immer eine neue Liste, siehe tat()
+function gainFixed(g, pid, type, n, why = '', k = null) {
   const p = P(g, pid), add = Math.max(0, Math.min(n, tokenCap(g, pid) - p.tok[type]));
-  p.tok[type] += add;
+  p.tok[type] += add; if (add) her(g, pid, type, add, why, k);
   return add;
 }
-function gainFree(g, pid, n, why) { if (n > 0) g.queue.push({ k: 'token', pid, n, why }); }
+function gainFree(g, pid, n, why, k) { if (n > 0) g.queue.push(k ? { k: 'token', pid, n, why, wo: k } : { k: 'token', pid, n, why }); }
 
 // ---------- Zielprüfungen ----------
 /** Marker kommen auf freie Felder neben eigenem Gebiet, also neben eigene Städte oder eigene Marker. */
@@ -710,7 +712,7 @@ function resolveCombat(g) {
   const fort = c.kind === 'city' && h.fort, verlust = {}, opfer = [];      // Folgen für den Verteidiger und für Dritte
   if (win) {
     for (const a of armiesAt(g, c.k)) if (a.pid !== pid) { P(g, a.pid).arm[a.i] = null; log(g, a.pid, 'verliert eine Armee; sie sammelt sich im Lager.'); if (a.pid === c.def) verlust.a = (verlust.a || 0) + 1; else opfer.push({ an: a.pid, art: 'army' }); }
-    if (c.kind === 'barb') { const b = barbAt(g, c.k); b.pos = null; p.kills++; if (g.sturm && b.home === c.k) lair = b; gainFree(g, pid, 1, 'Beute'); text = lair ? 'Plünderer in ihrem Lager geschlagen, es ist zerstört.' : 'Plünderer vertrieben.'; }
+    if (c.kind === 'barb') { const b = barbAt(g, c.k); b.pos = null; p.kills++; if (g.sturm && b.home === c.k) lair = b; gainFree(g, pid, 1, 'Beute', c.k); text = lair ? 'Plünderer in ihrem Lager geschlagen, es ist zerstört.' : 'Plünderer vertrieben.'; }
     else if (c.kind === 'token') { if (h.dist) verlust.d = h.dist; h.owner = pid; h.rf = false; h.dist = null; if (h.nat != null) g.nats[h.nat].holder = pid; text = 'Feld erobert.'; }
     else if (c.kind === 'city') { if (h.city.w) verlust.w = h.city.w; h.city.o = pid; text = h.fort ? 'Festung erobert.' : 'Stadt erobert.'; }
     else if (c.kind === 'fort') { h.city = { o: pid, cap: false, w: null }; text = 'Festung eingenommen und als Stadt besetzt.'; }
@@ -718,13 +720,13 @@ function resolveCombat(g) {
     else if (c.kind === 'cap') {
       const d = P(g, c.def); let n = 0;
       for (let i = 0; i < 2; i++) { const t = T(g).slice().sort((y, z) => d.tok[z] - d.tok[y])[0]; if (d.tok[t] > 0) { d.tok[t]--; n++; } }
-      verlust.n = n; gainFree(g, pid, n, 'Tribut'); text = `Hauptstadt geplündert, ${n} Handelsmarker erbeutet.`;
+      verlust.n = n; gainFree(g, pid, n, 'Tribut', c.k); text = `Hauptstadt geplündert, ${n} Handelsmarker erbeutet.`;
     } else if (c.kind === 'town') {
       const ti = h.town, t = g.towns[ti];
       t.lord = pid;
       for (const q of g.players) { const i = q.towns.indexOf(ti); if (i >= 0 && q.id !== pid) { q.towns.splice(i, 1); if (q.id !== c.def) opfer.push({ an: q.id, art: 'bund' }); } }
       if (!p.towns.includes(ti)) p.towns.push(ti);
-      gainFixed(g, pid, TOWNS[t.def].type, 2);
+      gainFixed(g, pid, TOWNS[t.def].type, 2, 'Eroberung', c.k);
       text = `${TOWNS[t.def].name} erobert.`;
     }
     if (c.army != null && c.kind !== 'cap') p.arm[c.army] = c.k;      // die Armee rückt ein
@@ -742,7 +744,7 @@ function buildDistrict(g, pid, k, d, instant) {
   h.owner = pid; h.rf = false; h.dist = d;      // das Feld gehört nun dem Clan, wie bei einem Marker
   log(g, pid, `errichtet einen Bezirk: ${DISTRICTS[d].name}.`);
   takeSpace(g, pid, k);
-  if (instant) { const got = gainFixed(g, pid, d, districtYield(g, k, d)); log(g, pid, `erhält sofort ${got} Handelsmarker auf ${TYPE_NAME[d]}.`); }
+  if (instant) { const got = gainFixed(g, pid, d, districtYield(g, k, d), 'Bezirk', k); log(g, pid, `erhält sofort ${got} Handelsmarker auf ${TYPE_NAME[d]}.`); }
 }
 
 /** Beendet die Abwicklung von selbst, sobald nichts mehr zu tun ist. */
@@ -784,7 +786,7 @@ function sageApply(g, pid, fx) {
   let free = fx.frei || 0;
   const instead = (n, why) => { if (n > 0) { free += n; lines.push(why); } };
   if (fx.weg) { const n = loseTokens(g, pid, fx.weg); lines.push(n ? `${n} Handelsmarker verloren` : 'Es gab nichts zu verlieren'); }
-  for (const t in fx.tok || {}) { const n = gainFixed(g, pid, t, fx.tok[t]); if (n) lines.push(`${n} Handelsmarker auf ${TYPE_NAME[t].replace('\u00AD', '')}`); free += fx.tok[t] - n; }
+  for (const t in fx.tok || {}) { const n = gainFixed(g, pid, t, fx.tok[t], 'Geschichte'); if (n) lines.push(`${n} Handelsmarker auf ${TYPE_NAME[t].replace('\u00AD', '')}`); free += fx.tok[t] - n; }
   for (const r in fx.res || {}) { p.res[r] += fx.res[r]; lines.push(`${fx.res[r]} ${RES[r].name}`); }
   if (fx.feld) {
     let n = 0;
@@ -812,7 +814,7 @@ function sageApply(g, pid, fx) {
     if (k) { reveal(g, g.hex[k].reg); lines.push('1 Gebiet im Nebel ist jetzt sichtbar'); } else instead(1, 'Es liegt kein Nebel mehr über der Insel');
   }
   if (fx.tech) { advance(g, pid, fx.tech); lines.push(`${fx.tech} ${fx.tech === 1 ? 'Feld' : 'Felder'} auf der Wissensscheibe vor`); }
-  for (const t in fx.andere || {}) { for (const o of g.players) if (o.id !== pid) gainFixed(g, o.id, t, fx.andere[t]); lines.push(`Alle anderen: ${fx.andere[t]} Handelsmarker auf ${TYPE_NAME[t]}`); }
+  for (const t in fx.andere || {}) { for (const o of g.players) if (o.id !== pid) gainFixed(g, o.id, t, fx.andere[t], 'Geschichte'); lines.push(`Alle anderen: ${fx.andere[t]} Handelsmarker auf ${TYPE_NAME[t]}`); }
   for (const m in fx.mod || {}) lines.push(`Dauerhaft: ${EilandSagen.VORTEIL[m](fx.mod[m])}`);
   free = Math.min(free, room(g, pid));
   if (free > 0) { gainFree(g, pid, free, 'Geschichte'); lines.push(`${free} Handelsmarker nach Wahl`); }
@@ -873,7 +875,7 @@ function runEvent(g) {
       const ds = districtKeys(g, p.id);
       if (ds.length) {
         let sum = 0;
-        for (const k of ds) sum += gainFixed(g, p.id, g.hex[k].dist, districtYield(g, k, g.hex[k].dist));
+        for (const k of ds) sum += gainFixed(g, p.id, g.hex[k].dist, districtYield(g, k, g.hex[k].dist), 'Markttag', k);
         line += ` und ${sum} aus ${ds.length === 1 ? 'einem Bezirk' : ds.length + ' Bezirken'}`;
       }
       lines.push(line + '.');
@@ -1084,16 +1086,16 @@ function doAct(g, a) {
         if (h.town != null || (h.city && h.city.o !== pid)) g.fahrt = { id: ++g.seq, pid, i, von: p.car[i], k };      // letzte Handelsfahrt, nur für die Anzeige
         if (info.kind === 'explore') {
           scout(g, pid, info.from); reveal(g, h.reg);
-          gainFree(g, pid, 1, 'Entdeckerlohn');
+          gainFree(g, pid, 1, 'Entdeckerlohn', k);
           log(g, pid, 'entdeckt mit einem Händler ein Gebiet im Nebel.');
         } else if (h.town != null) {
           const ti = h.town, t = g.towns[ti], def = TOWNS[t.def];
-          const got = gainFixed(g, pid, def.type, 2);
+          const got = gainFixed(g, pid, def.type, 2, 'Handel', k);
           const fresh = !p.towns.includes(ti); if (fresh) p.towns.push(ti);
           log(g, pid, `handelt in ${def.name}: ${got} Handelsmarker auf ${TYPE_NAME[def.type]}${fresh ? ' und die Bündniskarte' : ''}.`);
           p.car[i] = null;
         } else if (h.city && h.city.o !== pid) {
-          const o = h.city.o; gainFree(g, pid, 2, 'Handel');
+          const o = h.city.o; gainFree(g, pid, 2, 'Handel', k);
           const fresh = !p.pacts.includes(o); if (fresh) p.pacts.push(o);
           log(g, pid, `handelt in einer Stadt von ${nm(g, o)}${fresh ? ' und schließt ein Handelsabkommen' : ''}.`);
           p.car[i] = null;
@@ -1124,7 +1126,7 @@ function doAct(g, a) {
         if (info.kind !== 'explore') r.did++;
         if (info.kind === 'explore') {
           scout(g, pid, info.from); reveal(g, h.reg);
-          gainFree(g, pid, 1, 'Entdeckerlohn');
+          gainFree(g, pid, 1, 'Entdeckerlohn', k);
           log(g, pid, 'entdeckt ein Gebiet im Nebel.');
         } else if (info.kind === 'move') { p.arm[i] = k; r.mp[i] -= info.cost; }
         else { p.arm[i] = info.from; r.mp[i] = 0; startCombat(g, pid, k, i); return; }
@@ -1152,7 +1154,7 @@ function doAct(g, a) {
       if (g.phase !== 'token') return 'Jetzt nicht möglich.';
       const q = g.queue[0], pl = P(g, q.pid);
       if (!T(g).includes(a.card) || pl.tok[a.card] >= tokenCap(g, q.pid)) return 'Auf dieser Karte ist kein Platz mehr.';
-      pl.tok[a.card]++; q.n--;
+      pl.tok[a.card]++; q.n--; her(g, q.pid, a.card, 1, q.why, q.wo);
       if (q.n <= 0) g.queue.shift();
       return;
     }

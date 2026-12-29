@@ -911,6 +911,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .fl b{position:absolute;left:50%;top:15px;transform:translateX(-50%);font-size:13px;line-height:1.2;color:#cbbcff;font-variant-numeric:tabular-nums}.fl .ziel b{color:var(--buoy);font-size:15px}.fl .ziel{box-shadow:0 0 0 2px var(--foam)}
 .fmehr{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;margin-bottom:2px}.fmehr .v{width:17px;height:17px;flex:none}
 @media (prefers-reduced-motion:no-preference){.fl .neu{animation:flneu .45s ease-out}}@keyframes flneu{0%{transform:scaleX(0);transform-origin:left}60%{transform:scale(1.25,1.5)}100%{transform:none}}
+/* Woher Handelsmarker kommen */
+#hexes .ln{font:700 14px var(--body,system-ui),sans-serif}
+#lohn{position:absolute;left:50%;bottom:12px;transform:translate(-50%,10px);z-index:4;display:grid;gap:5px;width:max-content;max-width:calc(100% - 20px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}#lohn.on{opacity:1;transform:translate(-50%,0)}
+#lohn div{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 13px;font-size:15px;line-height:1.25;box-shadow:0 0 0 2.5px var(--buoy),0 8px 22px rgba(0,0,0,.45)}#lohn .v{width:20px;height:20px;flex:none}#lohn i{font-style:normal;display:flex}#lohn i .v{width:15px;height:15px}
+@media (max-width:899px){#lohn{bottom:62px}}
+.flug.muenze{width:30px;height:30px}.flug.muenze svg{width:100%;height:100%;filter:drop-shadow(0 0 7px rgba(255,200,61,.8))}
+.lqs{display:grid;gap:6px;margin-bottom:14px}
+.lq{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:10px;background:var(--raised);color:var(--foam);padding:8px 11px;text-align:left;font-size:15px}.lq>.v{width:22px;height:22px;flex:none}.lq>span{flex:1;min-width:0}.lq b{display:block}.lq small{display:block;font-size:13px;opacity:.85;line-height:1.25}.lq em{font-style:normal;font-weight:700;color:var(--buoy);display:flex;align-items:center;gap:4px}.lq em .v{width:18px;height:18px}
+button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:.7}
 
 </style>
 </head>
@@ -1220,6 +1229,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     <div id="zoom"><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen (Karte verschieben: ziehen oder W, A, S, D)"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
     <button id="vorrat" hidden></button>
     <div id="zeiger" aria-hidden="true"></div>
+    <div id="lohn" role="status"></div>
     <div id="toast" role="status"></div>
     <div id="filmtext" hidden></div>
   </main>
@@ -1881,7 +1891,7 @@ function endStorm(g, how) {
 function raze(g, pid, b) {
   b.pos = null; b.tot = pid + 1; g.hex[b.home].spawn = null; g.sturm.von[pid]++;
   log(g, pid, `zerstört ein Lager der Plünderer (${razed(g)} von ${g.sturm.ziel}).`);
-  if (razed(g) >= g.sturm.ziel) endStorm(g, 'sieg'); else gainFree(g, pid, 1, 'Lager zerstört');
+  if (razed(g) >= g.sturm.ziel) endStorm(g, 'sieg'); else gainFree(g, pid, 1, 'Lager zerstört', b.home);
 }
 function razeOccupied(g) {
   for (const b of g.barbs) {
@@ -1982,12 +1992,14 @@ function checkAgendas(g) {
 }
 
 // ---------- Handelsmarker ----------
-function gainFixed(g, pid, type, n) {
+/** g.her: woher zuletzt Handelsmarker kamen, nur für die Anzeige. { id, r Runde, pid, t Karte, n, why Grund, k Feld oder null } */
+function her(g, pid, t, n, why, k) { g.her = [...(g.her || []), { id: ++g.seq, r: g.round, pid, t, n, why, k: k || null }].slice(-30); }      // immer eine neue Liste, siehe tat()
+function gainFixed(g, pid, type, n, why = '', k = null) {
   const p = P(g, pid), add = Math.max(0, Math.min(n, tokenCap(g, pid) - p.tok[type]));
-  p.tok[type] += add;
+  p.tok[type] += add; if (add) her(g, pid, type, add, why, k);
   return add;
 }
-function gainFree(g, pid, n, why) { if (n > 0) g.queue.push({ k: 'token', pid, n, why }); }
+function gainFree(g, pid, n, why, k) { if (n > 0) g.queue.push(k ? { k: 'token', pid, n, why, wo: k } : { k: 'token', pid, n, why }); }
 
 // ---------- Zielprüfungen ----------
 /** Marker kommen auf freie Felder neben eigenem Gebiet, also neben eigene Städte oder eigene Marker. */
@@ -2158,7 +2170,7 @@ function resolveCombat(g) {
   const fort = c.kind === 'city' && h.fort, verlust = {}, opfer = [];      // Folgen für den Verteidiger und für Dritte
   if (win) {
     for (const a of armiesAt(g, c.k)) if (a.pid !== pid) { P(g, a.pid).arm[a.i] = null; log(g, a.pid, 'verliert eine Armee; sie sammelt sich im Lager.'); if (a.pid === c.def) verlust.a = (verlust.a || 0) + 1; else opfer.push({ an: a.pid, art: 'army' }); }
-    if (c.kind === 'barb') { const b = barbAt(g, c.k); b.pos = null; p.kills++; if (g.sturm && b.home === c.k) lair = b; gainFree(g, pid, 1, 'Beute'); text = lair ? 'Plünderer in ihrem Lager geschlagen, es ist zerstört.' : 'Plünderer vertrieben.'; }
+    if (c.kind === 'barb') { const b = barbAt(g, c.k); b.pos = null; p.kills++; if (g.sturm && b.home === c.k) lair = b; gainFree(g, pid, 1, 'Beute', c.k); text = lair ? 'Plünderer in ihrem Lager geschlagen, es ist zerstört.' : 'Plünderer vertrieben.'; }
     else if (c.kind === 'token') { if (h.dist) verlust.d = h.dist; h.owner = pid; h.rf = false; h.dist = null; if (h.nat != null) g.nats[h.nat].holder = pid; text = 'Feld erobert.'; }
     else if (c.kind === 'city') { if (h.city.w) verlust.w = h.city.w; h.city.o = pid; text = h.fort ? 'Festung erobert.' : 'Stadt erobert.'; }
     else if (c.kind === 'fort') { h.city = { o: pid, cap: false, w: null }; text = 'Festung eingenommen und als Stadt besetzt.'; }
@@ -2166,13 +2178,13 @@ function resolveCombat(g) {
     else if (c.kind === 'cap') {
       const d = P(g, c.def); let n = 0;
       for (let i = 0; i < 2; i++) { const t = T(g).slice().sort((y, z) => d.tok[z] - d.tok[y])[0]; if (d.tok[t] > 0) { d.tok[t]--; n++; } }
-      verlust.n = n; gainFree(g, pid, n, 'Tribut'); text = `Hauptstadt geplündert, ${n} Handelsmarker erbeutet.`;
+      verlust.n = n; gainFree(g, pid, n, 'Tribut', c.k); text = `Hauptstadt geplündert, ${n} Handelsmarker erbeutet.`;
     } else if (c.kind === 'town') {
       const ti = h.town, t = g.towns[ti];
       t.lord = pid;
       for (const q of g.players) { const i = q.towns.indexOf(ti); if (i >= 0 && q.id !== pid) { q.towns.splice(i, 1); if (q.id !== c.def) opfer.push({ an: q.id, art: 'bund' }); } }
       if (!p.towns.includes(ti)) p.towns.push(ti);
-      gainFixed(g, pid, TOWNS[t.def].type, 2);
+      gainFixed(g, pid, TOWNS[t.def].type, 2, 'Eroberung', c.k);
       text = `${TOWNS[t.def].name} erobert.`;
     }
     if (c.army != null && c.kind !== 'cap') p.arm[c.army] = c.k;      // die Armee rückt ein
@@ -2190,7 +2202,7 @@ function buildDistrict(g, pid, k, d, instant) {
   h.owner = pid; h.rf = false; h.dist = d;      // das Feld gehört nun dem Clan, wie bei einem Marker
   log(g, pid, `errichtet einen Bezirk: ${DISTRICTS[d].name}.`);
   takeSpace(g, pid, k);
-  if (instant) { const got = gainFixed(g, pid, d, districtYield(g, k, d)); log(g, pid, `erhält sofort ${got} Handelsmarker auf ${TYPE_NAME[d]}.`); }
+  if (instant) { const got = gainFixed(g, pid, d, districtYield(g, k, d), 'Bezirk', k); log(g, pid, `erhält sofort ${got} Handelsmarker auf ${TYPE_NAME[d]}.`); }
 }
 
 /** Beendet die Abwicklung von selbst, sobald nichts mehr zu tun ist. */
@@ -2232,7 +2244,7 @@ function sageApply(g, pid, fx) {
   let free = fx.frei || 0;
   const instead = (n, why) => { if (n > 0) { free += n; lines.push(why); } };
   if (fx.weg) { const n = loseTokens(g, pid, fx.weg); lines.push(n ? `${n} Handelsmarker verloren` : 'Es gab nichts zu verlieren'); }
-  for (const t in fx.tok || {}) { const n = gainFixed(g, pid, t, fx.tok[t]); if (n) lines.push(`${n} Handelsmarker auf ${TYPE_NAME[t].replace('\u00AD', '')}`); free += fx.tok[t] - n; }
+  for (const t in fx.tok || {}) { const n = gainFixed(g, pid, t, fx.tok[t], 'Geschichte'); if (n) lines.push(`${n} Handelsmarker auf ${TYPE_NAME[t].replace('\u00AD', '')}`); free += fx.tok[t] - n; }
   for (const r in fx.res || {}) { p.res[r] += fx.res[r]; lines.push(`${fx.res[r]} ${RES[r].name}`); }
   if (fx.feld) {
     let n = 0;
@@ -2260,7 +2272,7 @@ function sageApply(g, pid, fx) {
     if (k) { reveal(g, g.hex[k].reg); lines.push('1 Gebiet im Nebel ist jetzt sichtbar'); } else instead(1, 'Es liegt kein Nebel mehr über der Insel');
   }
   if (fx.tech) { advance(g, pid, fx.tech); lines.push(`${fx.tech} ${fx.tech === 1 ? 'Feld' : 'Felder'} auf der Wissensscheibe vor`); }
-  for (const t in fx.andere || {}) { for (const o of g.players) if (o.id !== pid) gainFixed(g, o.id, t, fx.andere[t]); lines.push(`Alle anderen: ${fx.andere[t]} Handelsmarker auf ${TYPE_NAME[t]}`); }
+  for (const t in fx.andere || {}) { for (const o of g.players) if (o.id !== pid) gainFixed(g, o.id, t, fx.andere[t], 'Geschichte'); lines.push(`Alle anderen: ${fx.andere[t]} Handelsmarker auf ${TYPE_NAME[t]}`); }
   for (const m in fx.mod || {}) lines.push(`Dauerhaft: ${EilandSagen.VORTEIL[m](fx.mod[m])}`);
   free = Math.min(free, room(g, pid));
   if (free > 0) { gainFree(g, pid, free, 'Geschichte'); lines.push(`${free} Handelsmarker nach Wahl`); }
@@ -2321,7 +2333,7 @@ function runEvent(g) {
       const ds = districtKeys(g, p.id);
       if (ds.length) {
         let sum = 0;
-        for (const k of ds) sum += gainFixed(g, p.id, g.hex[k].dist, districtYield(g, k, g.hex[k].dist));
+        for (const k of ds) sum += gainFixed(g, p.id, g.hex[k].dist, districtYield(g, k, g.hex[k].dist), 'Markttag', k);
         line += ` und ${sum} aus ${ds.length === 1 ? 'einem Bezirk' : ds.length + ' Bezirken'}`;
       }
       lines.push(line + '.');
@@ -2532,16 +2544,16 @@ function doAct(g, a) {
         if (h.town != null || (h.city && h.city.o !== pid)) g.fahrt = { id: ++g.seq, pid, i, von: p.car[i], k };      // letzte Handelsfahrt, nur für die Anzeige
         if (info.kind === 'explore') {
           scout(g, pid, info.from); reveal(g, h.reg);
-          gainFree(g, pid, 1, 'Entdeckerlohn');
+          gainFree(g, pid, 1, 'Entdeckerlohn', k);
           log(g, pid, 'entdeckt mit einem Händler ein Gebiet im Nebel.');
         } else if (h.town != null) {
           const ti = h.town, t = g.towns[ti], def = TOWNS[t.def];
-          const got = gainFixed(g, pid, def.type, 2);
+          const got = gainFixed(g, pid, def.type, 2, 'Handel', k);
           const fresh = !p.towns.includes(ti); if (fresh) p.towns.push(ti);
           log(g, pid, `handelt in ${def.name}: ${got} Handelsmarker auf ${TYPE_NAME[def.type]}${fresh ? ' und die Bündniskarte' : ''}.`);
           p.car[i] = null;
         } else if (h.city && h.city.o !== pid) {
-          const o = h.city.o; gainFree(g, pid, 2, 'Handel');
+          const o = h.city.o; gainFree(g, pid, 2, 'Handel', k);
           const fresh = !p.pacts.includes(o); if (fresh) p.pacts.push(o);
           log(g, pid, `handelt in einer Stadt von ${nm(g, o)}${fresh ? ' und schließt ein Handelsabkommen' : ''}.`);
           p.car[i] = null;
@@ -2572,7 +2584,7 @@ function doAct(g, a) {
         if (info.kind !== 'explore') r.did++;
         if (info.kind === 'explore') {
           scout(g, pid, info.from); reveal(g, h.reg);
-          gainFree(g, pid, 1, 'Entdeckerlohn');
+          gainFree(g, pid, 1, 'Entdeckerlohn', k);
           log(g, pid, 'entdeckt ein Gebiet im Nebel.');
         } else if (info.kind === 'move') { p.arm[i] = k; r.mp[i] -= info.cost; }
         else { p.arm[i] = info.from; r.mp[i] = 0; startCombat(g, pid, k, i); return; }
@@ -2600,7 +2612,7 @@ function doAct(g, a) {
       if (g.phase !== 'token') return 'Jetzt nicht möglich.';
       const q = g.queue[0], pl = P(g, q.pid);
       if (!T(g).includes(a.card) || pl.tok[a.card] >= tokenCap(g, q.pid)) return 'Auf dieser Karte ist kein Platz mehr.';
-      pl.tok[a.card]++; q.n--;
+      pl.tok[a.card]++; q.n--; her(g, q.pid, a.card, 1, q.why, q.wo);
       if (q.n <= 0) g.queue.shift();
       return;
     }
@@ -3457,10 +3469,10 @@ return { start, sieh, merke, schalte, dialog, zeige, wahl, KLANG, WEISEN, bild, 
    brett3d.js zeigt die Liste in 3D, flach() unten zeigt sie auf der flachen Karte.
    Eintrag: { art, k Feld, pid Clan, warte: Millisekunden bis zum Beginn, … }. Arten:
    res (was: Rohstoff, bleibt: Naturwunder), marker, bezirk, stadt, wunder, fest, bruch, erobert (von), einsturz (gross: Stadt), nebel, lager,
-   kampf (win, fig: angreifende Armee, zurueck: sie rückt nicht ein), anprall (fig: Plünderer), handel (fig, von), ertrag (n) */
+   lohn (t: Karte, n, why: Handelsmarker gehen vom Feld auf eine Fokuskarte), kampf (win, fig: angreifende Armee, zurueck: sie rückt nicht ein), anprall (fig: Plünderer), handel (fig, von), ertrag (n) */
 const EilandBewegt = (() => {
 const NACHBAR = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-const DAUER = { res: 1150, marker: 500, bezirk: 600, stadt: 750, wunder: 1300, fest: 500, bruch: 500, erobert: 650, einsturz: 850, nebel: 900, lager: 850, kampf: 650, anprall: 550, handel: 1000, ertrag: 900 };
+const DAUER = { res: 1150, marker: 500, bezirk: 600, stadt: 750, wunder: 1300, fest: 500, bruch: 500, erobert: 650, einsturz: 850, nebel: 900, lager: 850, kampf: 650, anprall: 550, handel: 1000, ertrag: 900, lohn: 1300 };
 const VIEL = 40;        // ändert sich mehr auf einmal, war man lange weg: dann nur den neuen Stand zeigen
 
 /** Alles Sichtbare eines Spielstands. */
@@ -3469,7 +3481,7 @@ function bild(g) {
   for (const k in g.hex) { const h = g.hex[k]; hex[k] = { n: h.fog, o: h.owner, f: !!h.rf, d: h.dist, c: h.city ? h.city.o : null, w: h.city ? h.city.w : null, r: h.res, s: h.spawn != null, l: h.town != null ? g.towns[h.town].lord : null, nat: h.nat }; }
   g.barbs.forEach((b, i) => { fig['b' + i] = b.pos; });
   g.players.forEach(p => { (p.arm || []).forEach((k, i) => { fig[`a${p.id}.${i}`] = k; }); p.car.forEach((k, i) => { fig[`c${p.id}.${i}`] = k; }); });
-  return { hex, fig, runde: g.round, kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, fahrt: g.fahrt ? g.fahrt.id : 0, tat: Math.max(0, ...(g.taten || []).map(t => t.id)) };
+  return { hex, fig, runde: g.round, kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, fahrt: g.fahrt ? g.fahrt.id : 0, her: Math.max(0, ...(g.her || []).map(h => h.id)), tat: Math.max(0, ...(g.taten || []).map(t => t.id)) };
 }
 const nah = k => { const [q, r] = k.split(',').map(Number); return NACHBAR.map(([a, b]) => (q + a) + ',' + (r + b)); };
 
@@ -3489,6 +3501,7 @@ function vergleich(a, b, g) {
     if (g.eventLog.ev === 'markt') { let i = 0; for (const k in b.hex) if (b.hex[k].d && b.hex[k].o != null) add('ertrag', k, b.hex[k].o, i++ % 8 * 70, { was: b.hex[k].d }); }
   }
   if (b.fahrt > a.fahrt) { const f = g.fahrt; add('handel', f.k, f.pid, 0, { fig: `c${f.pid}.${f.i}`, von: f.von, n: 2 }); }
+  { let i = 0; for (const h of g.her || []) if (h.id > (a.her || 0) && h.k && b.hex[h.k]) add('lohn', h.k, h.pid, (h.why === 'Handel' || h.why === 'Eroberung' ? 450 : 0) + i++ * 90, { t: h.t, n: h.n, why: h.why }); }
   let neuland = 0;
   for (const k in b.hex) {
     const A = a.hex[k], B = b.hex[k]; if (!A || B.n) continue;
@@ -3506,7 +3519,7 @@ function vergleich(a, b, g) {
     else if (B.f && !A.f) add('fest', k, wer, warte);
     else if (A.f && !B.f && B.o != null) add('bruch', k, wer, 200);
   }
-  if (liste.filter(t => t.art !== 'ertrag').length > VIEL) return leer;
+  if (liste.filter(t => t.art !== 'ertrag' && t.art !== 'lohn').length > VIEL) return leer;
   return { liste, dauer: Math.max(0, ...liste.map(t => t.warte + DAUER[t.art])) };
 }
 
@@ -3518,10 +3531,10 @@ function vergiss() { letztes = null; }
 
 // ---------- Über der Karte: Gutschrift am Wappen ----------
 /** Ein Rohstoff kommt beim Clan an: Das Wappen leuchtet, darunter steht „+1“. el: Schaltfläche des Clans */
-function gutschrift(el, symbol, farbe) {
+function gutschrift(el, symbol, farbe, n = 1) {
   if (!el || !document.body.animate) return;
   const b = el.getBoundingClientRect(), d = document.createElement('div'); d.className = 'plus1'; d.setAttribute('aria-hidden', 'true'); d.style.setProperty('--c', farbe);
-  d.innerHTML = `<b>+1</b><svg><use href="#${symbol}"/></svg>`; d.style.left = Math.max(34, Math.min(innerWidth - 34, b.left + Math.min(b.width / 2, 40))) + 'px'; const unten = b.top > innerHeight / 2, y = unten ? b.top - 40 : b.bottom; d.style.top = y + 'px'; document.body.append(d);      // unten am Bildrand steht es über der Anzeige
+  d.innerHTML = `<b>+${n}</b><svg><use href="#${symbol}"/></svg>`; d.style.left = Math.max(34, Math.min(innerWidth - 34, b.left + Math.min(b.width / 2, 40))) + 'px'; const unten = b.top > innerHeight / 2, y = unten ? b.top - 40 : b.bottom; d.style.top = y + 'px'; document.body.append(d);      // unten am Bildrand steht es über der Anzeige
   d.animate([{ transform: 'translate(-50%,-14px) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,8px) scale(1.18)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,6px) scale(1)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,0) scale(.9)', opacity: 0 }], { duration: 1300, easing: 'ease-out' }).onfinish = () => d.remove();
 }
 
@@ -3538,6 +3551,7 @@ function flach(liste, o) {
   const staub = ['#cdb58b', '#a48b65', '#e7d6b4'], glut = ['#ffc83d', '#ff8a3c', '#fff3b0'];
   for (const t of liste) {
     const f = t.pid != null ? o.farbe(t.pid) : '#eef4ef';
+    if (t.art === 'lohn') continue;      // fliegt über der Karte, siehe lohnFlug() in ui.js
     if (t.art === 'res') setTimeout(() => o.flug(o.resVon(t), t.k, t.pid), t.warte);
     else if (t.art === 'kampf') { zeichen(t.k, t.win ? 'v-kampf' : 'v-schutz', 120); brocken(t.k, glut, 9, 200); ring(t.k, t.win ? '#ff4d4d' : t.def != null ? o.farbe(t.def) : '#eef4ef', 200); }
     else if (t.art === 'einsturz' || t.art === 'lager' || t.art === 'bruch') {
@@ -4180,7 +4194,7 @@ function unpack(s) {
   if (victory.length !== (x ? 5 : 3)) fail('Siegkarten');
   const queue = arr(o.queue).slice(0, 40).map(q => {
     if (!q || pid(q.pid) == null) return null;
-    if (q.k === 'token') return { k: 'token', pid: q.pid, n: int(q.n, 1, 30, 1), why: str(q.why, 40) };
+    if (q.k === 'token') return { k: 'token', pid: q.pid, n: int(q.n, 1, 30, 1), why: str(q.why, 40), ...(hk(q.wo) ? { wo: q.wo } : {}) };
     if (q.k === 'upgrade') return { k: 'upgrade', pid: q.pid, level: int(q.level, 2, 4, 2) };
     if (q.k === 'sage') return o.sagen === true && EilandSagen.naechstes(players[q.pid].clan, players[q.pid].sage) ? { k: 'sage', pid: q.pid } : null;
     return q.k === 'gov' && x ? { k: 'gov', pid: q.pid } : null;
@@ -4224,6 +4238,7 @@ function unpack(s) {
       for (const [f, hi] of [['n', 9], ['a', 9], ['z', 99]]) if (int(t[f], 0, hi, null) != null) c[f] = t[f];
       return c;
     }),
+    ...(Array.isArray(o.her) ? { her: o.her.slice(-30).filter(h => h && pid(h.pid) != null && types.includes(h.t)).map(h => ({ id: int(h.id, 0, 1e9, 0), r: int(h.r, 0, 9999, 0), pid: h.pid, t: h.t, n: int(h.n, 1, 9, 1), why: str(h.why, 40), k: hk(h.k) })) } : {}),
     ...(o.fahrt && hk(o.fahrt.k) && pid(o.fahrt.pid) != null ? { fahrt: { id: int(o.fahrt.id, 0, 1e9, 0), pid: o.fahrt.pid, i: int(o.fahrt.i, 0, 9, 0), von: hk(o.fahrt.von), k: o.fahrt.k } } : {}),
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
@@ -9678,7 +9693,23 @@ function create(el, haken) {
       bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="152" height="152" viewBox="${s.getAttribute('viewBox')}" style="color:${tinte}">${s.innerHTML}</svg>`); }
     return m;
   }
-  const marke = (q, m, x, y, z, s) => { const sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, 1); sp.userData.s = s; schilder.add(sp); sp.renderOrder = 5; sp.userData.geteilt = true; q.add(sp); };
+  /** Schildchen „Münze +n, Karte“. was: Symbol der Karte oder null (freie Wahl); hell: jetzt zu holen. */
+  function lohnschild(n, was, hell) {
+    const kk = 'lohn' + n + was + hell; if (schildMat.has(kk)) return schildMat.get(kk);
+    const w = was ? 214 : 150, c = document.createElement('canvas'), x = c.getContext('2d'), tex = new T.CanvasTexture(c); c.width = w; c.height = 100; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+    const f = hell ? '#081c23' : '#eef4ef'; x.beginPath(); x.arc(50, 50, 44, Math.PI / 2, Math.PI * 1.5); x.arc(w - 50, 50, 44, -Math.PI / 2, Math.PI / 2); x.closePath(); x.fillStyle = hell ? '#ffc83d' : '#081c23'; x.fill(); x.lineWidth = 7; x.strokeStyle = hell ? '#081c23' : '#ffc83d'; x.stroke();
+    x.fillStyle = f; x.font = '700 50px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText('+' + n, 76, 53);
+    const m = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }); schildMat.set(kk, m);
+    for (const [id, px, gr] of [['v-marker', 18, 56], ...(was ? [[was, 142, 54]] : [])]) { const s = document.getElementById(id); if (!s) continue; const bild = new Image(); bild.onload = () => { x.drawImage(bild, px, 50 - gr / 2, gr, gr); tex.needsUpdate = true; anstoss(); };
+      bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="${s.getAttribute('viewBox')}" style="color:${f}">${s.innerHTML}</svg>`); }
+    m.userData.b = w / 100; return m;
+  }
+  let lohnQ = null, lohnSig = '';
+  function setzeLohn() {
+    const L = opt.lohn || new Map(), sig = JSON.stringify([...L]); if (sig === lohnSig && lohnQ) return; lohnSig = sig; weg(lohnQ); lohnQ = new T.Group(); welt.add(lohnQ);
+    for (const [k, l] of L) { const h = g.hex[k]; if (!h) continue; const [x, z] = ORT(h); marke(lohnQ, lohnschild(l.n, l.t ? 'i-' + l.t : null, l.hell), x, hoch(h) + (h.fog ? .62 : h.dist ? .3 : .14), z + (h.fog ? 0 : .66), l.hell ? .46 : .38); }
+  }
+  const marke = (q, m, x, y, z, s) => { const sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, 1); sp.userData.s = s; sp.userData.b = m.userData.b || 1; schilder.add(sp); sp.renderOrder = 5; sp.userData.geteilt = true; q.add(sp); };
 
   // Bewegungen: kleine Zeitleisten; die Schatten laufen mit, außer bei reinem Licht (still)
   function bewege(ms, fn, spaeter = 0, still = false) { if (ruhig() || (opt && opt.knapp && !ambient.an)) { fn(1); return; } fn(0); laeuft.push({ t0: performance.now() + spaeter, ms, fn, still }); anstoss(); }
@@ -9817,7 +9848,7 @@ function create(el, haken) {
       if (h.city && WUNDER[h.city.w]) q.add(wunder = gruppe(wunderbau(h.city.w)));
       if (h.res) rohstoff(q, h.res, .02, GIPFEL[h.t] * .55 + .42, .34, 1.2, true);
       if (h.nat != null) rohstoff(q, opt.nat(h.nat).res, 0, .62, .6, 1.15, true);
-      if (h.town != null) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, .14, .7, .44);
+      if (h.town != null && e.herr) marke(q, schild('i-' + e.ort, '#eef4ef', '#081c23', e.herr || '#081c23'), 0, .14, .7, .44);
       if (h.dist) marke(q, schild('i-' + h.dist, e.farbe, opt.tinte(h.owner), '#081c23'), 0, .66, 0, .4);
       const sinkt = hat('einsturz', 'lager', 'erobert'), warte = Math.max(0, ...was.filter(t => t.art !== 'res' && t.art !== 'bruch').map(t => t.warte));
       stueck.set(k, { s, sig, q }); welt.add(q);
@@ -9911,7 +9942,7 @@ function create(el, haken) {
     g = spiel; opt = o; vorher = []; tat = new Map(); const taten = neu ? [] : o.taten || [];
     for (const t of taten) { if (!tat.has(t.k)) tat.set(t.k, []); tat.get(t.k).push(t); }
     if (neu) { stuecke.clear(); fertigK = ''; for (const c of stueck.values()) weg(c.q); stueck.clear(); for (const f of figuren.values()) weg(f.q); figuren.clear(); laeuft = []; brocken = []; while (spuk.children.length) weg(spuk.children[0]); grund(); }
-    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeMarken(); const jetzt = performance.now(); if (!ruhig() && !(o.knapp && !ambient.an) && !(o.knapp && jetzt - zuletzt < 160)) for (const t of taten) zeige(t); zuletzt = jetzt; schatten = true; anstoss();
+    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeMarken(); setzeLohn(); const jetzt = performance.now(); if (!ruhig() && !(o.knapp && !ambient.an) && !(o.knapp && jetzt - zuletzt < 160)) for (const t of taten) zeige(t); zuletzt = jetzt; schatten = true; anstoss();
   }
   /** Andere Insel? Gelände ändert sich in einer Partie nie. */
   function anders(s) { for (const k in s.hex) if (!g.hex[k] || g.hex[k].t !== s.hex[k].t) return true; return false; }
@@ -10001,7 +10032,7 @@ function create(el, haken) {
   }
   function zeichne() {
     const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .1 + puls * .85;
-    const weit = klemm(ist.d / 15, .85, 1.7); for (const s of schilder) { if (!s.parent || !s.parent.parent) schilder.delete(s); else s.scale.set(s.userData.s * weit, s.userData.s * weit, 1); }
+    const weit = klemm(ist.d / 15, .85, 1.7); for (const s of schilder) { if (!s.parent || !s.parent.parent) schilder.delete(s); else s.scale.set(s.userData.s * weit * s.userData.b, s.userData.s * weit, 1); }
     for (const o of schweber) { if (!o.parent || !o.parent.parent) { schweber.delete(o); continue; } const u = o.userData.schwebt, w = u.gr * klemm(ist.d / 15, .85, 1.6); o.scale.setScalar(w); o.position.y = u.y + (w - .9) * .2 + Math.sin(z * 1.6 + u.f) * .035; o.rotation.y = u.pendel ? Math.sin(z * .8 + u.f) * .7 + ist.w : z * .7 + u.f; }
     if (nebel) nebel.userData.setz(z); if (auswahl) { const f = auswahl.userData.f; if (f) auswahl.position.set(f.q.position.x, f.q.position.y + .02, f.q.position.z); auswahl.rotation.y = z * .9; }
     if (schatten) { r.shadowMap.needsUpdate = true; schatten = false; }
@@ -10211,7 +10242,7 @@ function angekommen(pid, was) {
 const resVon = t => t.was || E.NATURALS[g.nats[t.nat].def].res;
 /** Was seit dem letzten Zeichnen geschah, zum Abspielen auf der Karte. */
 function neueBewegung() {
-  const n = EilandBewegt.sieh(g); if (!n.liste.length || calm() || document.hidden) return [];
+  const n = EilandBewegt.sieh(g); lohnNeu = n.liste.filter(t => t.art === 'lohn'); if (!n.liste.length || calm() || document.hidden) return [];
   bewegtBis = performance.now() + n.dauer;
   if (!film) for (const t of n.liste) if (t.art === 'res' && !t.bleibt && t.pid === vorratPid()) { unterwegs[t.was] = (unterwegs[t.was] || 0) + 1; const u = unterwegs; setTimeout(() => { if (u === unterwegs && u[t.was]) { u[t.was] = 0; renderVorrat(); } }, 3500); }      // die Zahl springt erst, wenn der Rohstoff da ist
   renderVorrat();
@@ -10223,6 +10254,7 @@ function renderMap() {
   const my = !preview && mine(), r = g.res, me = E.cur(g), opts = new Set(my ? E.hexOptions(g) : []);
   const atk = r && r.type === 'wehr' && r.mode === 'attack';
   const info = my && armyMode(r) && r.sel != null && !r.combat ? E.armyInfo(g, me.id, r.sel, r) : null;
+  const lohn = film ? new Map() : lohnMarken(my, opts, atk, info);
   const carts = {}, arms = {};
   g.players.forEach(p => {
     p.car.forEach((c, i) => { if (c != null) (carts[c] = carts[c] || []).push({ pid: p.id, i }); });
@@ -10232,7 +10264,7 @@ function renderMap() {
   if (brett) {
     const felder = new Map([...opts].map(k => [k, g.hex[k].fog ? 'nebel' : atk || (info && info.get(k) && info.get(k).kind === 'attack') ? 'angriff' : 'ziel']));
     ghostOf = null;
-    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], taten, knapp: !!film, wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
+    brett.update(g, { felder, farbe: col, tinte: pid => clan(pid).ink, stil: pid => g.players[pid].clan, nat: i => E.NATURALS[g.nats[i].def], ort: i => E.TOWNS[g.towns[i].def], taten, knapp: !!film, lohn, wahl: selHex, wahlFarbe: col(me.id), wahlArt: r && r.type === 'handel' ? 'haendler' : 'armee' });
     if (hoverK) hoverHex(g.hex[hoverK] ? hoverK : null);
     return;
   }
@@ -10273,7 +10305,7 @@ function renderMap() {
     if (h.res) s += `<circle cy="15" r="11" fill="#eef4ef" stroke="#081c23" stroke-width="1.800"/><use href="#r-${h.res}" x="-8" y="7" width="16" height="16"/>`;
     if (h.town != null) {
       const t = g.towns[h.town];
-      s += `<use href="#p-dorf" x="-24" y="-27" width="48" height="38"/><circle cy="13" r="12.500" fill="#081c23" stroke="${t.lord != null ? col(t.lord) : '#ffc83d'}" stroke-width="2.600"/><use href="#i-${E.TOWNS[t.def].type}" x="-8" y="5" width="16" height="16" style="color:#eef4ef"/>`;
+      s += `<use href="#p-dorf" x="-24" y="-27" width="48" height="38"/>${lohn.has(k) ? '' : `<circle cy="13" r="12.500" fill="#081c23" stroke="${t.lord != null ? col(t.lord) : '#ffc83d'}" stroke-width="2.600"/><use href="#i-${E.TOWNS[t.def].type}" x="-8" y="5" width="16" height="16" style="color:#eef4ef"/>`}`;
     }
     if (h.fort) s += `<use href="#p-fort" x="-22" y="-25" width="44" height="44" style="color:${h.city ? col(h.city.o) : '#8b97a4'}"/>`;
     else if (h.city) s += `<use href="#${h.city.cap ? 'p-cap' : 'p-city'}" x="${h.city.cap ? -24 : -20}" y="${h.city.cap ? -28 : -23}" width="${h.city.cap ? 48 : 40}" height="${h.city.cap ? 48 : 40}" style="color:${col(h.city.o)}"/>`;
@@ -10285,6 +10317,7 @@ function renderMap() {
     if (s) pieces += `<g ${at}><g data-teile="${k}"${lastSig && lastSig[k] !== undefined && lastSig[k] !== sig[k] ? ' class="pop"' : ''}>${s}</g></g>`;
     if (selHex === k) marks += `<polygon ${at} class="selc" points="${P_IN}"/>`;
   }
+  for (const [k, l] of lohn) { const h = g.hex[k]; if (h) { const [x, y] = hx(h); pieces += `<g transform="translate(${x.toFixed(1)},${(y + (h.fog ? 0 : 17)).toFixed(1)})">${lohnSchild(l)}</g>`; } }
   lastSig = sig;
   const vorherBild = new Map(taten.filter(t => t.art === 'einsturz' || t.art === 'lager').map(t => { const e = $('hexes').querySelector(`[data-teile="${t.k}"]`); return [t.k, e ? e.innerHTML.replace(/ data-fig="[^"]*"/g, '') : '']; }));
   $('hexes').innerHTML = `${sea}<g class="nopt">${foam}${low}</g>${tops}<g class="nopt"><path class="bd0" d="${bd0}"/>${bd1}${marks}${pieces}</g>`;
@@ -10292,6 +10325,60 @@ function renderMap() {
   ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
 }
 
+/** Schildchen auf der Landkarte: Was bringt hier Handelsmarker, wie viele und auf welche Karte? Feld → { n, t Karte (fehlt: freie Wahl), hell: jetzt zu holen } */
+function lohnMarken(my, opts, atk, info) {
+  const m = new Map(), r = g.res, q = g.queue[0], handel = my && r && r.type === 'handel' && g.phase === 'resolve', zieht = my && r && (handel || info || atk);
+  g.towns.forEach((t, i) => { if (t.lord == null) { const k = t.k || Object.keys(g.hex).find(x => g.hex[x].town === i); if (k && !g.hex[k].fog) m.set(k, { n: 2, t: E.TOWNS[t.def].type, hell: !!(zieht && opts.has(k)) }); } });
+  if (zieht) for (const k of opts) { const h = g.hex[k]; if (m.has(k)) continue; if (h.fog) m.set(k, { n: 1, hell: true }); else if (handel && h.city && h.city.o !== E.cur(g).id) m.set(k, { n: 2, hell: true }); else if (!handel && E.barbAt(g, k)) m.set(k, { n: 1, hell: true }); }
+  const seq = E.events(g); if (!preview && seq[g.ev % seq.length] === 'markt') for (const k in g.hex) { const h = g.hex[k]; if (h.dist && h.owner != null && isMine(h.owner)) m.set(k, { n: E.districtYield(g, k, h.dist), t: h.dist }); }      // am Ende dieser Runde zahlen die Bezirke
+  if (my && g.phase === 'token' && q && q.wo && g.hex[q.wo]) m.set(q.wo, { n: q.n, hell: true });
+  return m;
+}
+const lohnSchild = l => { const b = l.t ? 29 : 21, f = l.hell ? '#081c23' : '#eef4ef'; return `<rect x="${-b}" y="-11.500" width="${2 * b}" height="23" rx="11.500" fill="${l.hell ? '#ffc83d' : '#081c23'}" stroke="${l.hell ? '#081c23' : '#ffc83d'}" stroke-width="2"/><use href="#v-marker" x="${-b + 3}" y="-7.500" width="15" height="15"/><text x="${-b + 19}" y="5.200" class="ln" fill="${f}">+${l.n}</text>${l.t ? `<use href="#i-${l.t}" x="${b - 20}" y="-7.500" width="15" height="15" style="color:${f}"/>` : ''}`; };
+/** Woher ein Handelsmarker kam, in Worten. */
+function lohnVon(h) {
+  const x = h.k && g.hex[h.k];
+  if (h.why === 'Handel') return x && x.town != null ? E.TOWNS[g.towns[x.town].def].name : x && x.city ? `Handel mit ${g.players[x.city.o].name}` : 'Handel';
+  if (h.why === 'Eroberung') return x && x.town != null ? `${E.TOWNS[g.towns[x.town].def].name} erobert` : 'Eroberung';
+  if (h.why === 'Bezirk' || (h.why === 'Markttag' && h.k)) return `${E.DISTRICTS[h.t] ? E.DISTRICTS[h.t].name : 'Bezirk'}${h.why === 'Markttag' ? ' am Markttag' : ''}`;
+  return { Entdeckerlohn: 'Erkunden', Beute: 'Plünderer besiegt', Tribut: 'Hauptstadt geplündert', Geschichte: 'Clan-Geschichte' }[h.why] || h.why;
+}
+/** Woraus sich die frei verteilten Handelsmarker am Markttag zusammensetzen: [Symbol, Anzahl, Text]. */
+const marktLohn = pid => { const p = g.players[pid], m = E.matureCount(g, pid), b = E.mods(g, pid).tradeEvent; return [['marker', 1, 'für jeden Clan'], ['erschl', m, m === 1 ? 'erschlossene Stadt' : 'erschlossene Städte'], ['buendnis', p.pacts.length, 'Handelsabkommen'], ['krone', b, 'Clan, Wunder und Geschichte']].filter(z => z[1] > 0); };
+/** Kartenansicht: Wo gibt es Handelsmarker für diese Karte, und woher kamen die letzten? */
+function lohnQuellen(pid, type) {
+  const orte = g.towns.map((t, i) => [t, i]).filter(([t]) => t.lord == null && E.TOWNS[t.def].type === type && !g.hex[t.k].fog).map(([t, i]) => ({ k: t.k, ic: 'dorf', n: 2, a: E.TOWNS[t.def].name, b: g.players[pid].towns.includes(i) ? 'wenn dein Händler dort handelt' : 'wenn dein Händler dort handelt, dazu die Bündniskarte' }));
+  const bez = Object.keys(g.hex).filter(k => g.hex[k].owner === pid && g.hex[k].dist === type).map(k => ({ k, ic: 'bezirk', n: E.districtYield(g, k, type), a: E.DISTRICTS[type].name, b: 'an jedem Markttag' }));
+  const war = []; for (const h of (g.her || []).filter(h => h.pid === pid && h.t === type).reverse()) { const z = war.find(q => q.r === h.r && q.why === h.why && q.k === h.k); if (z) z.n += h.n; else if (war.length < 3) war.push({ ...h }); }
+  const zeile = (z, extra) => `<${z.k ? `button data-do="zeig:${z.k}" title="Auf der Karte zeigen"` : 'div'} class="lq">${v(z.ic)}<span><b>${esc(z.a)}</b><small>${extra}</small></span><em>${v('marker')}+${z.n}</em>${z.k ? v('u-auge') : ''}</${z.k ? 'button' : 'div'}>`;
+  return `<h3>Handelsmarker für ${tn(type)}</h3><div class="lqs">${orte.concat(bez).map(z => zeile(z, z.b)).join('')}<div class="lq">${v('marker')}<span><b>Freie Wahl</b><small>Erkunden, Handel mit fremden Städten, besiegte Plünderer und Markttag</small></span></div></div>${war.length ? `<h3>Zuletzt erhalten</h3><div class="lqs">${war.map(h => zeile({ ...h, ic: lohnIcon(h), a: lohnVon(h) }, `Runde ${h.r}`)).join('')}</div>` : ''}`;
+}
+const lohnIcon = h => ({ Handel: 'haendler', Eroberung: 'dorf', Bezirk: 'bezirk', Entdeckerlohn: 'nebel', Beute: 'p-barb', Tribut: 'p-cap', 'Lager zerstört': 'p-camp', Geschichte: 'u-buch', Erkenntnis: 'wissen' }[h.why] || (h.k ? 'bezirk' : 'marker'));
+/** Zeigt über der Leiste, welche Marker gerade woher auf welche Karte kamen. */
+let lohnT = 0, lohnNeu = [];
+function lohnBand(neu) {
+  const el = $('lohn'), zeilen = [];
+  for (const t of neu) { const z = zeilen.find(q => q.k === t.k && q.t === t.t); if (z) z.n += t.n; else zeilen.push({ ...t }); }
+  el.innerHTML = zeilen.slice(0, 3).map(t => `<div data-t="${t.t}">${v(lohnIcon(t))}<b>${esc(lohnVon(t))}</b><i>${v('u-weiter')}</i><span class="mz">${v('marker').repeat(t.n)}</span><b>+${t.n}</b><i>auf</i>${v('i-' + t.t)}<b>${tn(t.t)}</b></div>`).join('');
+  el.classList.add('on'); clearTimeout(lohnT); lohnT = setTimeout(() => el.classList.remove('on'), 4200);
+}
+/** Münzen fliegen vom Feld auf die Fokuskarte. Ist sie nicht zu sehen, zum Hinweis, bei anderen Clans zum Wappen. */
+function lohnFlug(taten) {
+  const alle = taten.filter(t => t.art === 'lohn'); if (!alle.length || film) return;
+  const ich = vorratPid(), fest = alle.filter(t => t.pid === ich && (!$('row').offsetHeight || !['Entdeckerlohn', 'Beute', 'Tribut', 'Lager zerstört'].includes(t.why) && !(t.why === 'Handel' && g.hex[t.k].city))); if (fest.length) lohnBand(fest);
+  const ziel = t => { if (t.pid !== ich) return $('chips').children[t.pid]; const c = viewPid() === ich && $('row').querySelector(`[data-t="${t.t}"]`); return c && c.offsetHeight ? c : $('lohn').querySelector(`[data-t="${t.t}"]`) || $('chips').children[t.pid]; };
+  if (calm() || document.hidden) return;
+  for (const t of alle) for (let i = 0; i < (t.pid === ich ? t.n : 1); i++) setTimeout(() => {
+    const o = feldOrt(t.k), s = $('stage').getBoundingClientRect(), el = ziel(t); if (!o || !el || !$('sheet').hidden || draussen) return;
+    const z = el.getBoundingClientRect(), klemm = (w, a, b) => Math.max(a, Math.min(b, w)), x0 = s.left + klemm(o.x, 10, s.width - 10) - 15, y0 = s.top + klemm(o.y, 10, s.height - 10) - 15, x1 = z.left + z.width / 2 - 15, y1 = z.top + z.height / 2 - 15, d = document.createElement('div');
+    d.className = 'flug muenze'; d.innerHTML = v('marker'); document.body.append(d);
+    d.animate([{ transform: `translate(${x0}px,${y0}px) scale(.3)`, opacity: 0 }, { transform: `translate(${x0}px,${y0 - 40}px) scale(1.5)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: `translate(${x1}px,${y1}px) scale(.8)`, opacity: 1 }], { duration: 850, easing: 'ease-out' }).onfinish = () => {
+      d.remove(); const e = ziel(t); if (!e) return;
+      if (e.animate) e.animate([{ filter: 'brightness(1.5)' }, { filter: 'none' }], { duration: 450 });
+      if (!i) EilandBewegt.gutschrift(e, 'v-marker', col(t.pid), t.n);
+    };
+  }, t.warte + i * 160);
+}
 let flachWo = {};
 /** Bewegung auf der flachen Karte: Figuren laufen, dazu Ringe, Brocken und Zeichen. */
 function flachBewegen(taten, vorherBild) {
@@ -10921,7 +11008,7 @@ function renderDock() {
   else if (g.phase === 'over') { was = endText(); if (EilandFilm.lohnt(g)) B('u-los', 'Zeitraffer', 'film'); B('u-wuerfel', 'Neue Partie', 'sheet:setup', 'pri aussen'); }
   else if (!my) was = waitText();
   else if (g.phase === 'choose') { was = 'Zieh eine Fokuskarte auf die Insel'; A('u-weiter', 'Rechts wirkt stärker'); A('u-finger', 'Antippen erklärt'); }
-  else if (g.phase === 'token') { was = `Lege ${q.n === 1 ? '1 Handelsmarker auf eine Karte' : `${q.n} Handelsmarker auf deine Karten`}`; A('marker', `noch ${q.n}`, 'wichtig', 'marker'); A('u-info', `Grund: ${esc(q.why)}`); }
+  else if (g.phase === 'token') { was = `Lege ${q.n === 1 ? '1 Handelsmarker auf eine Karte' : `${q.n} Handelsmarker auf deine Karten`}`; A('marker', `noch ${q.n}`, 'wichtig', 'marker'); if (q.why === 'Markttag') marktLohn(pid).forEach(([ic, n, t]) => A(ic, `+${n} ${t}`)); else A(lohnIcon({ ...q, k: q.wo }), `${esc(lohnVon({ ...q, k: q.wo }))}`); }
   else if (g.phase === 'upgrade') {
     const st = upStand(), n = p.row.filter(t => p.lvl[t] < q.level).length;
     extra = `<span class="ups">${stufe(q.level, 'gross')}<span><b>Aufstieg auf Stufe ${E.ROMAN[q.level]}</b>${st.alle.length > 1 ? `Aufstieg ${st.nr} von ${st.alle.length}. ` : ''}Tippe eine Karte an, ${n === 1 ? '1 kann' : `${n} können`} aufsteigen.</span></span>`;
@@ -11020,7 +11107,7 @@ function waitText() {
     : g.phase === 'gov' ? 'entscheidet über die Regierungsform' : g.phase === 'sage' ? 'erlebt ein Kapitel der Clan-Geschichte' : g.phase === 'confirm' ? 'beendet gleich den Zug' : r && r.combat ? 'kämpft' : r ? `spielt ${tn(r.type)}` : 'ist am Zug';
   return `${pname(a)} ${what}. <small>${g.players.some(p => isMine(p.id)) ? net.code ? 'Du siehst live zu, bis du dran bist.' : 'Danach geht es bei dir weiter.' : 'Du schaust ohne eigenen Platz zu.'}</small>`;
 }
-function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); fahrtEnde(); }
+function render() { if (film) film.zeichne(); renderTop(); renderVorrat(); renderMap(); renderDock(); renderCoach(); fahrtEnde(); if (lohnNeu.length) { const l = lohnNeu; lohnNeu = []; lohnFlug(l); } }
 
 // ---------- Einführung ----------
 let coachSig = '';
@@ -11346,7 +11433,7 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${preview ? '' : lohnQuellen(pid, type)}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
@@ -11433,9 +11520,15 @@ function openCombat(c, final) {
 const EV_ICON = { zug: 'p-barb', markt: 'v-marker', rueck: 'p-camp', regierung: 'v-krone' };
 /** Was das Ereignis denen vor diesem Gerät angetan hat. */
 const tatenVon = e => { const b = betrachter(); return (g.taten || []).filter(t => t.von == null && t.r === e.round && t.id < e.id && b.includes(t.an)); };
+/** Markttag: was der eigene Clan bekommt und woher. */
+function marktBlatt(e) {
+  const pid = vorratPid(); if (pid == null) return '';
+  const bez = (g.her || []).filter(h => h.pid === pid && h.why === 'Markttag' && h.k && h.r === e.round);
+  return `<h3>Deine Handelsmarker</h3><div class="lqs">${marktLohn(pid).map(([ic, n, t]) => `<div class="lq">${v(ic)}<span><b>${t[0].toUpperCase() + t.slice(1)}</b><small>nach Wahl</small></span><em>${v('marker')}+${n}</em></div>`).join('')}${bez.map(h => `<div class="lq">${v('i-' + h.t)}<span><b>${E.DISTRICTS[h.t].name}</b><small>auf ${tn(h.t)}</small></span><em>${v('marker')}+${h.n}</em></div>`).join('')}</div><h3>Alle Clans</h3>`;
+}
 function openEvent() {
   const e = g.eventLog, meine = tatenVon(e), rest = e.lines.filter((_, i) => !meine.some(t => t.z === i));
-  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div>${meine.length ? `<h3>Das trifft dich</h3><ul class="log taten">${meine.map(tatZeile).join('')}</ul>${rest.length ? '<h3>Außerdem</h3>' : ''}` : ''}<ul class="log" style="margin-bottom:14px">${rest.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">${icon('u-weiter')}Weiter</button>`, 'event');
+  show(`<div class="evhead${e.ev === 'zug' || e.ev === 'rueck' ? ' bad' : ''}">${icon(EV_ICON[e.ev] || 'v-sieg')}<div style="flex:1"><h2>${e.name}</h2><p>Ende von Runde ${e.round}${e.dir != null ? ' · nach ' + E.DIR_NAME[e.dir] : ''}</p></div></div>${meine.length ? `<h3>Das trifft dich</h3><ul class="log taten">${meine.map(tatZeile).join('')}</ul>${rest.length ? '<h3>Außerdem</h3>' : ''}` : ''}${e.ev === 'markt' ? marktBlatt(e) : ''}<ul class="log" style="margin-bottom:14px">${rest.map(l => { const o = g.players.find(p => l.startsWith(p.name)); return `<li style="grid-template-columns:auto 1fr;align-items:center">${o ? crestOf(o.id, 'sm') : v(EV_ICON[e.ev] || 'sieg')}<span>${esc(l)}</span></li>`; }).join('')}</ul><button class="btn pri big" data-do="next">${icon('u-weiter')}Weiter</button>`, 'event');
 }
 // ---------- Clans: Bilder und Geschichten ----------
 let clanFrom = null, setupY = 0;      // Platz, für den im Startdialog gerade ein Clan angesehen wird
@@ -12549,6 +12642,7 @@ const DO = {
   sage(o) { if (Date.now() - sageSince > 450) run({ t: 'sage', o: +o }); },      // ein Doppeltipp auf „Zug beenden“ soll nichts entscheiden
   mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
   pick(i) { run({ t: 'pick', i: +i }); },
+  zeig(k) { hide(); const h = g.hex[k]; if (!h) return; const [x, y] = hx(h); if (brett) brett.nah(x / S, y / S, 2.5); else { const b = svg.getBoundingClientRect(), s = Math.max(view.s, 1); gleite(b.width / 2 - x * s, b.height / 2 - y * s, s); } setTimeout(() => zeiger([{ k, l: hexTitle(h) }]), 60); setTimeout(() => { coachSig = ''; zeiger([]); renderCoach(); }, 3800); },
   einheit(i) { if (!g.res || !mine()) return; if (g.res.sel !== +i) run({ t: 'pick', i: +i }); if (g.res && g.res.sel === +i) zeigeEinheit(+i); },
   useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
   wonder(id) { hide(); run({ t: 'wonder', id }); },

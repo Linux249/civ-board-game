@@ -896,3 +896,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .fl b{position:absolute;left:50%;top:15px;transform:translateX(-50%);font-size:13px;line-height:1.2;color:#cbbcff;font-variant-numeric:tabular-nums}.fl .ziel b{color:var(--buoy);font-size:15px}.fl .ziel{box-shadow:0 0 0 2px var(--foam)}
 .fmehr{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;margin-bottom:2px}.fmehr .v{width:17px;height:17px;flex:none}
 @media (prefers-reduced-motion:no-preference){.fl .neu{animation:flneu .45s ease-out}}@keyframes flneu{0%{transform:scaleX(0);transform-origin:left}60%{transform:scale(1.25,1.5)}100%{transform:none}}
+/* Woher Handelsmarker kommen */
+#hexes .ln{font:700 14px var(--body,system-ui),sans-serif}
+#lohn{position:absolute;left:50%;bottom:12px;transform:translate(-50%,10px);z-index:4;display:grid;gap:5px;width:max-content;max-width:calc(100% - 20px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}#lohn.on{opacity:1;transform:translate(-50%,0)}
+#lohn div{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 13px;font-size:15px;line-height:1.25;box-shadow:0 0 0 2.5px var(--buoy),0 8px 22px rgba(0,0,0,.45)}#lohn .v{width:20px;height:20px;flex:none}#lohn i{font-style:normal;display:flex}#lohn i .v{width:15px;height:15px}
+@media (max-width:899px){#lohn{bottom:62px}}
+.flug.muenze{width:30px;height:30px}.flug.muenze svg{width:100%;height:100%;filter:drop-shadow(0 0 7px rgba(255,200,61,.8))}
+.lqs{display:grid;gap:6px;margin-bottom:14px}
+.lq{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:10px;background:var(--raised);color:var(--foam);padding:8px 11px;text-align:left;font-size:15px}.lq>.v{width:22px;height:22px;flex:none}.lq>span{flex:1;min-width:0}.lq b{display:block}.lq small{display:block;font-size:13px;opacity:.85;line-height:1.25}.lq em{font-style:normal;font-weight:700;color:var(--buoy);display:flex;align-items:center;gap:4px}.lq em .v{width:18px;height:18px}
+button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:.7}
