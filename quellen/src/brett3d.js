@@ -782,7 +782,11 @@ function create(el, haken) {
   function buehne(an) { if (kreist === an) return; kreist = an; nutzer = false; fit(true); }
   /** Verschiebt die Sicht aus Blickrichtung des Betrachters: x nach rechts, y nach hinten, als Anteil der Entfernung. */
   /** Rückt ein Feld in die Mitte des Bildes. */
-  function zuFeld(k) { const h = g && g.hex[k]; if (!h) return; [soll.x, soll.z] = ORT(h); grenzen(); nutzer = true; anstoss(); }
+  /** Rückt Feld k in die Mitte oder an die Bildstelle px, py; mit r zoomt sie heran, bis rundum r Felder im Bild sind. Rückgabe: das Ziel, siehe steht(). */
+  function zuFeld(k, px, py, r) { const h = g && g.hex[k]; if (!h) return null; [soll.x, soll.z] = ORT(h);
+    if (r != null) { const t = Math.tan(kam.fov * Math.PI / 360), m = (r + .6) * W3; soll.d = Math.min(soll.d, Math.max(m / (t * Math.min(1, breite / hoehe)), m * Math.sin(soll.n) / t)); grenzen(); }
+    if (px != null) { const a = boden(px, py, soll), m = boden(breite / 2, hoehe / 2, soll); soll.x += m[0] - a[0]; soll.z += m[1] - a[1]; }
+    grenzen(); nutzer = true; if (ruhig()) Object.assign(ist, soll); anstoss(); return { ...soll }; }
   /** Fährt weich zu einem Punkt und zeigt rundum r Felder. Zoomt nur heran, nie weiter hinaus als weit. Rückgabe: das Ziel, siehe steht(). */
   function nah(x, z, r, weit = false) {
     const t = Math.tan(kam.fov * Math.PI / 360), m = (r + .6) * W3, d = Math.min(hoehe * W3 / (76 * t), Math.max(m / (t * Math.min(1, breite / hoehe)), m * Math.sin(soll.n) / t));      // ein Feld bleibt groß genug zum Tippen
