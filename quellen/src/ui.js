@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = 36, W = Math.sqrt(3) * S;
 const poly = s => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 180 * (60 * i - 90); return (s * Math.cos(a)).toFixed(1) + ',' + (s * Math.sin(a)).toFixed(1); }).join(' ');
-const P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
+const P_HL = poly(S * 0.87), P_HLI = poly(S * 0.76), P_FULL = poly(S), P_IN = poly(S * 0.8), P_FOAM = poly(S * 1.24);
 const hx = h => [W * (h.q + h.r / 2), 1.5 * S * h.r];
 const MODALS = ['combat', 'combatEnd', 'event', 'sageEnd', 'taten', 'over', 'setup'];
 
@@ -146,7 +146,8 @@ function renderMap() {
   let sea = '', foam = '', low = '', tops = '', bd0 = '', bd1 = '', marks = '', pieces = '';
   for (const k of keys) {
     const h = g.hex[k], [x, y] = hx(h), at = `transform="translate(${x.toFixed(1)},${y.toFixed(1)})"`;
-    if (opts.has(k)) { const kind = info && info.get(k) ? info.get(k).kind : ''; marks += `<polygon ${at} class="hl${h.fog ? ' exp' : atk || kind === 'attack' ? ' atk' : ''}" points="${P_FULL}"/>`; }
+    if (opts.has(k)) { const kind = info && info.get(k) ? info.get(k).kind : ''; marks += `<g ${at} class="hl${h.fog ? ' exp' : atk || kind === 'attack' ? ' atk' : ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>`; }
+    else if (opts.size && !h.fog) marks += `<polygon ${at} class="dun" points="${P_FULL}"/>`;
     if (h.fog) { sea += `<g data-k="${k}" ${at}><polygon class="t-fog" points="${P_FULL}"/><use href="#t-fog" x="-36" y="-36" width="72" height="72"/></g>`; continue; }
     if (h.t === 'wasser') { sea += `<g data-k="${k}" ${at}><polygon class="t-wasser" points="${P_FULL}"/><use href="#t-wasser" x="-36" y="-36" width="72" height="72"/></g>`; }
     else {

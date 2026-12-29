@@ -674,19 +674,24 @@ function create(el, haken) {
   }
 
   // Markierte Felder: leuchtende Fläche mit Lichtwand am Rand
-  const markMat = { ziel: '#ffc83d', angriff: '#ff4d4d', nebel: '#eef4ef', vorschau: '#ffffff' };
+  const MARKE = { ziel: '#ffc83d', angriff: '#ff3b3b', nebel: '#dff6ff', vorschau: '#ffffff' }, markMat = { ...MARKE }, randMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false });
   for (const a in markMat) markMat[a] = new T.MeshBasicMaterial({ color: markMat[a], vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false });
   let vorher = [];
   function setzeMarken() {
     marken.forEach(weg); marken = []; const je = vorher.length ? { vorschau: vorher } : {};
     for (const [k, a] of opt.felder) (je[a] = je[a] || []).push(k);
+    const lege = (p, c, mat, ord) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); q.setAttribute('color', new T.BufferAttribute(new Float32Array(c), 4)); const m = new T.Mesh(q, mat); m.renderOrder = ord; welt.add(m); marken.push(m); };
+    // Was nicht zur Wahl steht, tritt zurück
+    if (opt.felder.size && !vorher.length) { const p = [], c = []; for (const k in g.hex) { const h = g.hex[k]; if (h.fog || opt.felder.has(k)) continue; const [x, z] = ORT(h), y = hoch(h) + .026; for (let i = 0; i < 6; i++) for (const E of [[0, 0], ECKE[i + 1], ECKE[i]]) { p.push(x + E[0], y, z + E[1]); c.push(.02, .07, .1, .34); } } lege(p, c, randMat, 1); }
     for (const a in je) {
-      const p = [], c = [], v = (x, y, z, al) => { p.push(x, y, z); c.push(1, 1, 1, al); };
-      for (const k of je[a]) { const h = g.hex[k], [x, z] = ORT(h), y = hoch(h) + (h.fog ? .34 : .03), H = .42;
-        for (let i = 0; i < 6; i++) { const A = ECKE[i], B = ECKE[i + 1], R = .95, q = .8; v(x, y, z, .22); v(x + B[0] * q, y, z + B[1] * q, .4); v(x + A[0] * q, y, z + A[1] * q, .4);
-          for (const [E, r1, al] of [[A, q, .95], [B, q, .95], [B, R, .95], [A, q, .95], [B, R, .95], [A, R, .95]]) v(x + E[0] * r1, y, z + E[1] * r1, al);
-          for (const [E, up] of [[A, 0], [B, 0], [B, 1], [A, 0], [B, 1], [A, 1]]) v(x + E[0] * R, y + up * H, z + E[1] * R, up ? 0 : .7); } }
-      const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); gg.setAttribute('color', new T.BufferAttribute(new Float32Array(c), 4)); const m = new T.Mesh(gg, markMat[a]); m.renderOrder = 2; welt.add(m); marken.push(m);
+      const p = [], c = [], rp = [], rc = [], hell = rgb(MARKE[a]), v = (x, y, z, al) => { p.push(x, y, z); c.push(1, 1, 1, al); };
+      for (const k of je[a]) { const h = g.hex[k], [x, z] = ORT(h), y = hoch(h) + (h.fog ? .34 : .04), H = .5;
+        const band = (A, B, r0, r1, yy, f, al = 1) => { for (const [E, r] of [[A, r0], [B, r0], [B, r1], [A, r0], [B, r1], [A, r1]]) { rp.push(x + E[0] * r, yy, z + E[1] * r); rc.push(...f, al); } };
+        for (let i = 0; i < 6; i++) { const A = ECKE[i], B = ECKE[i + 1], R = .95, q = .74;
+          band(A, B, .66, .98, y, [.012, .02, .026], .92); band(A, B, q, .9, y + .008, hell); band(A, B, .7, q, y + .008, [1, 1, 1]);      // dunkle Kontur, kräftige Farbe, weißer Innenrand: hebt sich von jedem Gelände ab
+          v(x, y, z, .3); v(x + B[0] * .66, y, z + B[1] * .66, .55); v(x + A[0] * .66, y, z + A[1] * .66, .55);
+          for (const [E, up] of [[A, 0], [B, 0], [B, 1], [A, 0], [B, 1], [A, 1]]) v(x + E[0] * R, y + up * H, z + E[1] * R, up ? 0 : .85); } }
+      lege(rp, rc, randMat, 4); lege(p, c, markMat[a], 5);      // über den Nebelwolken
     }
     weg(auswahl); auswahl = null;
     if (opt.wahl != null && g.hex[opt.wahl]) { const f = [...figuren.values()].find(q => q.k === opt.wahl && q.f === opt.wahlFarbe && q.art === opt.wahlArt), b = new Bau(); b.leucht(() => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; b.kasten(.17, .035, .05, '#ffffff', Math.cos(a) * .38, 0, Math.sin(a) * .38, -a + Math.PI / 2); } b.bei(0, .98, 0, 0, 1, () => b.setz(form('r0.000/4', () => new T.CylinderGeometry(0, 1, 1, 4).translate(0, .5, 0)), '#ffffff', 0, .2, 0, .1, .2, .1, Math.PI)); }); auswahl = gruppe(b.fertig()); auswahl.userData.f = f; const [x, z] = ORT(g.hex[opt.wahl]); auswahl.position.set(x, HOEHE[g.hex[opt.wahl].t] + .02, z); welt.add(auswahl); }
@@ -778,7 +783,7 @@ function create(el, haken) {
     if (ambient.an || rege) lauf = requestAnimationFrame(bild);
   }
   function zeichne() {
-    const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .45 + puls * .5;
+    const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .1 + puls * .85;
     const weit = klemm(ist.d / 15, .85, 1.7); for (const s of schilder) { if (!s.parent || !s.parent.parent) schilder.delete(s); else s.scale.set(s.userData.s * weit, s.userData.s * weit, 1); }
     for (const o of schweber) { if (!o.parent || !o.parent.parent) { schweber.delete(o); continue; } const u = o.userData.schwebt, w = u.gr * klemm(ist.d / 15, .85, 1.6); o.scale.setScalar(w); o.position.y = u.y + (w - .9) * .2 + Math.sin(z * 1.6 + u.f) * .035; o.rotation.y = u.pendel ? Math.sin(z * .8 + u.f) * .7 + ist.w : z * .7 + u.f; }
     if (nebel) nebel.userData.setz(z); if (auswahl) { const f = auswahl.userData.f; if (f) auswahl.position.set(f.q.position.x, f.q.position.y + .02, f.q.position.z); auswahl.rotation.y = z * .9; }
