@@ -74,7 +74,7 @@ function zeigeHaupt() {
   const klein = (s, ic, titel) => `<button class="hk" data-do="seite:${s}"${an(s)}>${v(ic)}<span>${titel}</span></button>`;
   const html = `<h1><button data-do="seite:" aria-label="Eiland, Hauptmenü">Ei<span>l</span>and</button></h1><p class="hspruch">Eine Insel, sechs Clans und viel Nebel.</p>
 <nav aria-label="Hauptmenü">${w}${lehreTop()}${gross('solo', 'v-wuerfel', 'Neue Partie', 'Gegen die KI oder reihum an einem Gerät')}${gross('online', 'v-buendnis', 'Online spielen', onlineText())}
-<div class="hklein">${neu ? '' : `<button class="hk" data-do="lehre:start">${v('v-stufe')}<span>Einführung</span></button>`}${klein('clans', 'v-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-log', 'Regeln')}${klein('opt', 'u-ton', 'Einstellungen')}${neu ? '' : klein('konto', 'v-armee', 'Konto')}</div></nav>
+<div class="hklein">${neu ? '' : `<button class="hk" data-do="lehre:start">${v('u-los')}<span>Einführung</span></button>`}${klein('clans', 'v-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-log', 'Regeln')}${klein('opt', 'u-ton', 'Einstellungen')}${neu ? '' : klein('konto', 'v-armee', 'Konto')}</div></nav>
 <button class="hich" data-do="seite:konto"${an('konto')}>${me ? `<i class="hda"></i><span>Angemeldet als <b>${esc(me.name)}</b></span>` : `<i></i><span>${net.st === 'none' ? 'Du spielst ohne Konto' : net.st === 'ready' ? 'Nicht angemeldet. <b>Anmelden</b>' : 'Verbindung wird gesucht …'}</span>`}</button>`;
   document.body.classList.toggle('mitseite', !!seite);
   $('hzurueck').lastElementChild.textContent = unter ? 'Zurück' : 'Hauptmenü';

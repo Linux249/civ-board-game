@@ -47,6 +47,8 @@ const pname = pid => esc(g.players[pid].name);
 const terrName = n => E.TERRAIN[E.SLOT_TERRAIN[Math.max(1, Math.min(5, n)) - 1]].name;
 const who = pid => `<span class="pg" style="--c:${col(pid)}"><i></i>${pname(pid)}</span>`;
 const icon = (id, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+/** Abzeichen einer Kartenstufe: überall dasselbe Schild mit römischer Zahl. */
+const stufe = (n, cls = '') => `<svg class="lv ${cls}" aria-hidden="true"><use href="#lv-${n}"/></svg>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const tn = t => E.TYPE_NAME[t].replace('\u00AD', '');      // Kartenname ohne Trennzeichen für Fließtext
 const armyMode = r => r && r.type === 'wehr' && r.mode === 'army';
@@ -548,6 +550,35 @@ function nextTech(p, n) {
   for (let i = 1; i <= 24; i++) { t = t >= 24 ? E.TECH_LOOP : t + 1; if (E.TECH[t]) return { lvl: E.TECH[t], at: t, now: i <= n }; }
   return null;
 }
+/** Alle Aufstiege, die das Vorrücken um n Felder bringt, als Liste der Zielstufen. */
+function techUps(p, n) {
+  const out = [];
+  for (let i = 0, t = p.tech; i < n; i++) { t = t >= 24 ? E.TECH_LOOP : t + 1; if (E.TECH[t] && g.types.some(k => p.lvl[k] < E.TECH[t])) out.push(E.TECH[t]); }
+  return out;
+}
+/** „2 Aufstiege: II, III“ mit Abzeichen. */
+const upsText = l => `<span class="lvs">${l.map(x => stufe(x)).join('')}</span><b>${l.length === 1 ? `1 Aufstieg auf Stufe ${E.ROMAN[l[0]]}` : new Set(l).size === 1 ? `${l.length} Aufstiege auf Stufe ${E.ROMAN[l[0]]}` : `${l.length} Aufstiege: Stufe ${l.map(x => E.ROMAN[x]).join(' und ')}`}</b>`;
+const gainRow = e => `<span class="gn${e.b === null ? ' weg' : e.a === null ? ' neu' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span>${e.b == null ? '' : `<b>${e.a != null ? `${e.a} › ` : ''}<em>${e.b}</em></b>`}</span>`;
+let upSeen = '', upSince = 0, upZug = { k: '', n: 0 };
+/** Offene Aufstiege des Spielers und wie viele es in diesem Zug zusammen sind. */
+function upStand() {
+  const pid = E.actor(g), offen = g.queue.filter(q => q.k === 'upgrade' && q.pid === pid).map(q => q.level), k = `${g.round}:${g.turn}:${pid}`;
+  if (upZug.k !== k || offen.length > upZug.n) upZug = { k, n: offen.length, l: offen };
+  return { offen, alle: upZug.l, nr: upZug.n - offen.length + 1, key: `${k}:${offen.length}:${offen[0]}` };
+}
+/** Übersicht beim Aufstieg: Zielstufe, Zahl der Aufstiege und jede Karte, die aufsteigen kann. */
+function openUp() {
+  if (g.phase !== 'upgrade' || !mine()) return;
+  const p = g.players[E.actor(g)], to = g.queue[0].level, st = upStand(), kann = p.row.filter(t => p.lvl[t] < to), rest = p.row.filter(t => p.lvl[t] >= to);
+  upSeen = st.key; upSince = Date.now();
+  show(`<div class="uph">${stufe(to, 'gross')}<div><h2>Aufstieg auf Stufe ${E.ROMAN[to]}</h2><p>${st.alle.length > 1 ? `Aufstieg ${st.nr} von ${st.alle.length} in diesem Zug` : 'Ein Aufstieg in diesem Zug'}</p>${st.alle.length > 1 ? `<div class="upz">${st.alle.map((l, i) => `<i class="${i + 1 < st.nr ? 'fertig' : i + 1 === st.nr ? 'jetzt' : ''}">${stufe(l)}</i>`).join('')}</div>` : ''}</div><button class="x" data-do="close" aria-label="Schließen">×</button></div>
+<h3>${kann.length === 1 ? 'Diese Karte kann' : `Diese ${kann.length} Karten können`} aufsteigen, wähle eine</h3>
+<div class="upl">${kann.map(t => {
+    const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [t]: to }) });
+    return `<button class="upr s${E.rawSlot(g, p, t)}" data-do="steige:${t}" aria-label="${tn(t)} von Stufe ${E.ROMAN[p.lvl[t]]} auf Stufe ${E.ROMAN[to]} heben"><span class="art"><svg aria-hidden="true"><use href="#a-${t}"/></svg></span><span class="un"><b>${tn(t)}</b><small>${E.cardDef(g, q, t).name}</small></span><span class="uz">${stufe(p.lvl[t], 'alt')}<i>›</i>${stufe(to)}</span><span class="ug">${gains(t, p, to).map(gainRow).join('')}</span></button>`;
+  }).join('')}</div>
+${rest.length ? `<p class="upx">Schon so weit: ${rest.map(t => `<span>${stufe(p.lvl[t])}${tn(t)}</span>`).join('')}</p>` : ''}`, 'up', 'auf');
+}
 /** Vorschau auf den Aufstieg beim Zeigen auf eine Fokuskarte, solange geforscht oder aufgestiegen wird. */
 function upTip(type, el) {
   const p = g.players[viewPid()], up = g.phase === 'upgrade', nt = up ? { lvl: g.queue[0].level, now: true } : nextTech(p, g.res.adv), t = $('tip');
@@ -557,9 +588,9 @@ function upTip(type, el) {
   if (t.className !== 'up' || t.dataset.k !== key) {
     const q = Object.assign({}, p, { lvl: Object.assign({}, p.lvl, { [type]: nt.lvl }) }), list = ok ? gains(type, p, nt.lvl) : [];
     t.className = 'up'; t.dataset.k = key;
-    t.innerHTML = `<div class="hx-h dk" style="--t:var(--raised)">${icon('i-' + type)}<div style="min-width:0;flex:1"><b>${tn(type)}</b><small>${ok ? E.cardDef(g, q, type).name : E.cardDef(g, p, type).name}</small></div><span class="upl">${E.ROMAN[lvl]}${ok ? ` › ${E.ROMAN[nt.lvl]}` : ''}</span></div>
+    t.innerHTML = `<div class="hx-h dk" style="--t:var(--raised)">${icon('i-' + type)}<div style="min-width:0;flex:1"><b>${tn(type)}</b><small>${ok ? E.cardDef(g, q, type).name : E.cardDef(g, p, type).name}</small></div><span class="uz">${stufe(lvl, ok ? 'alt' : '')}${ok ? `<i>›</i>${stufe(nt.lvl)}` : ''}</span></div>
 <div class="hx-b">${ok ? list.map(e => `<div class="fr${e.b === null ? ' weg' : ''}">${e.t ? hexIcon(e.t) : v(e.i)}<span>${e.a === null ? 'Neu: ' : e.b === null ? 'Entfällt: ' : ''}${e.l}</span><b>${e.b === null || e.b == null ? '' : e.a != null ? `${e.a} › <em>${e.b}</em>` : `<em>${e.b}</em>`}</b></div>`).join('') || '<div>Keine Änderung.</div>' : `<div>Steht schon auf Stufe ${E.ROMAN[lvl]}. Dieser Aufstieg bringt ihr nichts.</div>`}
-${up ? (ok ? `<div class="act">${v('stufe')}<span>Klicken: auf Stufe ${E.ROMAN[nt.lvl]} heben</span></div>` : '') : `<div class="act no"><span>${nt.now ? `Beim Vorrücken erreichst du Feld ${nt.at} und darfst eine Karte auf Stufe ${E.ROMAN[nt.lvl]} heben.` : `Den Aufstieg gibt es erst auf Feld ${nt.at}, dafür reicht dieser Zug nicht.`}</span></div>`}</div>`;
+${up ? (ok ? `<div class="act">${stufe(nt.lvl)}<span>Klicken: auf Stufe ${E.ROMAN[nt.lvl]} heben</span></div>` : '') : `<div class="act no"><span>${nt.now ? `Beim Vorrücken erreichst du Feld ${nt.at} und darfst eine Karte auf Stufe ${E.ROMAN[nt.lvl]} heben.` : `Den Aufstieg gibt es erst auf Feld ${nt.at}, dafür reicht dieser Zug nicht.`}</span></div>`}</div>`;
   }
   t.hidden = false;
   const b = el.getBoundingClientRect(), w = t.offsetWidth;      // über der Karte, damit die Nachbarkarten frei bleiben
@@ -572,7 +603,7 @@ function cardFace(p, type, o = {}) {
   const raw = E.rawSlot(g, p, type), lvl = p.lvl[type], c = E.cardDef(g, p, type), cap = E.tokenCap(g, p.id), gov = p.gov === type;
   const neu = o.to ? gains(type, p, o.to) : [];
   const ef = effects(type, p).filter(e => !e.x && e.n != null).map(e => { const d = neu.find(x => x.i === e.i && x.b != null && x.a != null); return `<span${d ? ' class="nu"' : ''}>${v(e.i)}${d ? `${d.a}›${d.b}` : e.n}</span>`; }).join('');
-  return `<${o.tag || 'div'} class="fc s${raw} ${o.cls || ''}" data-t="${type}"${o.attr || ''}><span class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${gov ? '<i class="gv">+1</i>' : ''}</span><span class="lvl${o.up ? ' up' : ''}">${o.up || E.ROMAN[lvl]}</span></span><span class="bd"><span class="ty">${icon('i-' + type)}<span>${E.TYPE_NAME[type]}</span></span><span class="nm">${c.name}</span><span class="ef">${ef}</span><span class="tk">${coins(p.tok[type], cap)}</span></span></${o.tag || 'div'}>`;
+  return `<${o.tag || 'div'} class="fc s${raw} ${o.cls || ''}" data-t="${type}"${o.attr || ''}><span class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${gov ? '<i class="gv">+1</i>' : ''}</span><span class="lvl${o.up ? ' up' : ''}">${o.up ? `${stufe(lvl, 'alt')}${v('stufe')}` : ''}${stufe(o.up || lvl)}</span></span><span class="bd"><span class="ty">${icon('i-' + type)}<span>${E.TYPE_NAME[type]}</span></span><span class="nm">${c.name}</span><span class="ef">${ef}</span><span class="tk">${coins(p.tok[type], cap)}</span></span></${o.tag || 'div'}>`;
 }
 let dealt = null;
 function renderDock() {
@@ -580,18 +611,19 @@ function renderDock() {
   const govs = my && g.phase === 'gov' ? E.govOptions(g, pid) : [];
   $('dock').style.setProperty('--c', col(pid));
   $('row').className = p.row.length > 5 ? 'six' : '';
+  const ups = my && r && r.type === 'wissen' && g.phase === 'resolve' ? techUps(p, r.adv) : [];
   const box = $('row'), old = {};
   if (dealt && dealt.pid === pid) box.querySelectorAll('.fc').forEach(el => { old[el.dataset.t] = el.getBoundingClientRect().left; });
   box.innerHTML = p.row.map(type => {
     const slot = E.rawSlot(g, p, type), lvl = p.lvl[type], gov = p.gov === type;
-    let cls = '', act = `card:${type}`, up = '', to = 0;
+    let cls = '', act = `card:${type}`, up = 0, to = 0;
     if (!my) { if (live && r && g.phase === 'resolve') cls = r.type === type ? 'act' : 'dim'; }
     else if (g.phase === 'choose') cls = 'can';
     else if (g.phase === 'token') { if (p.tok[type] < cap) { cls = 'can'; act = `token:${type}`; } else cls = 'dim'; }
-    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = `${E.ROMAN[lvl]} › ${E.ROMAN[q.level]}`; to = q.level; } else cls = 'dim'; }
+    else if (g.phase === 'upgrade') { if (lvl < q.level) { cls = 'can'; act = `upgrade:${type}`; up = to = q.level; } else cls = 'dim'; }
     else if (g.phase === 'gov') { if (govs.includes(type)) { cls = 'can'; act = `gov:${type}`; } else cls = 'dim'; }
-    else if (r) cls = r.type === type ? 'act' : 'dim';
-    return cardFace(p, type, { tag: 'button', cls, up, to, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
+    else if (r) { cls = r.type === type ? 'act' : 'dim'; up = ups.find(l => lvl < l) || 0; if (up && cls === 'dim') cls = 'bald'; }
+    return cardFace(p, type, { tag: 'button', cls, up, to, attr: ` data-do="${act}" aria-label="${tn(type)} Stufe ${E.ROMAN[lvl]}${up ? `, kann auf Stufe ${E.ROMAN[up]} steigen,` : ''} auf Platz ${slot}${gov ? ', durch die Regierungsform einen Platz stärker' : ''}, ${p.tok[type]} Handelsmarker"` });
   }).join('');
   if (!calm() && !preview) box.querySelectorAll('.fc').forEach((el, i) => {      // Karten gleiten auf ihren neuen Platz; beim Spielerwechsel wird neu ausgeteilt
     if (!el.animate) return;
@@ -599,7 +631,13 @@ function renderDock() {
     if (!dealt || dealt.pid !== pid) el.animate([{ transform: 'translateY(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: i * 35, easing: 'cubic-bezier(.2,.9,.3,1.1)', fill: 'backwards' });
     else if (x != null && Math.abs(x - el.getBoundingClientRect().left) > 4) el.animate([{ transform: `translateX(${x - el.getBoundingClientRect().left}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3,.8,.3,1)' });
   });
-  dealt = preview ? null : { pid };
+  if (!calm() && dealt && dealt.pid === pid && dealt.lvl) box.querySelectorAll('.fc').forEach(el => {      // frisch aufgestiegen: Das neue Abzeichen wird aufgeprägt
+    const t = el.dataset.t;
+    if (!el.animate || !(p.lvl[t] > dealt.lvl[t])) return;
+    el.querySelector('.lvl').animate([{ transform: 'scale(3.2) rotate(-14deg)', opacity: 0 }, { transform: 'scale(.86)', opacity: 1, offset: .55 }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.3,.8,.3,1)' });
+    el.animate([{ boxShadow: '0 0 0 2px var(--ink),0 0 0 6px var(--buoy),0 0 34px 8px var(--buoy)' }, {}], { duration: 1300, easing: 'ease-out' });
+  });
+  dealt = preview ? null : { pid, lvl: Object.assign({}, p.lvl) };
 
   let say = '', acts = '';
   const B = (label, d, cls = '', dis = false) => { acts += `<button class="btn ${cls}" data-do="${d}"${dis ? ' disabled' : ''}>${label}</button>`; };
@@ -609,7 +647,11 @@ function renderDock() {
   else if (!my) say = waitText();
   else if (g.phase === 'choose') say = 'Wähle eine Fokuskarte. <small>Je weiter rechts sie liegt, desto stärker wirkt sie. <span class="mouse">Zeig auf eine Karte, um ihre Ziele auf der Insel zu sehen.</span></small>';
   else if (g.phase === 'token') say = `Lege ${q.n} Handelsmarker auf ${q.n === 1 ? 'eine Fokuskarte' : 'deine Fokuskarten'}. <small>${esc(q.why)}</small>`;
-  else if (g.phase === 'upgrade') say = `Neue Erkenntnis: Tippe die Karte an, die auf Stufe ${E.ROMAN[q.level]} steigt.`;
+  else if (g.phase === 'upgrade') {
+    const st = upStand(), n = p.row.filter(t => p.lvl[t] < q.level).length;
+    say = `<span class="ups">${stufe(q.level, 'gross')}<span><b>Aufstieg auf Stufe ${E.ROMAN[q.level]}</b>${st.alle.length > 1 ? `Aufstieg ${st.nr} von ${st.alle.length}. ` : ''}Tippe eine Karte an, ${n === 1 ? '1 kann' : `${n} können`} aufsteigen.</span></span>`;
+    B(stufe(q.level) + 'Alle Aufstiege ansehen', 'sheet:up', 'pri');
+  }
   else if (g.phase === 'gov') {
     say = `Regierungswechsel: Tippe eine deiner beiden linken Karten an. Ihre Regierungsform lässt sie einen Platz stärker wirken. <small>${govs.map(t => `${tn(t)}: ${E.GOV[t]}`).join(', ')}. Bisher: ${p.gov ? E.GOV[p.gov] : 'keine'}.</small>`;
     B(p.gov ? `${E.GOV[p.gov]} behalten` : 'Keine ausrufen', 'gov:');
@@ -628,7 +670,8 @@ function renderDock() {
       say = `Kultur: Tippe Felder an, noch ${r.left} Marker. <small>Gelände bis ${terrName(r.reach)}, neben deinen Städten oder Markern.</small>`;
       B(`${v('marker')}+1 Marker <small>(${tok})</small>`, 'spend', '', tok <= 0); B('Fertig', 'done', r.left <= 0 ? 'pri' : '');
     } else if (r.type === 'wissen') {
-      say = `Wissen: ${r.adv} Felder auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small>`;
+      const nt = nextTech(me, r.adv), fehlt = nt && !ups.length ? (nt.at > me.tech ? nt.at - me.tech : nt.at - me.tech + 25 - E.TECH_LOOP) - r.adv : 0;
+      say = `Wissen: ${plural(r.adv, 'Feld', 'Felder')} auf der Wissensscheibe vorrücken. <small>Du stehst auf Feld ${me.tech}.</small><span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}.` : ''}</span>`;
       B(v('wissen') + 'Vorrücken', 'go', 'pri'); B(`${v('marker')}+1 Feld <small>(${tok})</small>`, 'spend', '', tok <= 0);
     } else if (r.type === 'handel') {
       say = r.sel == null ? 'Handel: Wähle einen Händler.' : `Handel: Tippe das Ziel für Händler ${r.sel + 1}. <small>${r.range} Felder weit, Gelände bis ${terrName(r.maxD)}${r.water ? ', auch über Wasser' : ''}.${g.x ? ' Hell: hinziehen und mit dem letzten Schritt den Nebel lüften.' : ''}${none ? ' Gerade ist nichts erreichbar.' : ''}</small>`;
@@ -703,7 +746,7 @@ const lehreOffen = () => !net.code && (preview || g.phase === 'over') && store.g
 const lehreTop = () => (lehreOffen() ? `<button class="lehre" data-do="lehre:start">${clanArt('hainbund')}<span><b>Zum ersten Mal hier?</b>Lerne Eiland in fünf Zügen, mit Eskil an deiner Seite.</span><i>Einführung starten</i></button>` : '');
 function lehre(a) {
   if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
-    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'v-stufe') + '<div class="btns"><button class="btn pri big" data-do="lehre:los">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>'); unter = true; document.body.classList.add('mitseite'); return;
+    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + '<div class="btns"><button class="btn pri big" data-do="lehre:los">Einführung starten</button><button class="btn big" data-do="weiter">Laufende Partie weiterspielen</button></div>'); unter = true; document.body.classList.add('mitseite'); return;
   }
   if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.GAME, EilandLehre.LEVELS, EilandLehre.start()); return; }
   if (!g.tut) return;
@@ -765,6 +808,10 @@ function nextDialog() {
   if (g.phase !== 'over' && neueTaten().length) return openTaten();
   if (g.phase === 'over' && !seen.over) return openOver();
   if (g.phase === 'sage' && mine()) { lastActor = E.actor(g); return openSage(); }
+  if (g.phase === 'upgrade' && mine() && !EilandLehre.tip(g)) {
+    if (upStand().key !== upSeen) { lastActor = E.actor(g); return openUp(); }
+    if (modal === 'up') return;
+  }
   if (modal && modal !== 'setup') hide();
   const a = E.actor(g);
   if (a !== lastActor) { if (lastActor !== -1 && g.phase !== 'over') toast(net.code && isMine(a) ? `Du bist dran, ${g.players[a].name}.` : `${g.players[a].name} ist dran.`); lastActor = a; }
@@ -923,11 +970,11 @@ function openCard(type) {
   const u = g.x && clan(pid).unique.type === type ? clan(pid).unique : null;
   const levels = E.CARDS[type].map((lc0, j) => {
     const own = u && j === 0, lc = own ? Object.assign({}, lc0, u.card) : lc0;
-    return `<li class="${j + 1 === lvl ? 'cur' : j + 1 < lvl ? 'old' : ''}"><b>${E.ROMAN[j + 1]}</b><span>${lc.name}</span><span class="le">${levelBits[type](lc).map(([ic, x]) => `<span>${v(ic)}${x}</span>`).join('')}</span>${own ? `<small>Sonderkarte: ${u.text}</small>` : ''}</li>`;
+    return `<li class="${j + 1 === lvl ? 'cur' : j + 1 < lvl ? 'old' : ''}"><b>${stufe(j + 1)}</b><span>${lc.name}</span><span class="le">${levelBits[type](lc).map(([ic, x]) => `<span>${v(ic)}${x}</span>`).join('')}</span>${own ? `<small>Sonderkarte: ${u.text}</small>` : ''}</li>`;
   }).join('');
   const playable = !preview && g.phase === 'choose' && mine();
   const effs = effects(type, p).map(e => `${e.or ? '<span class="or">oder</span>' : ''}<div class="ef1">${e.t ? hexIcon(e.t) : v(e.i)}${e.n != null ? `<b>${e.n}${e.plus ? `<small title="Bonus aus Stufe, Clan, Bündnissen und Wundern">+${e.plus}</small>` : ''}</b>` : ''}<span>${e.l}</span></div>`).join('');
-  show(`<div class="cv"><article class="tc s${raw}"><div class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${slot !== raw ? '<i class="gv">+1</i>' : ''}</span><span class="lvl">${E.ROMAN[lvl]}</span></div>
+  show(`<div class="cv"><article class="tc s${raw}"><div class="art"><svg aria-hidden="true"><use href="#a-${type}"/></svg><span class="slotno">${raw}${slot !== raw ? '<i class="gv">+1</i>' : ''}</span><span class="lvl">${stufe(lvl)}</span></div>
 <div class="tb"><div class="rib">${icon('i-' + type)}${tn(type)}</div><h2>${c.name}</h2><p>${kw(cardText(type))}</p><div class="coins">${coins(p.tok[type], cap)}<span>${p.tok[type] ? `bis zu +${p.tok[type]} beim Ausspielen` : 'noch keine Handelsmarker'}</span></div></div></article>
 <div><div class="hd"><button class="nav" data-do="card:${p.row[(i + n - 1) % n]}" aria-label="Vorige Karte">‹</button><h3>${`Auf Platz ${raw}`}</h3><button class="nav" data-do="card:${p.row[(i + 1) % n]}" aria-label="Nächste Karte">›</button><button class="x" data-do="close" aria-label="Schließen">×</button></div>
 <div class="rail" role="img" aria-label="Platz ${raw}, reicht bis ${terrName(slot)}">${E.SLOT_TERRAIN.map((t, j) => `<i class="s${j + 1}${j + 1 === slot ? ' at' : j + 1 < slot ? ' on' : ''}">${j + 1}${`<svg viewBox="-36 -36 72 72"><use href="#t-${t}" x="-36" y="-36" width="72" height="72"/></svg>`}</i>`).join('')}</div>
@@ -974,7 +1021,7 @@ function techTrack(p) {
   let s = '';
   for (let i = 1; i <= 24; i++) {
     const th = E.TECH[i], cls = ((p.top || i < p.tech) && i !== p.tech ? 'done' : '') + (th ? ' th' : '') + (i === p.tech ? ' at' : '');
-    s += `<i class="${cls}">${th ? E.ROMAN[th] : i}</i>`;
+    s += `<i class="${cls}">${th ? stufe(th) : i}</i>`;
   }
   return `<div class="track" role="img" aria-label="Wissensscheibe, Feld ${p.tech} von 24">${s}</div>`;
 }
@@ -1043,7 +1090,7 @@ function openClan(k, from) {
   show(`<div class="chero">${clanArt(k)}<button class="x" data-do="close" aria-label="Schließen">×</button><div>${crest(k, 'xl')}<div><h2>${c.name}</h2><q>${s.motto}</q></div></div></div>
 <div class="cp cnav" role="group" aria-label="Clan ansehen">${Object.keys(E.CLANS).map(o => `<button data-do="lore:${from}.${o}" aria-pressed="${o === k}" title="${E.CLANS[o].name}" aria-label="${E.CLANS[o].name}">${crest(o)}</button>`).join('')}</div>
 <div class="clore"><div><h3>Die Geschichte</h3>${s.text.map(t => `<p>${t}</p>`).join('')}</div>
-<div><h3>So spielt der Clan</h3><div class="stack"><div class="mw"><span class="em">${v('krone')}</span><span>${s.head}<small>führt den Clan</small></span></div><div class="mw"><span class="em">${v('stufe')}</span><span>${s.style}<small>passende Spielweise</small></span></div></div>
+<div><h3>So spielt der Clan</h3><div class="stack"><div class="mw"><span class="em">${v('krone')}</span><span>${s.head}<small>führt den Clan</small></span></div><div class="mw"><span class="em">${v('u-pokal')}</span><span>${s.style}<small>passende Spielweise</small></span></div></div>
 <p class="cbonus">${kw(c.text)}</p>${from === 'p' && !g.x ? '' : `<p class="cbonus"><b>${c.unique.card.name}</b> (Sonderkarte mit Neuland): ${kw(c.unique.text)}</p>`}
 <h3>Fokusleiste zu Beginn</h3><ol class="crow">${row.map(t => `<li>${v('i-' + t)}<span>${tn(t)}</span></li>`).join('')}</ol></div></div>
 <div class="btns" style="margin-top:14px">${seat ? `<button class="btn pri big" data-do="clan:${i}.${k}">Als Spieler ${i + 1} wählen</button>` : from === 'm' ? `<button class="btn pri big" data-do="spiele:${k}">Mit diesem Clan spielen</button>` : ''}<button class="btn big" data-do="${from === 'p' ? 'back' : 'close'}">${i != null ? 'Zurück zur Auswahl' : from === 'm' ? 'Alle Clans' : 'Zurück zur Insel'}</button></div>`, null, 'clan');
@@ -1220,6 +1267,7 @@ function openStand() {
 <div class="btns two" style="margin-top:14px"><button class="btn pri big" data-do="sheet:victory">${g.sturm ? 'So gewinnt ihr' : 'Ziele ansehen'}</button><button class="btn big" data-do="sheet:stats">Statistik</button></div>`);
 }
 const SHEETS = {
+  up: openUp,
   stand: openStand,
   victory() {
     if (g.sturm) return openStorm();
@@ -1648,7 +1696,8 @@ const DO = {
   card: openCard,
   play(t) { hide(); run({ t: 'play', card: t }); },
   token(t) { run({ t: 'token', card: t }); },
-  upgrade(t) { run({ t: 'upgrade', card: t }); },
+  upgrade(t) { hideTip(); run({ t: 'upgrade', card: t }); },
+  steige(t) { if (Date.now() - upSince > 350) { hide(); run({ t: 'upgrade', card: t }); } },      // ein Doppeltipp soll nicht zwei Karten heben
   gov(t) { run({ t: 'gov', card: t || null }); },
   spend() { run({ t: 'spend' }); }, reroll() { run({ t: 'reroll' }); }, done() { run({ t: 'done' }); }, go() { run({ t: 'go' }); }, pass() { run({ t: 'pass' }); },
   end() { undo = null; run({ t: 'end' }); },
@@ -1659,7 +1708,7 @@ const DO = {
   wonder(id) { hide(); run({ t: 'wonder', id }); },
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
   attack() { hide(); run({ t: 'hex', k: spot }); },
-  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; gemerkt(); commit(); render(); toast('Zug zurückgenommen.'); },
+  undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; upSeen = ''; upZug.k = ''; gemerkt(); commit(); render(); toast('Zug zurückgenommen.'); },
   seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter,
   teil(n) { teil = TEILE[n] ? n : 'clans'; gedrueckt('teil', teil); document.querySelectorAll('#panel [data-teil]').forEach(x => { x.hidden = x.dataset.teil !== teil; }); $('panel').scrollTop = 0; },
   neuOffen() { syncSetup(); neuOffen = !neuOffen; $('newbox').innerHTML = newTableHtml(); },
