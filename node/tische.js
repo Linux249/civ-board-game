@@ -131,7 +131,7 @@ const ergebnis = a => (Array.isArray(a) ? a : []).slice(0, 5).filter(r => r && N
 
 return { ERFOLGE, NACH, MONAT, bilanz, altesTeil, ruhm, sicht, monat, monate, ordnen, zuEnde, fakten, verbuche, ergebnis };
 })();
-/* Eiland – Tischregeln: Anmeldung mit Benutzername und Passwort, Plätze, eine Partie pro Person.
+/* Eiland – Tischregeln: Anmeldung mit Benutzername und Passwort oder über Google und GitHub, Plätze, eine Partie pro Person.
    Ohne DOM und ohne Speicher. Dieselbe Datei läuft im Cloudflare-Worker, im Node-Server und in der Seite
    (dort für die Claude-Ablage). build.py kopiert sie an alle drei Stellen; geändert wird nur diese hier.
    Davor steht immer erfolge.js (EilandRuhm): Endet eine Partie, trägt handle() sie in die Bestenliste ein.
@@ -153,7 +153,7 @@ const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_RU
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
-const HTTP = { name: 409, konto: 404, passwort: 403, warten: 429, partie: 409, voll: 409, stand: 409, anmelden: 401, verboten: 403, weg: 404, viele: 507 };
+const HTTP = { name: 409, konto: 404, passwort: 403, warten: 429, partie: 409, voll: 409, stand: 409, anmelden: 401, extern: 403, verbunden: 409, verboten: 403, weg: 404, viele: 507 };
 function fail(code, text, extra) { throw Object.assign(new Error(text), { code, extra }); }
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const copy = o => JSON.parse(JSON.stringify(o));
@@ -167,6 +167,12 @@ function cleanName(raw) {
   return name;
 }
 const nameKey = name => name.toLowerCase();
+
+// ---------- Google und GitHub ----------
+/* Ein Konto (u) trägt je Anbieter dessen Kennung: u.google, u.github. Wer sich dort angemeldet hat, stellt der Server fest (extern: { art, id, vorschlag }). */
+const ANBIETER = { google: 'Google', github: 'GitHub' };
+/** Ob ein Name fest jemandem gehört. Sonst stammt er aus der Zeit vor den Passwörtern und kann verfallen. */
+const fest = u => !!(u.pw || u.google || u.github);
 
 // ---------- Passwörter ----------
 /* Gespeichert wird nie das Passwort, nur „pbkdf2$Runden$Salz$Hash“. Mehr als 100000 Runden lässt die Cloudflare-Laufzeit nicht zu. */
@@ -195,7 +201,7 @@ function fehlversuch(key, now) {
 }
 /** Rechnet vorab, was dauert. route() läuft danach in einem Stück und prüft, dass sich das Konto inzwischen nicht geändert hat. */
 async function vorab(db, { method, parts, body, now }) {
-  if (parts[0] !== 'me' || method !== 'POST' || !isObj(body)) return null;
+  if (parts[0] !== 'me' || parts[1] || method !== 'POST' || !isObj(body)) return null;
   const key = nameKey(cleanName(body.name)), pw = cleanPw(body.pw);
   if (body.neu === true) {
     if (pw.length < 6) fail('eingabe', 'Das Passwort braucht mindestens 6 Zeichen.');
@@ -415,56 +421,77 @@ function umziehen(db, b, u) {
 // ---------- Anfragen an den Server ----------
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
    db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
-         ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token) (ohne token bleibt der alte), dropRuhm(id) }
+         userByExtern(art, id) (nur wo der Server Google oder GitHub anbietet), ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token) (ohne token bleibt der alte), dropRuhm(id) }
    Nur das Passwort wird vorab gerechnet. route() läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
 async function handle(db, req) {
   try { return route(db, Object.assign({}, req, { probe: await vorab(db, req) })); }
   catch (e) { if (!e || !e.code) throw e; return { status: HTTP[e.code] || 400, body: Object.assign({ error: e.code, text: e.message }, e.extra) }; }
 }
-function route(db, { method, parts, body, token, now, probe }) {
+function route(db, { method, parts, body, token, now, probe, extern }) {
   try { nachtragen(db); } catch (e) { console.error('Bestenliste nicht nachgetragen:', e); }
   const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
   if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
   const user = () => found || fail('anmelden', 'Bitte melde dich an.');
   const own = u => { const t = ownTable(db.metas(), u.id); return t && !expired(t, now) ? t.code : null; };
-  const pub = u => ({ id: u.id, name: u.name, pw: !!u.pw, table: own(u) });
+  const pub = u => ({ id: u.id, name: u.name, pw: fest(u), mit: Object.keys(ANBIETER).filter(a => u[a]), table: own(u) });      // pw: ob das Konto gesichert ist, gleich womit
+  const drin = (u, status) => ({ status, body: Object.assign(pub(u), { token: u.token }) });
+  /** Legt ein Konto an. womit: { pw } oder { google } oder { github }. */
+  const anlegen = (name, womit) => {
+    const key = nameKey(name), old = db.userByKey(key), alt = typeof body.alt === 'string' && body.alt.length === 32 ? body.alt : null;
+    if (old && !fest(old) && ((found && found.id === old.id) || alt === old.token)) {      // Name aus der Zeit vor den Passwörtern: Kennung, Platz und Ruhm bleiben
+      Object.assign(old, womit, { seen: now }); db.saveUser(old);
+      return drin(old, 200);
+    }
+    if (old) {
+      if (fest(old) || now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
+      db.dropUser(old.id);
+    }
+    if (db.userCount() >= MAX_USERS) {
+      for (const u of db.users()) if (now - u.seen > (fest(u) ? KONTO_IDLE : NAME_IDLE) && !own(u)) db.dropUser(u.id);
+      if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade gibt es zu viele Konten.');
+    }
+    const u = Object.assign({ id: 'n-' + random(16, HEX), name, key, token: random(32, HEX), seen: now }, womit);
+    const frueher = alt ? db.ruhmByToken(alt) : null;
+    db.saveUser(u);
+    if (frueher && nameKey(frueher.name) === key && !db.user(frueher.id)) umziehen(db, frueher, u);
+    return drin(u, 201);
+  };
+
+  if (parts[0] === 'me' && parts[1] === 'extern') {
+    if (method !== 'POST') return { status: 405, body: { error: 'methode' } };
+    if (!extern || !ANBIETER[extern.art]) fail('extern', 'Die Anmeldung ist abgelaufen. Bitte versuch es noch einmal.');
+    const { art, id } = extern, da = db.userByExtern(art, id), b = isObj(body) ? body : {};
+    if (b.verbinden === true) {
+      const u = user();
+      if (da && da.id !== u.id) fail('verbunden', `Dieses ${ANBIETER[art]}-Konto gehört schon zu „${da.name}“.`);
+      if (u[art] && u[art] !== id) fail('verbunden', `Dein Konto ist schon mit einem anderen ${ANBIETER[art]}-Konto verbunden.`);
+      u[art] = id; u.seen = now; db.saveUser(u);
+      return drin(u, 200);
+    }
+    if (da) { da.seen = now; db.saveUser(da); return drin(da, 200); }
+    if (b.name == null) return { status: 200, body: { neu: true, art, vorschlag: extern.vorschlag } };
+    return anlegen(cleanName(b.name), { [art]: id });
+  }
 
   if (parts[0] === 'me') {
     if (method === 'GET') return { status: 200, body: pub(user()) };
     if (method === 'POST') {
       const name = cleanName(body && body.name), key = nameKey(name), old = db.userByKey(key);
-      const drin = (u, status) => ({ status, body: Object.assign(pub(u), { token: u.token }) });
       if (typeof body.pw !== 'string') fail('eingabe', 'Eiland hat jetzt Passwörter. Bitte lade die Seite neu.');
       if (body.neu !== true) {
         if (!old) fail('konto', `Ein Konto „${name}“ gibt es nicht. Leg es mit „Neues Konto“ an.`);
+        if (!old.pw && fest(old)) fail('passwort', `„${old.name}“ hat kein Passwort. Melde dich über ${Object.keys(ANBIETER).filter(a => old[a]).map(a => ANBIETER[a]).join(' oder ')} an.`);
         if (!old.pw) fail('passwort', `„${old.name}“ hat noch kein Passwort. Leg es in dem Browser fest, in dem du den Namen benutzt.`);
         if (!probe || probe.soll !== old.pw || !probe.ok) fail('passwort', 'Name oder Passwort stimmt nicht.');
         old.seen = now; db.saveUser(old);
         return drin(old, 200);
       }
-      const alt = typeof body.alt === 'string' && body.alt.length === 32 ? body.alt : null;
-      if (old && !old.pw && ((found && found.id === old.id) || alt === old.token)) {      // Name aus der Zeit vor den Passwörtern: Kennung, Platz und Ruhm bleiben
-        old.pw = probe.hash; old.seen = now; db.saveUser(old);
-        return drin(old, 200);
-      }
-      if (old) {
-        if (old.pw || now - old.seen <= NAME_IDLE || own(old)) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
-        db.dropUser(old.id);
-      }
-      if (db.userCount() >= MAX_USERS) {
-        for (const u of db.users()) if (now - u.seen > (u.pw ? KONTO_IDLE : NAME_IDLE) && !own(u)) db.dropUser(u.id);
-        if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade gibt es zu viele Konten.');
-      }
-      const u = { id: 'n-' + random(16, HEX), name, key, token: random(32, HEX), seen: now, pw: probe.hash };
-      const frueher = alt ? db.ruhmByToken(alt) : null;
-      db.saveUser(u);
-      if (frueher && nameKey(frueher.name) === key && !db.user(frueher.id)) umziehen(db, frueher, u);
-      return drin(u, 201);
+      return anlegen(name, { pw: probe.hash });
     }
     if (method === 'DELETE') {
       const u = user();
-      if (u.pw) return { status: 200, body: { ok: true } };      // das Konto bleibt, der Browser vergisst nur den Schlüssel
+      if (fest(u)) return { status: 200, body: { ok: true } };      // das Konto bleibt, der Browser vergisst nur den Schlüssel
       if (own(u)) fail('partie', 'Verlasse zuerst deine Partie, dann kannst du dich abmelden.', { code: own(u) });
       db.dropUser(u.id);
       return { status: 200, body: { ok: true } };

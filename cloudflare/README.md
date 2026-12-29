@@ -21,12 +21,29 @@ Der Name steht in `wrangler.jsonc` unter `name`.
 npx wrangler dev          # http://localhost:8787, läuft in der Cloudflare-Laufzeit
 ```
 
+## Anmeldung über Google und GitHub
+
+Beide sind freiwillig und einzeln einschaltbar. Ein Knopf erscheint, sobald die zwei Geheimnisse des Anbieters am Worker hinterlegt sind;
+ein neuer Build ist dafür nicht nötig. `https://DEINE-ADRESSE` steht für die Adresse der Seite, live also `https://eiland.julian-libor.workers.dev`.
+
+1. **GitHub:** Unter <https://github.com/settings/applications/new> eine OAuth App anlegen. Homepage URL: `https://DEINE-ADRESSE`,
+   Authorization callback URL: `https://DEINE-ADRESSE/api/auth/callback/github`. Danach „Generate a new client secret“.
+2. **Google:** Unter <https://console.cloud.google.com/auth/clients> einen Client vom Typ „Webanwendung“ anlegen (beim ersten Mal fragt Google vorher
+   nach App-Name und Kontaktadresse, Zielgruppe „Extern“). Autorisierte Weiterleitungs-URI: `https://DEINE-ADRESSE/api/auth/callback/google`.
+   Unter „Zielgruppe“ die App veröffentlichen. Eiland fragt nur `openid` und `profile` ab.
+3. **Cloudflare:** Beim Worker unter Settings, „Variables and Secrets“ vier Einträge vom Typ **Secret** anlegen und mit „Deploy“ übernehmen:
+   `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`. Mit wrangler geht es auch: `npx wrangler secret put AUTH_GITHUB_ID`.
+
+Die Geheimnisse gehören nie ins Repo. Vorschauen einzelner Branches haben sie nicht, dort bleibt es bei Name und Passwort.
+Für `wrangler dev` stehen sie in `.dev.vars` (von Git ausgenommen); als Rücksprungadresse dann `http://localhost:8787/api/auth/callback/…` eintragen.
+
 ## Was wo liegt
 
 | Datei | Zweck |
 | --- | --- |
 | `public/index.html` | die Seite: Spiel, Regeln und Oberfläche in einer Datei |
 | `src/worker.js` | Worker und Durable Object `Tables` |
+| `src/anbieter.js` | Anmeldung über Google und GitHub mit Auth.js |
 | `src/push.js` | Push-Nachrichten (erzeugt aus `quellen/src/push.js`); den Schlüssel dafür legt das Durable Object selbst an |
 | `public/sw.js`, Manifest, Icons | Anzeige der Nachrichten und Installation auf dem Home-Bildschirm (aus `quellen/app/`) |
 | `src/tische.js` | Regeln für Namen und Tische (erzeugt aus `quellen/src/tische.js`) |
@@ -36,7 +53,7 @@ npx wrangler dev          # http://localhost:8787, läuft in der Cloudflare-Lauf
 
 - **Tarif:** Durable Objects mit SQLite-Ablage gibt es laut Cloudflare auch im kostenlosen Workers-Tarif.
   Die aktuellen Grenzen stehen in der Cloudflare-Dokumentation zu Durable Objects (Limits und Preise).
-- **Anmeldung:** Benutzername und Passwort, gespeichert wird nur ein gesalzener Hash. Zuschauen kann jeder, der die Adresse kennt; ändern kann einen
+- **Anmeldung:** Google, GitHub oder Benutzername und Passwort (nur als gesalzener Hash gespeichert). Zuschauen kann jeder, der die Adresse kennt; ändern kann einen
   Tisch nur, wer daran sitzt.
 - **Aufräumen:** Offene Tische verschwinden nach 1 Tag ohne Änderung, laufende Partien nach 30 Tagen ohne Zug.
 - **Einmalig:** Beim ersten Start dieser Fassung werden Tische aus der Zeit vor den Benutzernamen gelöscht.

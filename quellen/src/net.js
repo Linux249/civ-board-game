@@ -5,7 +5,7 @@
    Zwei austauschbare Anschlüsse liefern dieselbe Schnittstelle:
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
-   Schnittstelle: { kind, me: {id, name, pw} | null, uid, canWrite, login(name, pw, neu), logout(), list(cb, err), watch(code, cb, err),
+   Schnittstelle: { kind, me: {id, name, pw, mit} | null, uid, canWrite, login(name, pw, neu), logout(), anbieter, starten(art), einloesen(was) (Google und GitHub, nur beim Server), list(cb, err), watch(code, cb, err),
                     create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), push (nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
@@ -277,11 +277,12 @@ async function serverBackend() {
   if (!/^https?:$/.test(location.protocol)) return null;
   const tag = document.querySelector('meta[name="eiland-server"]');
   const api = ((tag && tag.content) || '.').replace(/\/+$/, '') + '/api';
-  let ws = false, pushKey = null;
+  let ws = false, pushKey = null, anbieter = [];
   try {
     const r = await fetch(api + '/health', { cache: 'no-store' }), j = await r.json();
     if (!j || j.name !== 'eiland') return null;
     pushKey = typeof j.push === 'string' ? j.push : null;
+    anbieter = ['google', 'github'].filter(a => Array.isArray(j.anbieter) && j.anbieter.includes(a));      // welche Anmeldungen der Server eingerichtet hat
     ws = j.ws === true;                           // Cloudflare meldet Änderungen per WebSocket, der Node-Server per Server-Sent Events
   } catch (_) { return null; }
   let token = keep.get('eiland.token'), me = null;
@@ -289,8 +290,8 @@ async function serverBackend() {
   const alte = () => { try { const o = JSON.parse(keep.get('eiland.schluessel') || '[]'); return Array.isArray(o) ? o.filter(Array.isArray) : []; } catch (_) { return []; } };
   const ohne = k => alte().filter(x => x[0] !== k);
   const merke = () => { const k = T.nameKey(me.name); keep.set('eiland.schluessel', JSON.stringify((me.pw ? ohne(k) : [[k, token], ...ohne(k)]).slice(0, 8))); };
-  const req = async (method, path, body) => {
-    const headers = {};
+  const req = async (method, path, body, kopf) => {
+    const headers = Object.assign({}, kopf);
     if (body) headers['content-type'] = 'application/json';
     if (token) headers.authorization = 'Bearer ' + token;
     const r = await fetch(api + path, { method, cache: 'no-store', headers, body: body ? JSON.stringify(body) : undefined });
@@ -320,13 +321,25 @@ async function serverBackend() {
     return () => { closed = true; clearTimeout(retry); clearInterval(beat); try { sock.close(); } catch (_) {} };
   };
   const stream = (path, on) => (ws ? socket(path, on) : sse(path, on));
+  const schluessel = name => { const k = T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim()), alt = alte().find(x => x[0] === k); return alt ? alt[1] : undefined; };
+  const drin = r => { token = r.token; me = { id: r.id, name: r.name, pw: r.pw, mit: r.mit || [] }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke(); };
   return {
-    kind: 'server', canWrite: true,
+    kind: 'server', canWrite: true, anbieter,
     get me() { return me; }, get uid() { return me && me.id; },
     async login(name, pw, neu) {
-      const k = T.nameKey(name.normalize('NFKC').replace(/\s+/g, ' ').trim()), alt = neu ? alte().find(x => x[0] === k) : null;
-      const r = await req('POST', '/me', { name, pw, neu: neu === true, alt: alt ? alt[1] : undefined });
-      token = r.token; me = { id: r.id, name: r.name, pw: r.pw }; keep.set('eiland.token', token); keep.set('eiland.name', me.name); merke();
+      drin(await req('POST', '/me', { name, pw, neu: neu === true, alt: neu ? schluessel(name) : undefined }));
+    },
+    /** Beginnt die Anmeldung bei Google oder GitHub und liefert die Adresse, zu der die Seite wechseln muss. Danach geht es mit ?anmeldung hierher zurück. */
+    async starten(art) {
+      const { csrfToken } = await req('GET', '/auth/csrf');
+      return (await req('POST', '/auth/signin/' + art, { csrfToken, callbackUrl: new URL('./?anmeldung', location.href).href }, { 'X-Auth-Return-Redirect': '1' })).url;
+    },
+    /** Löst die Anmeldung nach der Rückkehr ein. was: {} anmelden, { name } Konto anlegen, { verbinden: true } mit dem angemeldeten Konto verbinden.
+        Liefert { art, vorschlag }, wenn es noch kein Konto dazu gibt, sonst nichts. */
+    async einloesen(was) {
+      const r = await req('POST', '/me/extern', Object.assign({}, was, was.name ? { alt: schluessel(was.name) } : null));
+      if (r.neu) return { art: r.art, vorschlag: r.vorschlag };
+      drin(r);
     },
     async logout() { await req('DELETE', '/me'); token = null; me = null; keep.set('eiland.token', null); },
     list(cb) { return stream('/stream', d => cb(Array.isArray(d.tables) ? d.tables : [])); },

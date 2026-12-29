@@ -4,9 +4,11 @@
 
    Was erlaubt ist (Namen, Plätze, eine Partie pro Person), entscheidet tische.js, gemeinsam mit dem Node-Server.
 
-     GET    /api/health                 Lebenszeichen ({ ws: true }: Änderungen kommen per WebSocket; push: öffentlicher Schlüssel für Push-Nachrichten)
+     GET    /api/health                 Lebenszeichen ({ ws: true }: Änderungen kommen per WebSocket; push: öffentlicher Schlüssel für Push-Nachrichten; anbieter: eingerichtete Anmeldungen)
      POST   /api/me                     { name, pw }: anmelden, mit neu: true ein Konto anlegen; liefert { id, name, pw: ob es eins gibt, token }
      GET    /api/me                     wer bin ich, und an welchem Tisch sitze ich gerade
+     POST   /api/me/extern              { verbinden | name, alt }: Anmeldung über Google oder GitHub einlösen (siehe anbieter.js); ohne Konto kommt { neu: true, art, vorschlag }
+     *      /api/auth/…                 Anmeldung beim Anbieter, übernimmt Auth.js
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
      GET    /api/ruhm[/MONAT[/LÄNGE]]   Bestenliste: { n, top, ich, monate }; MONAT: JJJJ-MM oder alle, LÄNGE: 1 bis 3
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
@@ -23,9 +25,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import Tische from './tische.js';
 import Push from './push.js';
+import { anbieter, anmelden, ausweis, eingeloest } from './anbieter.js';
 
 const CODE = Tische.CODE, MAX_BODY = 600 * 1024;
-const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const json = (status, body, extra) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra } });
 
 export default {
   async fetch(request, env) {
@@ -42,7 +45,8 @@ export class Tables extends DurableObject {
     this.sql.exec('DROP TABLE IF EXISTS tables');            // Tische aus der Zeit vor den Benutzernamen passen zu niemandem mehr
     this.sql.exec('CREATE TABLE IF NOT EXISTS tische (code TEXT PRIMARY KEY, meta TEXT NOT NULL, state TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, token TEXT NOT NULL UNIQUE, seen INTEGER NOT NULL)');
-    if (!this.sql.exec('PRAGMA table_info(users)').toArray().some(c => c.name === 'pw')) this.sql.exec('ALTER TABLE users ADD COLUMN pw TEXT');      // null: Name aus der Zeit vor den Passwörtern
+    const spalten = this.sql.exec('PRAGMA table_info(users)').toArray().map(c => c.name);
+    for (const s of ['pw', 'google', 'github']) if (!spalten.includes(s)) this.sql.exec(`ALTER TABLE users ADD COLUMN ${s} TEXT`);      // Hash des Passworts, Kennung bei Google, Kennung bei GitHub; alles null: Name aus der Zeit vor den Passwörtern
     this.sql.exec('CREATE TABLE IF NOT EXISTS ruhm (id TEXT PRIMARY KEY, token TEXT, daten TEXT NOT NULL)');      // Bilanz je Person, siehe erfolge.js
     this.sql.exec('CREATE TABLE IF NOT EXISTS push_abos (endpoint TEXT PRIMARY KEY, uid TEXT NOT NULL, daten TEXT NOT NULL)');      // Geräte mit Push-Nachrichten, siehe push.js
     this.sql.exec('CREATE TABLE IF NOT EXISTS push_rufe (code TEXT PRIMARY KEY, daten TEXT NOT NULL)');
@@ -57,9 +61,10 @@ export class Tables extends DurableObject {
       dropTable: code => { all('DELETE FROM tische WHERE code = ?', code); },
       userByToken: t => one('SELECT * FROM users WHERE token = ?', t),
       userByKey: k => one('SELECT * FROM users WHERE key = ?', k),
+      userByExtern: (art, id) => (art === 'google' ? one('SELECT * FROM users WHERE google = ?', id) : one('SELECT * FROM users WHERE github = ?', id)),
       userCount: () => one('SELECT COUNT(*) AS n FROM users').n,
       users: () => all('SELECT * FROM users'),
-      saveUser: u => { all('INSERT OR REPLACE INTO users (id, name, key, token, seen, pw) VALUES (?, ?, ?, ?, ?, ?)', u.id, u.name, u.key, u.token, u.seen, u.pw || null); },
+      saveUser: u => { all('INSERT OR REPLACE INTO users (id, name, key, token, seen, pw, google, github) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', u.id, u.name, u.key, u.token, u.seen, u.pw || null, u.google || null, u.github || null); },
       dropUser: id => { all('DELETE FROM users WHERE id = ?', id); },
       user: id => one('SELECT * FROM users WHERE id = ?', id),
       ruhm: id => bilanz(one('SELECT daten FROM ruhm WHERE id = ?', id)),
@@ -91,8 +96,9 @@ export class Tables extends DurableObject {
     const url = new URL(request.url), parts = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean), method = request.method;
     if (parts[0] === 'health') {
       let push; try { push = (await Push.schluessel(this.db)).pub; } catch (e) { console.error('Push:', e); }      // ohne Schlüssel läuft das Spiel normal, nur ohne Nachrichten
-      return json(200, { ok: true, name: 'eiland', ws: true, push });
+      return json(200, { ok: true, name: 'eiland', ws: true, push, anbieter: anbieter(this.env) });
     }
+    if (parts[0] === 'auth') return anmelden(request, this.env, this.db);
     if (parts[0] === 'stream') {
       const code = url.searchParams.get('code');
       if (code && !CODE.test(code)) return json(400, { error: 'eingabe' });
@@ -106,11 +112,12 @@ export class Tables extends DurableObject {
     if (body === undefined) return json(400, { error: 'eingabe', text: 'Anfrage unlesbar oder zu groß.' });
     const token = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
     if (parts[0] === 'push') { const p = await Push.handle(this.db, { method, parts, body, token, now: Date.now() }); await this.wecken(); return json(p.status, p.body); }
-    const r = await Tische.handle(this.db, { method, parts, body, token, now: Date.now() });
+    const extern = parts[0] === 'me' && parts[1] === 'extern' ? await ausweis(request, this.env, this.db) : null;
+    const r = await Tische.handle(this.db, { method, parts, body, token, now: Date.now(), extern });
     if (r.table) try { Push.pruefe(this.db, r.table, Date.now()); await this.wecken(); } catch (e) { console.error('Push:', e); }
     if (r.table) this.send('t:' + r.table, this.tableBody(r.table));
     if (r.list) this.send('list', this.listBody());
-    return json(r.status, r.body);
+    return json(r.status, r.body, extern && r.body.token ? { 'set-cookie': eingeloest(request) } : null);
   }
 
   webSocketMessage() {}                                   // die Geräte senden nur Lebenszeichen

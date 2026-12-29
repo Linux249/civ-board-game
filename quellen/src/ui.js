@@ -18,7 +18,7 @@ const view = { x: 0, y: 0, s: 1, user: false };
 
 // Online: Zustand der Verbindung zum Tisch (siehe net.js)
 const N = EilandNet;
-const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null, ki: 0, versatz: 0, springt: false, warte: 0 };
+const net = { be: null, st: 'idle', code: null, meta: null, rev: 0, srev: 0, live: false, unsub: null, tables: null, dirty: false, writing: false, timer: 0, wait: 0, fails: 0, resume: null, busy: false, stale: false, unlist: null, wish: null, ankunft: null, fremd: null, ki: 0, versatz: 0, springt: false, warte: 0 };
 let tab = 'local';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
@@ -1701,13 +1701,63 @@ function tablesHtml() {
   const group = (title, list, empty) => `<h3>${title} <span class="gcount">${list.length}</span></h3>${list.length ? `<div class="stack">${list.map(t => gameCard(t, own)).join('')}</div>` : `<p class="note">${empty}</p>`}`;
   return (own ? `<h3>Deine Partie</h3>${gameCard(own, own)}` : '') + group('Offene Tische', open, own ? 'Sonst wartet gerade niemand auf Mitspieler.' : 'Gerade wartet niemand auf Mitspieler. Eröffne den ersten Tisch.') + group('Laufende Partien', play, own && own.status === 'play' ? 'Sonst läuft gerade keine Partie.' : 'Gerade läuft keine Partie.');
 }
+// ---------- Anmelden mit Google oder GitHub ----------
+/* Der Weg führt über die Seite des Anbieters und zurück. Was danach geschehen soll, merkt sich der Tab in WEG: { verbinden, wish }.
+   net.ankunft: gerade zurückgekehrt, { verbinden, wish, fehler }. net.fremd: angemeldet, aber noch ohne Eiland-Konto, { art, vorschlag, da: will ein vorhandenes Konto verbinden }. */
+const ANBIETER = { google: ['Google', 'l-google'], github: ['GitHub', 'l-github'] }, WEG = 'eiland.weg';
+const anbieterKnoepfe = (arten, was) => arten.map(a => `<button type="button" class="btn big ab ${a}" data-do="fremd:${a}">${icon(ANBIETER[a][1])}${was} ${ANBIETER[a][0]} ${was === 'Mit' ? 'anmelden' : 'verbinden'}</button>`).join('');
+const anbieterHier = () => (net.be && net.be.anbieter) || [];
+/** Rückkehr vom Anbieter: …/?anmeldung oder …/?error=… */
+function ausAnmeldung() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  let weg = null; try { weg = JSON.parse(sessionStorage.getItem(WEG)); sessionStorage.removeItem(WEG); } catch (_) {}
+  const u = new URL(location.href), fehler = weg && u.searchParams.get('error');
+  if (!fehler && !u.searchParams.has('anmeldung')) return;
+  for (const k of ['anmeldung', 'error', 'callbackUrl']) u.searchParams.delete(k);
+  try { history.replaceState(null, '', u); } catch (_) {}
+  net.ankunft = Object.assign({}, weg, { fehler });
+}
+/** Sobald der Server da ist: die Anmeldung einlösen. */
+function ankommen() {
+  const a = net.ankunft; net.ankunft = null;
+  net.wish = N.CODE.test(a.wish) ? a.wish : null;
+  return guard(async () => {
+    try {
+      if (a.fehler) throw { code: 'extern', message: ['OAuthCallbackError', 'AccessDenied'].includes(a.fehler) ? 'Die Anmeldung wurde abgebrochen.' : 'Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.' };
+      const verbinden = !!(a.verbinden && net.be.me);
+      net.fremd = (await net.be.einloesen({ verbinden })) || null;
+      if (net.fremd) { neuZeigen(); return; }
+      if (!verbinden) return await angemeldet();
+      neuZeigen(); toast('Verbunden. Du kannst dich jetzt auch damit anmelden.');
+    } catch (e) { neuZeigen(); throw e; }
+  });
+}
+/** Nach jeder Anmeldung: an den gewünschten Tisch, sonst die offene Seite neu. */
+async function angemeldet() {
+  const wish = net.wish; net.wish = null; net.fremd = null;
+  if (document.activeElement) document.activeElement.blur();
+  if (wish && !ownTable()) try { await net.be.act(wish, { t: 'join' }); return enter(wish); } catch (e) { neuZeigen(); throw e; }
+  neuZeigen();
+}
+function fremdHtml() {
+  const f = net.fremd, [wer] = ANBIETER[f.art], name = f.vorschlag || '';
+  if (f.da) return `<form class="card login"><b>Vorhandenes Konto mit ${wer} verbinden</b><label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" autocomplete="username" autocapitalize="words" spellcheck="false"></label><label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><button type="button" class="btn pri big" data-do="fremdDa">${icon('u-person')}Anmelden und verbinden</button><div class="btns"><button type="button" class="btn" data-do="fremdArt:neu">${icon('u-zurueck')}Doch ein neues Konto</button></div></form>`;
+  return `<form class="card login"><b>Wie willst du auf der Insel heißen?</b><label class="fld">Dein Spielername<input id="myname" name="nickname" maxlength="18" value="${esc(name.slice(0, 18))}" placeholder="z. B. Julian" autocomplete="nickname" autocapitalize="words" spellcheck="false"></label><button type="button" class="btn pri big" data-do="fremdNeu">${icon('u-los')}Konto anlegen</button><small>Du bist bei ${wer} angemeldet. Den Spielernamen sehen alle, von deinem ${wer}-Konto sieht niemand etwas.</small><div class="btns two"><button type="button" class="btn" data-do="fremdArt:da">${icon('u-schloss')}Ich habe schon ein Konto</button><button type="button" class="btn" data-do="fremdArt:">${icon('u-x')}Abbrechen</button></div></form>`;
+}
+/** Auf der Seite „Konto“: womit man sich anmelden kann und was sich noch verbinden lässt. */
+function verbundenHtml() {
+  const me = net.be && net.be.me, mit = (me && me.mit) || [], offen = anbieterHier().filter(a => !mit.includes(a));
+  if (!me || !me.pw || !(mit.length || offen.length)) return '';
+  return `<h3>Anmelden mit</h3><div class="card login">${mit.map(a => `<div class="verb">${icon(ANBIETER[a][1])}<b>${ANBIETER[a][0]}</b><span>${icon('u-ok')}verbunden</span></div>`).join('')}${anbieterKnoepfe(offen, 'Konto mit')}<small>${offen.length ? 'Verbunden kommst du auf jedem Gerät ohne Passwort in dieses Konto. ' : ''}Gespeichert wird nur die Kennung, keine E-Mail-Adresse.</small></div>`;
+}
 /** Oben im Online-Dialog: erst der Name, dann der eigene Tisch oder ein neuer. */
 function meHtml() {
   if (!net.be.canWrite) return '<p class="note">Du hast hier nur Lesezugriff und kannst Partien zuschauen. Zum Mitspielen brauchst du Schreibrecht auf die Seite.</p>';
   const me = net.be.me;
-  const pw = net.be.kind === 'server';
-  if (!me) return `<form class="card login">${net.wish ? `<b>Weiter zu Tisch ${net.wish}</b>` : ''}<label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="${pw ? 'username' : 'nickname'}" autocapitalize="words" spellcheck="false"></label>${pw ? `<label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><div class="btns two"><button type="button" class="btn pri" data-do="login">${icon('u-person')}Anmelden</button><button type="button" class="btn alt" data-do="register">${icon('u-plus')}Neues Konto</button></div><small>Noch nicht dabei? Name und Passwort ausdenken (mindestens 6 Zeichen) und „Neues Konto“ drücken. Ein vergessenes Passwort lässt sich noch nicht zurücksetzen.</small>` : '<button type="button" class="btn pri big" data-do="login">' + icon('u-los') + 'Los geht’s</button>'}</form>`;
-  if (pw && !me.pw) return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span></div><form class="card login"><b>Leg ein Passwort fest</b><input name="username" value="${esc(me.name)}" autocomplete="username" hidden><label class="fld">Neues Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="new-password"></label><button type="button" class="btn pri big" data-do="secure">${icon('u-schloss')}Passwort festlegen</button><small>Mindestens 6 Zeichen. Damit gehört der Name samt Ruhm dir, und du kannst dich auch auf anderen Geräten anmelden.</small></form>`;
+  const pw = net.be.kind === 'server', dort = anbieterHier();
+  if (!me && net.fremd) return fremdHtml();
+  if (!me) return `<form class="card login">${net.wish ? `<b>Weiter zu Tisch ${net.wish}</b>` : ''}${dort.length ? anbieterKnoepfe(dort, 'Mit') + '<div class="oder">oder mit Passwort</div>' : ''}<label class="fld">Dein Benutzername<input id="myname" name="username" maxlength="18" value="${esc(store.get('eiland.name') || '')}" placeholder="z. B. Julian" autocomplete="${pw ? 'username' : 'nickname'}" autocapitalize="words" spellcheck="false"></label>${pw ? `<label class="fld">Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="current-password"></label><div class="btns two"><button type="button" class="btn pri" data-do="login">${icon('u-person')}Anmelden</button><button type="button" class="btn alt" data-do="register">${icon('u-plus')}Neues Konto</button></div><small>Noch nicht dabei? Name und Passwort ausdenken (mindestens 6 Zeichen) und „Neues Konto“ drücken. Ein vergessenes Passwort lässt sich noch nicht zurücksetzen.</small>` : '<button type="button" class="btn pri big" data-do="login">' + icon('u-los') + 'Los geht’s</button>'}</form>`;
+  if (pw && !me.pw) return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span></div><form class="card login"><b>Leg ein Passwort fest</b><input name="username" value="${esc(me.name)}" autocomplete="username" hidden><label class="fld">Neues Passwort<input id="mypw" name="password" type="password" maxlength="200" autocomplete="new-password"></label><button type="button" class="btn pri big" data-do="secure">${icon('u-schloss')}Passwort festlegen</button><small>Mindestens 6 Zeichen. Damit gehört der Name samt Ruhm dir, und du kannst dich auch auf anderen Geräten anmelden.</small>${dort.length ? '<div class="oder">oder ohne Passwort</div>' + anbieterKnoepfe(dort, 'Konto mit') : ''}</form>`;
   return `<div class="mebar"><span>Du spielst als <b>${esc(me.name)}</b></span>${ownTable() && !pw ? '' : '<button class="btn" data-do="logout">' + icon('u-raus') + 'Abmelden</button>'}</div>${melden.zeile()}`;
 }
 const newTableHtml = () => (!net.be.me || !net.be.canWrite || !net.tables ? '' : ownTable() ? '<p class="note">Du kannst immer nur in einer Partie sein. Einen neuen Tisch eröffnest du, sobald deine Partie zu Ende ist oder du sie verlässt.</p>'
@@ -1767,6 +1817,7 @@ function netStart() {
     net.be = be; net.st = be ? 'ready' : 'none'; melden.start();
     if (be) {
       watchList(true);
+      if (net.ankunft) return ankommen();
       if (net.resume) { const c = net.resume; net.resume = null; return enter(c); }
     } else net.resume = null;
     refreshSetup();
@@ -1886,12 +1937,38 @@ const tableOps = {
       if (!name) { toast('Trag zuerst deinen Namen ein.'); if (el) el.focus(); return; }
       if (pw && !pw.value) { toast(neu === true ? 'Denk dir ein Passwort aus.' : 'Trag dein Passwort ein.'); pw.focus(); return; }
       await net.be.login(name, pw ? pw.value : undefined, neu === true);
-      const wish = net.wish; net.wish = null;
-      if (document.activeElement) document.activeElement.blur();
-      if (wish && !ownTable()) try { await net.be.act(wish, { t: 'join' }); return enter(wish); } catch (e) { neuZeigen(); throw e; }
-      neuZeigen();
+      return angemeldet();
     });
   },
+  /** Zu Google oder GitHub; ist man schon angemeldet, um das Konto damit zu verbinden. */
+  fremd(art) {
+    return guard(async () => {
+      const url = await net.be.starten(art);
+      try { sessionStorage.setItem(WEG, JSON.stringify({ verbinden: !!net.be.me, wish: net.wish })); } catch (_) {}
+      location.href = url;
+    });
+  },
+  /** Neues Konto zur Anmeldung bei Google oder GitHub. */
+  fremdNeu() {
+    return guard(async () => {
+      const el = $('myname'), name = el.value.trim();
+      if (!name) { toast('Trag zuerst deinen Namen ein.'); el.focus(); return; }
+      try { await net.be.einloesen({ name }); } catch (e) { if (e && e.code === 'extern') { net.fremd = null; neuZeigen(); } throw e; }
+      return angemeldet();
+    });
+  },
+  /** Vorhandenes Konto: mit Passwort anmelden, dann verbinden. */
+  fremdDa() {
+    return guard(async () => {
+      const el = $('myname'), pw = $('mypw'), name = el.value.trim();
+      if (!name || !pw.value) { toast('Trag Name und Passwort ein.'); (name ? pw : el).focus(); return; }
+      await net.be.login(name, pw.value, false);
+      let f = null; try { await net.be.einloesen({ verbinden: true }); } catch (e) { f = e; }      // angemeldet ist man auf jeden Fall
+      await angemeldet();
+      if (f) throw f; toast('Angemeldet und verbunden.');
+    });
+  },
+  fremdArt(a) { if (a) net.fremd.da = a === 'da'; else net.fremd = null; neuZeigen(); },
   register() { return tableOps.login(true); },
   /** Gibt einem Namen aus der Zeit vor den Passwörtern eins. */
   secure() {
@@ -2003,7 +2080,7 @@ const DO = {
   neuOffen() { syncSetup(); neuOffen = !neuOffen; $('newbox').innerHTML = newTableHtml(); },
   spiele(k) { teil = 'clans'; tab = 'local'; chooseClan(0, k); $('panel').scrollTop = 0; toast(`Du spielst ${E.CLANS[k].name}.`); },
   sicht(n) { if (!!brett !== (n === '3')) DO.flach(); neuZeigen(); },
-  ...Object.fromEntries(['login', 'register', 'secure', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover', 'kiPlatz'].map(k => [k, tableOps[k]])),
+  ...Object.fromEntries(['login', 'register', 'secure', 'fremd', 'fremdNeu', 'fremdDa', 'fremdArt', 'logout', 'create', 'watch', 'join', 'seat', 'startOnline', 'leave', 'quit', 'askQuit', 'dissolve', 'takeover', 'kiPlatz'].map(k => [k, tableOps[k]])),
   sheet(name) { if (modal === 'setup') syncSetup(); SHEETS[name](); },
   player(pid) { if (!preview) openPlayer(+pid); },
   close() { if (draussen) { if (unter && clanFrom) backToSetup(); else zuSeite(unter ? seite : ''); } else if (g.phase === 'over' && !seen.over) openOver(); else hide(); },
@@ -2058,7 +2135,7 @@ document.addEventListener('change', e => {
   if (sc) { e.target.blur(); tableOps.clan(e.target.value, +sc[1]); return; }
 });
 document.addEventListener('focusout', () => { if (net.stale) { net.stale = false; setTimeout(refreshSetup, 0); } });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 'mypw'].includes(e.target.id)) { e.preventDefault(); if (e.target.id === 'myname' && $('mypw')) $('mypw').focus(); else if ($('myname')) tableOps.login(); else tableOps.secure(); return; } if (e.key === 'Escape' && !$('sheet').hidden && (draussen ? !/^(INPUT|SELECT)$/.test(e.target.tagName) || e.target.type === 'checkbox' : !MODALS.includes(modal))) DO.close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 'mypw'].includes(e.target.id)) { e.preventDefault(); if (e.target.id === 'myname' && $('mypw')) $('mypw').focus(); else if (net.fremd) tableOps[net.fremd.da ? 'fremdDa' : 'fremdNeu'](); else if ($('myname')) tableOps.login(); else tableOps.secure(); return; } if (e.key === 'Escape' && !$('sheet').hidden && (draussen ? !/^(INPUT|SELECT)$/.test(e.target.tagName) || e.target.type === 'checkbox' : !MODALS.includes(modal))) DO.close(); });
 
 // ---------- Start ----------
 function start(data) {
@@ -2077,6 +2154,7 @@ function start(data) {
     if (code && N.CODE.test(code)) { net.resume = code; tab = 'online'; }       // zurück an den Tisch, an dem dieser Tab zuletzt saß
     render(); if (net.resume) openSetup(); else zuSeite('');
   }
+  ausAnmeldung(); if (net.ankunft) zuSeite(net.ankunft.wish ? 'online' : 'konto');
   requestAnimationFrame(() => { if (!view.user && !brett) fit(); });
 }
 setBrett(store.get('eiland.brett') !== 'flach');
