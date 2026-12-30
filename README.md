@@ -98,8 +98,10 @@ Mehr zu den einzelnen Teilen steht unter [Aufbau](#aufbau) und [Weiterentwickeln
   erzeugt der Server beim ersten Start und legt es in seine Ablage; ins Repo gehört es nicht, und einzurichten ist nichts.
 - **Bewegung auf der Karte**: `bewegung.js` vergleicht den gezeigten mit dem neuen Spielstand und nennt, was sich geändert hat. `brett3d.js` und die flache Karte spielen das ab,
   gleich ob der Zug vom eigenen Gerät, von der KI oder vom Online-Tisch kommt. Wer im System weniger Bewegung eingestellt hat, sieht nur das Ergebnis.
-- **Karten ausspielen**: Karte aus der Leiste auf die Insel ziehen (`ui.js`, „Karte aufs Brett ziehen“). `kartenZiele()` rechnet auf einer Kopie des Spielstands aus, welche Felder leuchten und was beim
-  Loslassen dort geschieht. Loslassen neben einem Ziel spielt nur die Karte, über der Leiste passiert nichts. Antippen öffnet die Karteninfo.
+- **Karten ausspielen**: Karte aus der Leiste auf die Insel ziehen (`ui.js`, „Karte aufs Brett ziehen“). Loslassen spielt die Karte nur aus, über der Leiste passiert nichts. Allein Karten in `SOFORT` (Kultur)
+  wirken gleich auf dem Feld, über dem sie losgelassen werden; `kartenZiele()` rechnet dafür auf einer Kopie des Spielstands aus, was dort geschieht. Antippen öffnet die Karteninfo.
+- **Auswahl über der Leiste**: `renderWahl()` zeigt in `#wahl` je Händler, Armee oder Möglichkeit der Karte ein Bild, bei Wissen das Forschungsfenster. `vorwahl()` wählt nach jedem Zug das Erste davon aus, nur in der Oberfläche,
+  Engine und KI wissen davon nichts. Die Bilder rendert `EilandBrett.bild()` aus denselben Modellen wie das Brett; auf der flachen Karte stehen dort Symbole.
 - **Hinweis bei Angriffen**: Die Engine schreibt jede Tat gegen einen Clan nach `g.taten` (Aufbau bei `tat()`). `meldungen.js` zeigt sie dem Betroffenen am Rand,
   gesammelt, wenn er zurückkommt; `tatSatz()` in `tische.js` liefert den Satz dazu, auch für die Push-Nachricht.
 - **Meldungen am Rand** (`quellen/src/meldungen.js`, wird in `ui.js` eingesetzt): vergleicht nach jeder Aktion den Spielstand mit dem zuletzt gesehenen und zeigt Ereignisse, Kämpfe,

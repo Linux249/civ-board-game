@@ -431,6 +431,40 @@ const ROHSTOFF = {
   eisen: { licht: '#ff8652', bau(b) { b.edel(() => { const barren = (x, y, z, u, f) => b.setz(form('barren', () => new T.CylinderGeometry(.72, 1, 1, 4).rotateY(Math.PI / 4)), f, x, y, z, .105, .1, .24, 0, u, 0); barren(-.1, -.12, 0, 0, '#5f6d80'); barren(.1, -.12, 0, 0, '#525f70'); barren(0, -.01, 0, 1.57, '#7a899d'); barren(0, .1, 0, 0, '#9fb0c4'); }); b.leucht(() => b.setz(form('k'), '#ffb07a', 0, .152, 0, .09, .008, .17)); } },
 };
 
+// ---------- Einzelbilder für Knöpfe ----------
+const BILDER = new Map(), BILD_PX = 176; let foto = null, fotoT = 0;
+/** Zeichnet eine Figur oder ein Bauwerk allein auf durchsichtigem Grund. art: armee haendler stadt wunder bezirk fest; o: farbe, stil, id (Wunder oder Bezirk). Rückgabe: Bildadresse, leer ohne WebGL. */
+function bild(art, o) {
+  const kk = [art, o.farbe, o.stil, o.id].join(); if (BILDER.has(kk)) return BILDER.get(kk);
+  if (!T || foto === false) return '';
+  try {
+    if (!foto) {
+      const r = new T.WebGLRenderer({ canvas: document.createElement('canvas'), antialias: true, alpha: true }), szene = new T.Scene(), sonne = new T.DirectionalLight('#ffe9c6', 2.6); r.setSize(BILD_PX, BILD_PX, false); r.setClearColor(0, 0); r.toneMapping = T.NeutralToneMapping;
+      sonne.position.set(-3, 5, 4); szene.add(new T.HemisphereLight('#e2f1f6', '#a08f78', 2.3), sonne);
+      foto = { r, szene, kam: new T.PerspectiveCamera(20, 1, .1, 60), matt: new T.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0, side: T.DoubleSide }), glanz: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }) };
+    }
+    const b = new Bau(), e = { farbe: o.farbe, stadt: o.farbe, stil: o.stil }, platte = f => b.rund(.98, 1, .06, 6, f, 0, -.06, 0).rund(1, .92, .05, 6, ERDE, 0, -.11, 0), teile = [b];
+    if (art === 'armee') (ARMEE[o.stil] || ARMEE.morgenflut)(b, o.farbe);      // ohne das große Banner, sonst bleibt die Truppe winzig
+    else if (art === 'haendler') FIGUR.haendler(b, o.farbe, o.stil);
+    else if (art === 'stadt') teile.push(bauwerk({ city: { cap: false }, t: 'weide' }, { stadt: o.farbe, stil: o.stil }));
+    else if (art === 'wunder') WUNDER[o.id](b.rund(.5, .54, .05, 14, GOLD, 0, -.05, 0));
+    else if (art === 'bezirk') { platte(FARBE.weide); b.bei(0, 0, 0, 0, 1.75, () => BEZIRK[o.id](b, o.farbe)); }
+    else { platte(FARBE.weide); b.fahne(o.farbe, 0, 0, 0, .7, .36); teile.push(wallbau(e)); }
+    const fertig = teile.map(t => (t.fertig ? t.fertig() : t)), q = new T.Group(), { szene, kam, r } = foto;
+    for (const m of ['matt', 'glanz', 'edel']) { const l = fertig.map(t => t[m]).filter(Boolean); if (l.length) q.add(new T.Mesh(netz(l), m === 'matt' ? foto.matt : foto.glanz)); }
+    // Kamera so weit heran, dass das Bild gerade gefüllt ist
+    const m = new T.Vector3(0, .3, 0), v = new T.Vector3(); let d = 6;
+    for (let i = 0; i < 6; i++) {
+      kam.position.set(m.x + d * .3, m.y + d * .5, m.z + d * .81); kam.lookAt(m.x, m.y, m.z); kam.updateMatrixWorld(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+      for (const c of q.children) { const p = c.geometry.attributes.position; for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).project(kam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } }
+      const h = Math.tan(kam.fov * Math.PI / 360) * d; m.x += (x0 + x1) / 2 * h; m.y += (y0 + y1) / 2 * h * 1.1; d *= klemm(Math.max(x1 - x0, y1 - y0) / 1.94, .5, 2);
+    }
+    szene.add(q); r.render(szene, kam); const aus = r.domElement.toDataURL(); szene.remove(q); q.children.forEach(c => c.geometry.dispose());
+    clearTimeout(fotoT); fotoT = setTimeout(() => { const f = foto; foto = null; if (f) { f.r.dispose(); f.r.forceContextLoss(); } }, 4000);      // der Browser erlaubt nur wenige WebGL-Flächen zugleich
+    BILDER.set(kk, aus); return aus;
+  } catch (_) { foto = false; return ''; }
+}
+
 // ---------- Das Brett ----------
 function create(el, haken) {
   if (!T) return null;
@@ -497,21 +531,21 @@ function create(el, haken) {
       bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="152" height="152" viewBox="${s.getAttribute('viewBox')}" style="color:${tinte}">${s.innerHTML}</svg>`); }
     return m;
   }
-  /** Schildchen „Münze +n, Karte“. was: Symbol der Karte oder null (freie Wahl); hell: jetzt zu holen. */
-  function lohnschild(n, was, hell) {
-    const kk = 'lohn' + n + was + hell; if (schildMat.has(kk)) return schildMat.get(kk);
-    const w = was ? 214 : 150, c = document.createElement('canvas'), x = c.getContext('2d'), tex = new T.CanvasTexture(c); c.width = w; c.height = 100; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+  /** Schildchen „Münze +n, Karte“. was: Symbole der Karten, leer bei freier Wahl; ohne: ohne Münze; hell: jetzt zu holen. */
+  function lohnschild(n, was, hell, ohne) {
+    const kk = 'lohn' + n + was + hell + ohne; if (schildMat.has(kk)) return schildMat.get(kk);
+    const an = ohne ? 24 : 76, w = an + 74 + was.length * 62 + (was.length ? 2 : 0), c = document.createElement('canvas'), x = c.getContext('2d'), tex = new T.CanvasTexture(c); c.width = w; c.height = 100; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const f = hell ? '#081c23' : '#eef4ef'; x.beginPath(); x.arc(50, 50, 44, Math.PI / 2, Math.PI * 1.5); x.arc(w - 50, 50, 44, -Math.PI / 2, Math.PI / 2); x.closePath(); x.fillStyle = hell ? '#ffc83d' : '#081c23'; x.fill(); x.lineWidth = 7; x.strokeStyle = hell ? '#081c23' : '#ffc83d'; x.stroke();
-    x.fillStyle = f; x.font = '700 50px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText('+' + n, 76, 53);
+    x.fillStyle = f; x.font = '700 50px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText('+' + n, an, 53);
     const m = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }); schildMat.set(kk, m);
-    for (const [id, px, gr] of [['v-marker', 18, 56], ...(was ? [[was, 142, 54]] : [])]) { const s = document.getElementById(id); if (!s) continue; const bild = new Image(); bild.onload = () => { x.drawImage(bild, px, 50 - gr / 2, gr, gr); tex.needsUpdate = true; anstoss(); };
+    for (const [id, px, gr] of [...(ohne ? [] : [['v-marker', 18, 56]]), ...was.map((d, i) => [d, an + 66 + i * 62, 54])]) { const s = document.getElementById(id); if (!s) continue; const bild = new Image(); bild.onload = () => { x.drawImage(bild, px, 50 - gr / 2, gr, gr); tex.needsUpdate = true; anstoss(); };
       bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="${s.getAttribute('viewBox')}" style="color:${f}">${s.innerHTML}</svg>`); }
     m.userData.b = w / 100; return m;
   }
   let lohnQ = null, lohnSig = '';
   function setzeLohn() {
     const L = opt.lohn || new Map(), sig = JSON.stringify([...L]); if (sig === lohnSig && lohnQ) return; lohnSig = sig; weg(lohnQ); lohnQ = new T.Group(); welt.add(lohnQ);
-    for (const [k, l] of L) { const h = g.hex[k]; if (!h) continue; const [x, z] = ORT(h); marke(lohnQ, lohnschild(l.n, l.t ? 'i-' + l.t : null, l.hell), x, hoch(h) + (h.fog ? .62 : h.dist ? .3 : .14), z + (h.fog ? 0 : .66), l.hell ? .46 : .38); }
+    for (const [k, l] of L) { const h = g.hex[k]; if (!h) continue; const [x, z] = ORT(h); marke(lohnQ, lohnschild(l.n, (l.ts || (l.t ? [l.t] : [])).map(t => 'i-' + t), l.hell, !!l.ts), x, hoch(h) + (h.fog ? .62 : h.dist ? .3 : .14), z + (h.fog ? 0 : .66), l.hell ? .46 : .38); }
   }
   const marke = (q, m, x, y, z, s) => { const sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, 1); sp.userData.s = s; sp.userData.b = m.userData.b || 1; schilder.add(sp); sp.renderOrder = 5; sp.userData.geteilt = true; q.add(sp); };
 
@@ -848,11 +882,13 @@ function create(el, haken) {
     return null;
   }
   function lage(k) { const h = g && g.hex[k]; if (!h) return null; stell(ist); const [x, z] = ORT(h), v = new T.Vector3(x, hoch(h), z).project(kam); return { x: (v.x + 1) / 2 * breite, y: (1 - v.y) / 2 * hoehe }; }
+  /** So viele Bildpunkte am unteren Rand liegen unter Knöpfen; Ausschnitte rücken darüber. */
+  const verdeckt = () => klemm(haken.unten ? haken.unten() : 0, 0, hoehe * .45);
   function fit(sofort) {
     if (!g || breite < 2) return; const pk = []; for (const k in g.hex) { const h = g.hex[k]; if (h.fog) continue; const [x, z] = ORT(h); for (let i = 0; i < 6; i++) pk.push(new T.Vector3(x + ECKE[i][0] * (g.x ? 1.5 : 1.1), .2, z + ECKE[i][1] * (g.x ? 1.5 : 1.1))); }
-    const s = { x: 0, z: 0, d: radius * 3, w: 0, n: breite < hoehe * 1.05 ? 1.1 : .95 }, v = new T.Vector3();
+    const unten = verdeckt(), s = { x: 0, z: 0, d: radius * 3, w: 0, n: breite < hoehe * 1.05 ? 1.1 : .95 }, v = new T.Vector3();
     for (let i = 0; i < 8; i++) { stell(s); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pk) { v.copy(p).project(kam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
-      const [ax, az] = boden((x0 + x1 + 2) / 4 * breite, (2 - y0 - y1) / 4 * hoehe, s), [bx, bz] = boden(breite / 2, hoehe / 2, s); s.x += ax - bx; s.z += az - bz; s.d *= klemm(Math.max(x1 - x0, y1 - y0) / 1.93, .5, 1.8); }
+      const [ax, az] = boden((x0 + x1 + 2) / 4 * breite, (2 - y0 - y1) / 4 * hoehe, s), [bx, bz] = boden(breite / 2, (hoehe - unten) / 2, s); s.x += ax - bx; s.z += az - bz; s.d *= klemm(Math.max(x1 - x0, (y1 - y0) * hoehe / (hoehe - unten)) / 1.93, .5, 1.8); }
     if (kreist) { s.n = .62; s.d *= .92; }
     s.w = kreist ? soll.w : Math.round(soll.w / TAU) * TAU; Object.assign(soll, s); grenzen(); nutzer = false; if (sofort || ruhig() || !ambient.an) Object.assign(ist, soll); anstoss();
   }
@@ -868,8 +904,8 @@ function create(el, haken) {
     grenzen(); nutzer = true; if (ruhig()) Object.assign(ist, soll); anstoss(); return { ...soll }; }
   /** Fährt weich zu einem Punkt und zeigt rundum r Felder. Zoomt nur heran, nie weiter hinaus als weit. Rückgabe: das Ziel, siehe steht(). */
   function nah(x, z, r, weit = false) {
-    const t = Math.tan(kam.fov * Math.PI / 360), m = (r + .6) * W3, d = Math.min(hoehe * W3 / (76 * t), Math.max(m / (t * Math.min(1, breite / hoehe)), m * Math.sin(soll.n) / t));      // ein Feld bleibt groß genug zum Tippen
-    soll.x = x; soll.z = z; soll.d = weit ? d : Math.min(soll.d, d); grenzen(); nutzer = true; if (ruhig()) Object.assign(ist, soll); anstoss(); return { ...soll };
+    const unten = verdeckt(), t = Math.tan(kam.fov * Math.PI / 360), m = (r + .6) * W3, d = Math.min(hoehe * W3 / (76 * t), Math.max(m / (t * Math.min(1, breite / hoehe)), m * Math.sin(soll.n) / t * hoehe / (hoehe - unten)));      // ein Feld bleibt groß genug zum Tippen
+    soll.x = x; soll.z = z; soll.d = weit ? d : Math.min(soll.d, d); if (unten) { const a = boden(breite / 2, (hoehe - unten) / 2, soll), b = boden(breite / 2, hoehe / 2, soll); soll.x += b[0] - a[0]; soll.z += b[1] - a[1]; } grenzen(); nutzer = true; if (ruhig()) Object.assign(ist, soll); anstoss(); return { ...soll };
   }
   const steht = s => Object.keys(s).every(a => Math.abs(s[a] - soll[a]) < 1e-6);
   function schiebe(x, y) { const c = Math.cos(soll.w), s = Math.sin(soll.w), d = soll.d; soll.x += (x * c - y * s) * d; soll.z += (-x * s - y * c) * d; grenzen(); nutzer = true; anstoss(); }
@@ -935,5 +971,5 @@ function create(el, haken) {
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };
 }
-return { create };
+return { create, bild };
 })();

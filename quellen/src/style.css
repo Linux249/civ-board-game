@@ -140,9 +140,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #prompt .say small{color:var(--mist);font-size:13.5px}
 #acts{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 11px}
 #acts .aussen{margin-left:auto}
-.ehn{display:flex;gap:6px}
-#acts .eh{padding-block:5px 8px;justify-content:flex-start;text-align:left}.eh .v{width:24px;height:24px;flex:none}.eh small{display:block;font-size:12px;font-weight:600;opacity:.85;line-height:1.15;white-space:nowrap}
-.eh.gew{box-shadow:inset 0 -3px 0 #b9c4bd,0 0 0 2.5px var(--buoy)}
 #acts:empty{display:none}
 #row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 10px 10px}
 #row.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
@@ -893,9 +890,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (max-width:639px),(max-height:560px){
   #dock.spielt #row{display:none}
 }
-@media (max-width:639px){
-  .ehn{order:-1;flex:1 0 100%}.ehn .eh{flex:1 1 0;min-width:0;padding-inline:8px!important}.eh small{overflow:hidden;text-overflow:ellipsis}
-}
 /* Forschen: Leiste mit Fortschritt, Plan und Rest der Handelsmarker */
 .fl{display:flex;gap:2px;max-width:640px;margin:31px 0 21px}
 .fl i{position:relative;flex:1 1 0;height:13px;border-radius:3px;background:var(--raised);font-style:normal}.fl i:first-child{border-radius:7px 3px 3px 7px}.fl i:last-child{border-radius:3px 7px 7px 3px}
@@ -963,3 +957,40 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 .vkasten>.v{width:38px;height:38px;flex:none} .lq>.crest{flex:none;width:24px;height:28px} .vkasten p{margin:2px 0 0;font-size:14.5px;line-height:1.35;color:var(--mist)}
 .vkasten.heiss{box-shadow:inset 0 0 0 2px #ff5a2b}
 .tog input:disabled+span{opacity:.85}
+
+/* ---------- Auswahl zur gespielten Karte: Einheiten und Möglichkeiten als Bilder unten auf der Landkarte ---------- */
+#wahl{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);z-index:3;display:flex;gap:9px;max-width:calc(100% - 16px)} #wahl[hidden]{display:none}
+.wz{position:relative;display:grid;justify-items:center;align-content:end;gap:1px;flex:0 1 116px;width:116px;min-width:0;border:0;border-radius:14px;padding:5px 7px 7px;background:rgba(8,28,35,.93);color:var(--foam);box-shadow:0 0 0 2px var(--line),0 4px 0 rgba(4,14,18,.6);transition:transform .14s,background .14s}
+.wb{display:block;width:76px;height:76px;margin-top:-20px;object-fit:contain;filter:drop-shadow(0 3px 2px rgba(0,0,0,.45));pointer-events:none} .wb.flach{width:52px;height:52px;margin-top:0}
+.wz span{font-weight:700;font-size:15.5px;line-height:1.15;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis} .wz small{display:block;font-size:12.5px;font-weight:600;color:var(--mist);line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.wz.an{background:var(--paper);color:var(--ink);box-shadow:0 0 0 2px var(--ink),0 0 0 5.5px var(--buoy),0 8px 18px rgba(4,14,18,.55)} .wz.an small{color:var(--ink2)} .wz.an .wb:not(.flach){transform:scale(1.12);transform-origin:50% 90%}
+.wz:disabled{cursor:default} .wz:disabled .wb,.wz:disabled span{opacity:.5;filter:grayscale(.7)} .wok{position:absolute;right:6px;top:6px;width:22px;height:22px;padding:3px;border-radius:50%;background:var(--weide);color:var(--ink)}
+@media (hover:hover){.wz:hover:not(:disabled){transform:translateY(-3px)}}
+@media (max-width:639px){#wahl{gap:7px}.wz{flex-basis:104px;width:104px;border-radius:12px;padding:4px 5px 6px}.wb{width:62px;height:62px;margin-top:-16px}.wb.flach{width:42px;height:42px}.wz span{font-size:14px}.wz small{font-size:12px}}
+/* was sonst unten auf der Landkarte liegt, rückt darüber */
+#stage #toast{bottom:calc(12px + var(--wh,0px))} #stage #lohn{bottom:calc(12px + var(--wh,0px))}
+@media (max-width:1179px){#stage #meldungen{bottom:calc(10px + var(--wh,0px))}}
+@media (max-width:899px){#stage #toast,#stage #lohn{bottom:calc(62px + var(--wh,0px))}#stage #meldungen,#stage #uhr{bottom:calc(58px + var(--wh,0px))}#stage #vorrat{bottom:calc(10px + var(--wh,0px))}}
+.coached #stage #toast{bottom:auto}
+@media (min-width:900px){.coached #wahl:not(.forsch){left:calc(50% + 190px)}.coached #stage #vorrat{bottom:calc(10px + var(--wh,0px))}}
+.imfilm #wahl,.draussen #wahl{display:none}
+/* Forschen: Wissensscheibe über der Landkarte, Handelsmarker als Münzen zum Antippen */
+#wahl.forsch{inset:0;margin:auto;transform:none;width:min(580px,calc(100% - 20px));height:fit-content;max-width:none;max-height:calc(100% - 14px);overflow:auto;z-index:4;display:grid;gap:10px;padding:15px 18px 18px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 3px var(--ink),0 0 0 6px #a78bfa,0 22px 50px rgba(4,14,18,.7)} #wahl.forsch[hidden]{display:none}
+.foh{display:flex;align-items:center;gap:10px} .foh>.v{width:34px;height:34px} .foh h3{margin:0;font-size:29px;line-height:1} .fon{margin-left:auto;display:flex;align-items:baseline;gap:5px;font:800 34px/1 var(--display);color:var(--buoy)} .fon small{font:700 14px/1 var(--body);color:var(--mist)}
+#wahl .fl{max-width:none;margin:29px 0 19px} #wahl .fmehr{margin:0;color:var(--mist)} #wahl .upv{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;font-size:16px;font-weight:600}
+.fok{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:14px;font-weight:600} .fok span{color:var(--mist);margin-right:2px} .fok i{display:flex;align-items:center;gap:5px;font-style:normal;border-radius:7px;padding:3px 9px 3px 6px;background:var(--sea)} .fok .v{width:17px;height:17px}
+.fom{display:flex;flex-wrap:wrap;align-items:center;gap:9px 15px;border-radius:13px;background:var(--sea);padding:10px 12px;min-height:66px} .fom>span{flex:1 1 170px;font-size:14.5px;font-weight:600;line-height:1.3;color:var(--mist)}
+.mu{position:relative;display:grid;place-items:center;width:52px;height:52px;border:0;border-radius:50%;padding:0;background:var(--paper);box-shadow:0 0 0 3px var(--buoy),0 4px 0 3px #04121a} .mu .v{width:36px;height:36px} .mu b{position:absolute;right:-7px;bottom:-6px;border-radius:99px;padding:3px 6px;background:var(--buoy);color:var(--ink);font:800 13px/1 var(--body);box-shadow:0 0 0 2px var(--ink)} .mu.weg{opacity:.4;box-shadow:none;background:none;outline:2px dashed var(--mist);outline-offset:-3px}
+button.mu:active{transform:translateY(3px)}
+@media (hover:hover){button.mu:hover{filter:brightness(1.1);transform:scale(1.07)}}
+@media (prefers-reduced-motion:no-preference){button.mu{animation:muenzruf 1.9s ease-in-out infinite}@keyframes muenzruf{0%,100%{box-shadow:0 0 0 3px var(--buoy),0 4px 0 3px #04121a}50%{box-shadow:0 0 0 6px rgba(255,200,61,.65),0 4px 0 3px #04121a}}
+  #wahl.neu .wz{animation:wrein .34s cubic-bezier(.2,1.4,.4,1) backwards}#wahl.neu .wz:nth-child(2){animation-delay:60ms}#wahl.neu .wz:nth-child(3){animation-delay:120ms}#wahl.forsch.neu{animation:wrein .28s cubic-bezier(.2,1.2,.4,1)}@keyframes wrein{from{transform:translateY(46px) scale(.85);opacity:0}}}
+@media (min-width:900px){.coached #wahl.forsch{left:396px}}
+@media (max-width:639px),(max-height:560px){#wahl.forsch{gap:7px;padding:10px 13px 13px}.foh h3{font-size:24px}.fon{font-size:28px}.mu{width:46px;height:46px}.fom{min-height:0;padding:9px 11px}#wahl .fl .plan .lv{font-size:25px}#wahl .fl .lv{font-size:18px}}
+#prompt .v3{border-radius:99px;padding:1px 6px;background:var(--buoy);color:var(--ink);font-size:12.5px}
+/* Handy quer: wenig Höhe, also flache Knöpfe, knappe Angaben und Forschen über dem ganzen Bild */
+@media (max-height:560px){
+  #wahl{bottom:7px} .wz{display:flex;align-items:center;gap:6px;flex-basis:auto;width:auto;padding:3px 10px 4px 5px;text-align:left} .wb,.wb.flach{width:34px;height:34px;margin-top:0} .wz.an .wb:not(.flach){transform:none} .wok{position:static}
+  #dock.spielt #prompt .an:not(.wichtig,.achtung){display:none} #dock.spielt #prompt .ans:not(:has(.wichtig,.achtung)){display:none}
+  #wahl.forsch{position:fixed;z-index:9} #stage #vorrat{bottom:10px!important}
+}
