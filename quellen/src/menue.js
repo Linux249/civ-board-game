@@ -69,7 +69,7 @@ function weiterHtml() {
   }
   if (rest.length) { const n = rest.filter(wartet).length; o += `<button class="hmehr" data-do="${net.code ? 'leave' : 'seite:online'}">${v('u-leute')}<span>${plural(rest.length, 'weitere Partie', 'weitere Partien')}${n ? `, <b>${n === 1 ? '1 wartet' : n + ' warten'} auf dich</b>` : ''}</span></button>`; }
   const [p, ...mehr] = hiesige();
-  if (p) o += karte('weiter:' + p.id, p.clan, p.tut ? 'Einführung fortsetzen' : 'Weiterspielen', `${p.sturm ? 'Gemeinsam' : 'An diesem Gerät'}, ${E.CLANS[p.clan].name}, Runde ${p.round}`);
+  if (p) o += karte('weiter:' + p.id, p.clan, p.tut ? 'Einführung fortsetzen' : 'Weiterspielen', `${p.sturm ? 'Gemeinsam' : p.szene ? szenenName(p) : 'An diesem Gerät'}, ${E.CLANS[p.clan].name}, Runde ${p.round}`);
   if (mehr.length) o += `<button class="hmehr" data-do="seite:partien">${v('u-wuerfel')}<span>${plural(mehr.length, 'weitere Partie', 'weitere Partien')} an diesem Gerät</span></button>`;
   return o;
 }

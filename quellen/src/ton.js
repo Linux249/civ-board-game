@@ -94,6 +94,9 @@ const KLANG = {
   stadt(t, v) { [0, .2, .4].forEach((o, i) => hammer(t + o, v * (.4 + i * .05))); lauf(t + .62, [62, 69, 74, 77, 81], .07, v * .3); glocke(t + .97, 86, v * .1); return 1.5; },
   wunder(t, v) { [0, .16, .32, .48].forEach(o => hammer(t + o, v * .4)); lauf(t + .7, [50, 57, 62, 66, 69, 74, 78, 81, 86], .09, v * .3); [[62, 1.45], [66, 1.45], [69, 1.45]].forEach(([m, o]) => horn(t + o, m, 1.5, v * .1)); glocke(t + 1.5, 86, v * .14, 3); glocke(t + 1.8, 93, v * .08, 3); trommel(t + 1.45, v * .6, 60); return 3; },
   einsturz(t, v) { rausch(t, 1.3, v * .7, { typ: 'lowpass', f: 700, nach: 90, an: .02, nass: .3 }); trommel(t, v * .8, 50); for (let i = 0; i < 7; i++) holz(t + zufall(.08, .9), v * zufall(.12, .3), zufall(140, 320)); return 1.1; },
+  grollen(t, v) { rausch(t, 1.8, v * .6, { typ: 'lowpass', f: 120, nach: 55, an: .5 }); ton(t + .2, 48, 1.5, v * .35, { nach: 36, an: .4 }); return 1; },
+  ausbruch(t, v) { trommel(t, v, 42); rausch(t, 2.6, v * .9, { typ: 'lowpass', f: 1100, nach: 80, an: .03, nass: .4 }); ton(t, 52, 1.9, v * .5, { nach: 30, an: .05 }); for (let i = 0; i < 5; i++) { rausch(t + .9 + i * .17, .35, v * .4, { f: 900, nach: 200 }); trommel(t + .95 + i * .17, v * .5, 60); } return 2; },
+  fund(t, v) { lauf(t, [74, 78, 81, 86], .08, v * .26); glocke(t + .3, 90, v * .1, 1.6); return .7; },
   bezirk(t, v) { hammer(t, v * .35); hammer(t + .17, v * .4); zupf(t + .36, 69, v * .28); zupf(t + .44, 74, v * .28); return .6; },
   marker(t, v) { holz(t, v * .3, 420); zupf(t + .02, 74, v * .14); return .16; },
   wall(t, v) { trommel(t, v * .4, 110); rausch(t, .18, v * .25, { f: 420, nach: 200 }); return .24; },
@@ -113,7 +116,7 @@ const KLANG = {
   triumph(t, v) { [[62, 0, .25], [62, .25, .15], [62, .4, .15], [69, .55, .5], [66, 1.05, .3], [69, 1.35, .3], [74, 1.65, 1.9]].forEach(([m, o, d]) => { horn(t + o, m, d, v * .16); horn(t + o, m - 12, d, v * .1); }); [66, 69].forEach(m => horn(t + 1.65, m, 1.9, v * .09)); [0, .55, 1.05, 1.65, 1.95, 2.1].forEach(o => trommel(t + o, v * .5, 70)); lauf(t + 1.7, [62, 66, 69, 74, 78, 81, 86], .1, v * .25); glocke(t + 2.4, 93, v * .1, 3); return 3.6; },
   abgesang(t, v) { [[69, 0, .5], [67, .5, .5], [65, 1, .5], [62, 1.5, 1.8]].forEach(([m, o, d]) => horn(t + o, m, d, v * .13)); lauf(t + 1.5, [50, 57, 62, 65], .14, v * .22); return 3.2; },
 };
-const GROSS = new Set(['schwerter', 'sieg', 'niederlage', 'wunder', 'einsturz', 'pluenderer', 'triumph', 'abgesang', 'krone']);
+const GROSS = new Set(['schwerter', 'sieg', 'niederlage', 'wunder', 'einsturz', 'pluenderer', 'triumph', 'abgesang', 'krone', 'ausbruch']);
 let frei = 0;      // bis dahin ist die Reihe belegt
 function spiele(liste, vol = 1) {
   if (!hoerbar()) return;
@@ -127,7 +130,7 @@ function spiele(liste, vol = 1) {
 /** Der hörbare Teil eines Spielstands, klein genug für jeden Zug. */
 function bild(g, E) {
   const b = { runde: g.round, karte: g.res ? `${g.round}.${g.turn}.${g.res.type}` : '', kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, felder: 0, waelle: 0, bezirke: 0, staedte: 0, wunder: 0, nebel: 0,
-    marker: 0, stufen: 0, tech: g.players.map(p => p.tech).join(), ziele: g.sturm ? g.sturm.von.slice() : g.players.map(p => p.done.filter(Boolean).length), reich: g.players.map(p => p.gov).join(), haendler: g.players.map(p => p.car.slice()), armeen: g.players.map(p => (p.arm || []).slice()), ende: g.phase === 'over', wer: E.actor(g) };
+    marker: 0, stufen: 0, tech: g.players.map(p => p.tech).join(), glut: g.vulkan ? g.vulkan.ziele.length : 0, ausbruch: g.vulkan ? g.vulkan.n : 0, traeger: g.krone ? g.krone.teile.filter(t => t.tr).length : 0, ziele: g.sturm ? g.sturm.von.slice() : g.krone ? g.players.map(p => E.crownHome(g, p.id)) : g.players.map(p => p.done.filter(Boolean).length), reich: g.players.map(p => p.gov).join(), haendler: g.players.map(p => p.car.slice()), armeen: g.players.map(p => (p.arm || []).slice()), ende: g.phase === 'over', wer: E.actor(g) };
   for (const k in g.hex) { const h = g.hex[k]; if (h.owner != null) b.felder++; if (h.rf) b.waelle++; if (h.dist) b.bezirke++; if (h.city) { b.staedte++; if (h.city.w) b.wunder++; } if (h.fog) b.nebel++; }
   for (const p of g.players) for (const t of g.types) { b.marker += p.tok[t]; b.stufen += p.lvl[t]; }
   const c = g.res && g.res.combat;
@@ -158,7 +161,8 @@ function vergleich(a, b, g, meins) {
   if (b.tech !== a.tech) l.push('wissen');
   if (b.stufen > a.stufen) l.push('stufe');
   if (b.reich !== a.reich) l.push('krone');
-  if (ereignis) { l.push(EV[g.eventLog.ev] || 'markt'); if (b.staedte < a.staedte) l.push('einsturz'); }
+  if (b.traeger > a.traeger) l.push('fund');
+  if (ereignis) { l.push(EV[g.eventLog.ev] || 'markt'); if (b.staedte < a.staedte) l.push('einsturz'); if (b.ausbruch > a.ausbruch) l.push('ausbruch'); else if (b.glut > a.glut) l.push('grollen'); }
   else if (b.marker > a.marker) l.push('muenzen');
   if (b.ende && !a.ende) l.push((g.sturm ? g.sturm.ende === 'sieg' : meins(g.winner)) ? 'triumph' : 'abgesang');
   else {

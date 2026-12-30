@@ -3,19 +3,21 @@
    brett3d.js zeigt die Liste in 3D, flach() unten zeigt sie auf der flachen Karte.
    Eintrag: { art, k Feld, pid Clan, warte: Millisekunden bis zum Beginn, … }. Arten:
    res (was: Rohstoff, bleibt: Naturwunder), marker, bezirk, stadt, wunder, fest, bruch, erobert (von), einsturz (gross: Stadt), nebel, lager,
+   ausbruch, lava (war: vorher Asche), asche, glut (hier schlägt der nächste Ausbruch ein), bruchstueck (wie: fund, raub, heim, liegt; siehe g.krone),
    lohn (t: Karte, n, why: Handelsmarker gehen vom Feld auf eine Fokuskarte), kampf (win, fig: angreifende Armee, zurueck: sie rückt nicht ein), anprall (fig: Plünderer), handel (fig, von), ertrag (n) */
 const EilandBewegt = (() => {
 const NACHBAR = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-const DAUER = { res: 1150, marker: 500, bezirk: 600, stadt: 750, wunder: 1300, fest: 500, bruch: 500, erobert: 650, einsturz: 850, nebel: 900, lager: 850, kampf: 650, anprall: 550, handel: 1000, ertrag: 900, lohn: 1300 };
+const DAUER = { res: 1150, marker: 500, bezirk: 600, stadt: 750, wunder: 1300, fest: 500, bruch: 500, erobert: 650, einsturz: 850, nebel: 900, lager: 850, kampf: 650, anprall: 550, handel: 1000, ertrag: 900, lohn: 1300, ausbruch: 1500, lava: 1500, asche: 900, glut: 900, bruchstueck: 1150 };
 const VIEL = 40;        // ändert sich mehr auf einmal, war man lange weg: dann nur den neuen Stand zeigen
 
 /** Alles Sichtbare eines Spielstands. */
 function bild(g) {
   const hex = {}, fig = {};
-  for (const k in g.hex) { const h = g.hex[k]; hex[k] = { n: h.fog, o: h.owner, f: !!h.rf, d: h.dist, c: h.city ? h.city.o : null, w: h.city ? h.city.w : null, r: h.res, s: h.spawn != null, l: h.town != null ? g.towns[h.town].lord : null, nat: h.nat }; }
+  for (const k in g.hex) { const h = g.hex[k]; hex[k] = { n: h.fog, o: h.owner, f: !!h.rf, d: h.dist, c: h.city ? h.city.o : null, w: h.city ? h.city.w : null, r: h.res, s: h.spawn != null, l: h.town != null ? g.towns[h.town].lord : null, nat: h.nat, v: !!h.lava, a: !!h.asche }; }
   g.barbs.forEach((b, i) => { fig['b' + i] = b.pos; });
   g.players.forEach(p => { (p.arm || []).forEach((k, i) => { fig[`a${p.id}.${i}`] = k; }); p.car.forEach((k, i) => { fig[`c${p.id}.${i}`] = k; }); });
-  return { hex, fig, runde: g.round, kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, fahrt: g.fahrt ? g.fahrt.id : 0, her: Math.max(0, ...(g.her || []).map(h => h.id)), tat: Math.max(0, ...(g.taten || []).map(t => t.id)) };
+  const krone = g.krone ? g.krone.teile.map(t => ({ k: t.k, n: g.hex[t.k].fog, t: t.tr ? t.tr[0] : null, h: t.heim })) : [];
+  return { hex, fig, krone, ziele: g.vulkan ? g.vulkan.ziele.slice() : [], runde: g.round, kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, fahrt: g.fahrt ? g.fahrt.id : 0, her: Math.max(0, ...(g.her || []).map(h => h.id)), tat: Math.max(0, ...(g.taten || []).map(t => t.id)) };
 }
 const nah = k => { const [q, r] = k.split(',').map(Number); return NACHBAR.map(([a, b]) => (q + a) + ',' + (r + b)); };
 
@@ -36,11 +38,20 @@ function vergleich(a, b, g) {
   }
   if (b.fahrt > a.fahrt) { const f = g.fahrt; add('handel', f.k, f.pid, 0, { fig: `c${f.pid}.${f.i}`, von: f.von, n: 2 }); }
   { let i = 0; for (const h of g.her || []) if (h.id > (a.her || 0) && h.k && b.hex[h.k]) add('lohn', h.k, h.pid, (h.why === 'Handel' || h.why === 'Eroberung' ? 450 : 0) + i++ * 90, { t: h.t, n: h.n, why: h.why }); }
+  const lava = Object.keys(b.hex).filter(k => a.hex[k] && b.hex[k].v && !a.hex[k].v), schlag = k => 450 + lava.indexOf(k) * 170;      // ein Brocken nach dem anderen
+  if (lava.length) add('ausbruch', g.vulkan.k, null);
+  for (const k of lava) add('lava', k, null, schlag(k), { war: a.hex[k].a });
+  { let i = 0; for (const k in b.hex) if (a.hex[k] && a.hex[k].v && !b.hex[k].v) add('asche', k, null, 100 + i++ * 90); }
+  if (g.vulkan) { let i = 0; for (const k of b.ziele) if (!(a.ziele || []).includes(k)) add('glut', k, null, i++ * 130); }
+  b.krone.forEach((B, i) => { const A = (a.krone || [])[i]; if (!A) return;
+    if (B.h != null && A.h !== B.h) add('bruchstueck', B.k, B.h, 420, { wie: 'heim' });
+    else if (B.t != null && A.t !== B.t) add('bruchstueck', B.k, B.t, 480, { wie: A.t != null || A.h != null ? 'raub' : 'fund' });
+    else if (B.t == null && B.h == null && A.t != null) add('bruchstueck', B.k, null, 300, { wie: 'liegt' }); });
   let neuland = 0;
   for (const k in b.hex) {
     const A = a.hex[k], B = b.hex[k]; if (!A || B.n) continue;
     if (A.n) { if (!neuland++) add('nebel', k, null); continue; }
-    const wer = B.o != null ? B.o : B.c != null ? B.c : B.l, vor = A.o != null ? A.o : A.c != null ? A.c : A.l, warte = L && L.k === k ? 330 : kommt[k] ? 380 : 0;
+    const wer = B.o != null ? B.o : B.c != null ? B.c : B.l, vor = A.o != null ? A.o : A.c != null ? A.c : A.l, warte = B.v ? schlag(k) + 720 : L && L.k === k ? 330 : kommt[k] ? 380 : 0;
     if (A.r && !B.r && wer != null) add('res', k, wer, warte + 120, { was: A.r });
     if (B.nat != null && B.o != null && A.o !== B.o) add('res', k, B.o, warte + 120, { was: null, nat: B.nat, bleibt: true });
     if (A.s && !B.s) add('lager', k, null, warte);
@@ -53,7 +64,7 @@ function vergleich(a, b, g) {
     else if (B.f && !A.f) add('fest', k, wer, warte);
     else if (A.f && !B.f && B.o != null) add('bruch', k, wer, 200);
   }
-  if (liste.filter(t => t.art !== 'ertrag' && t.art !== 'lohn').length > VIEL) return leer;
+  if (liste.filter(t => !['ertrag', 'lohn', 'lava', 'asche', 'glut'].includes(t.art)).length > VIEL) return leer;
   return { liste, dauer: Math.max(0, ...liste.map(t => t.warte + DAUER[t.art])) };
 }
 
@@ -74,7 +85,7 @@ function gutschrift(el, symbol, farbe, n = 1) {
 
 // ---------- Flache Karte ----------
 const NS = 'http://www.w3.org/2000/svg', laufend = new Map();
-/** Spielt die Liste auf der flachen Karte ab. o: ebene (SVG-Gruppe), ort(k), farbe(pid), ecken, alt(k): Bild des Felds vorher, resVon(t), flug(symbol, k, pid) */
+/** Spielt die Liste auf der flachen Karte ab. o: ebene (SVG-Gruppe), ort(k), farbe(pid), ecken, vulkan (Feld), alt(k): Bild des Felds vorher, resVon(t), flug(symbol, k, pid) */
 function flach(liste, o) {
   if (!o.ebene.animate) return;
   const neu = (k, html) => { const e = document.createElementNS(NS, 'g'), [x, y] = o.ort(k), i = document.createElementNS(NS, 'g'); e.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`); i.innerHTML = html; e.append(i); o.ebene.append(e); return i; };
@@ -93,6 +104,11 @@ function flach(liste, o) {
       brocken(t.k, staub.concat(f), t.gross ? 14 : 8, t.warte + 120); if (t.art === 'lager') zeichen(t.k, 'p-camp', t.warte);
     } else if (t.art === 'anprall') { zeichen(t.k, t.n ? 'v-marker' : 'v-schutz', 180, t.n ? '−' + t.n : ''); brocken(t.k, glut, 7, 180); }
     else if (t.art === 'handel') { zeichen(t.k, 'v-marker', 420, '+2'); ring(t.k, f, 420); }
+    else if (t.art === 'ausbruch') { ring(t.k, '#ff5a2b', 0, 2.8); brocken(t.k, glut.concat('#ff5a2b'), 18, 60, 80); }
+    else if (t.art === 'lava') { const [x0, y0] = o.ort(o.vulkan), [x1, y1] = o.ort(t.k); spiel(neu(t.k, '<circle r="9" fill="#ff5a2b" stroke="#ffd45e" stroke-width="3"/>'), [{ transform: `translate(${x0 - x1}px,${y0 - y1 - 10}px) scale(.5)` }, { transform: `translate(${(x0 - x1) / 2}px,${(y0 - y1) / 2 - 60}px) scale(1.5)`, offset: .5 }, { transform: 'none' }], 720, t.warte, 'linear'); brocken(t.k, glut, 10, t.warte + 720); ring(t.k, '#ff5a2b', t.warte + 720, 1.6); }
+    else if (t.art === 'asche') zeichen(t.k, 'v-asche', t.warte);
+    else if (t.art === 'glut') ring(t.k, '#ff5a2b', t.warte, 1.4);
+    else if (t.art === 'bruchstueck') { zeichen(t.k, 'v-bruch', t.warte); if (t.wie !== 'liegt') { ring(t.k, '#ffc83d', t.warte, t.wie === 'heim' ? 2 : 1.25); brocken(t.k, glut, t.wie === 'heim' ? 14 : 7, t.warte); } }
     else if (t.art === 'ertrag') zeichen(t.k, 'v-marker', t.warte);
     else if (t.art === 'nebel') ring(t.k, '#eef4ef', 0, 2.6);
     else { ring(t.k, f, t.warte, t.art === 'stadt' || t.art === 'wunder' ? 1.7 : 1.25); if (t.art !== 'marker') brocken(t.k, t.art === 'wunder' ? glut : staub, t.art === 'wunder' ? 14 : 8, t.warte); }
@@ -103,8 +119,9 @@ function flach(liste, o) {
 function laufe(wurzel, neu) {
   const jetzt = performance.now(); for (const id in neu) laufend.set(id, { w: neu[id], t0: jetzt });
   for (const [id, l] of laufend) {
-    const [dx, dy, ms, zurueck, warte = 0] = l.w, t = jetzt - l.t0, e = wurzel.querySelector(`[data-fig="${id}"]`); if (!e || !e.animate || t > ms + warte) { laufend.delete(id); continue; }
-    const weg = `translate(${dx}px,${dy}px)`, a = e.animate(zurueck ? [{ transform: 'none' }, { transform: weg, offset: .45 }, { transform: 'none' }] : dx || dy ? [{ transform: weg }, { transform: 'none' }] : [{ transform: 'scale(.1)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: ms, delay: warte, easing: 'ease-in-out', fill: 'backwards' }); a.currentTime = t;
+    const [dx, dy, ms, zurueck, warte = 0] = l.w, t = jetzt - l.t0, es = wurzel.querySelectorAll(`[data-fig="${id}"]`), e = es[0]; if (!e || !e.animate || t > ms + warte) { laufend.delete(id); continue; }
+    const weg = `translate(${dx}px,${dy}px)`, bilder = zurueck ? [{ transform: 'none' }, { transform: weg, offset: .45 }, { transform: 'none' }] : dx || dy ? [{ transform: weg }, { transform: 'none' }] : [{ transform: 'scale(.1)', opacity: 0 }, { transform: 'none', opacity: 1 }];
+    for (const x of es) x.animate(bilder, { duration: ms, delay: warte, easing: 'ease-in-out', fill: 'backwards' }).currentTime = t;      // samt Bruchstück, das sie trägt
   }
 }
 return { bild, vergleich, sieh, vergiss, gutschrift, flach, laufe, DAUER, NACHBAR };

@@ -140,7 +140,7 @@ return { ERFOLGE, NACH, MONAT, bilanz, altesTeil, ruhm, sicht, monat, monate, or
                    dran: Platz, auf den die Partie gerade wartet, null oder fehlend: keiner,
                    frist: Sekunden Bedenkzeit je Zug, 0 oder fehlend: ohne Countdown; uhr: siehe „Bedenkzeit“,
                    len: Partielänge 1 kurz, 2 normal (auch fehlend), 3 lang; wirkt nur auf die Siegziele,
-                   form: Inselform, fehlt bei der gewohnten Insel; sturm: true, wenn alle gemeinsam gegen die Plünderer spielen,
+                   form: Inselform, fehlt bei der gewohnten Insel; sturm: true, wenn alle gemeinsam gegen die Plünderer spielen, szene: krone oder vulkan,
                    ruhm: nach dem Ende [{ seat, plus, neu }], was die Partie jedem gebracht hat }
    Ein KI-Gegner sitzt mit uid KI und seiner Stufe ki (1 leicht, 2 normal, 3 schwer) am Tisch; seine Züge rechnen die Geräte der Mitspieler.
    Verlässt jemand eine laufende Partie, bleibt der Platz mit uid FREI stehen und kann neu besetzt werden. */
@@ -149,6 +149,7 @@ const EilandTische = (() => {
 const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const FORMEN = ['insel', 'inseln', 'lagune', 'fjorde'];
+const SZENEN = Object.assign(Object.create(null), { krone: { x: true }, vulkan: {} });      // wie in engine.js; x: nur mit Neuland
 const R = EilandRuhm;
 const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_PARTIEN = 10, MAX_RUHM = 2000, TOP = 50, MAX_ARCHIV = 500, MAX_ARCHIV_ALLE = 20000;      // MAX_ARCHIV: aufgehobene Partien je Person
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
@@ -227,14 +228,16 @@ function assertFree(metas, user, except) {
 const expired = (m, now) => now - (Number(m.at) || 0) > (TTL[m.status] || TTL.play);
 
 function create(code, opt, user, now) {
-  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2, form = (opt && opt.form) || 'insel';
+  const x = !!opt && opt.x === true, n = opt && opt.n, frist = (opt && opt.frist) || 0, len = (opt && opt.len) || 2, form = (opt && opt.form) || 'insel', szene = (opt && opt.szene) || null;
   if (!Number.isInteger(n) || n < 2 || n > (x ? 5 : 4)) fail('eingabe', 'Diese Platzzahl gibt es nicht.');
   if (frist && !FRISTEN.includes(frist)) fail('eingabe', 'Diese Bedenkzeit gibt es nicht.');
   if (![1, 2, 3].includes(len)) fail('eingabe', 'Diese Partielänge gibt es nicht.');
   if (!FORMEN.includes(form)) fail('eingabe', 'Diese Inselform gibt es nicht.');
+  if (szene && (!SZENEN[szene] || opt.sturm === true)) fail('eingabe', 'Dieses Szenario gibt es nicht.');
+  if (szene && SZENEN[szene].x && !x) fail('eingabe', 'Dieses Szenario braucht Neuland.');
   const seats = Array(n).fill(null);
   seats[0] = { uid: user.id, name: user.name, clan: CLANS[0] };
-  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len, ...(form !== 'insel' ? { form } : {}), ...(opt && opt.sturm === true ? { sturm: true } : {}) };
+  return { v: 1, code, host: user.id, x, n, seats, status: 'lobby', round: 0, rev: 0, at: now, frist, len, ...(form !== 'insel' ? { form } : {}), ...(opt && opt.sturm === true ? { sturm: true } : {}), ...(szene ? { szene } : {}) };
 }
 
 // ---------- Bedenkzeit ----------
@@ -361,13 +364,16 @@ const packState = (s, now) => ({ s: s.s, rev: s.rev, by: s.by, at: now });
 const listOf = (metas, now) => metas.filter(m => m.status !== 'over' && !expired(m, now)).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, LIST);
 
 // ---------- Angriffe ----------
-const TAT_ART = ['token', 'city', 'fort', 'cap', 'town', 'army', 'car', 'bund'];
+const TAT_ART = ['token', 'city', 'fort', 'cap', 'town', 'army', 'car', 'bund', 'lava', 'krone'];
 /** Eine Tat gegen einen Clan (g.taten in engine.js) in einem Satz an den Betroffenen. name: Angreifer, null für Plünderer. */
 function tatSatz(t, name) {
+  if (t.art === 'lava') return t.f ? 'Lava hat dein Feld verschüttet' : t.a ? 'Lava hat deine Armee vertrieben' : 'Lava hat deinen Händler vertrieben';
+  if (t.art === 'krone') return `${name} hat deinen Händler überfallen und ein Bruchstück der Krone erbeutet`;
   if (name == null) return t.art === 'cap' ? 'Plünderer haben deine Hauptstadt überfallen' : t.art === 'city' ? 'Plünderer haben deine Stadt zerstört' : t.art === 'car' ? 'Plünderer haben deinen Händler vertrieben'
     : t.ab ? 'Dein befestigtes Feld hat Plünderern standgehalten' : 'Plünderer haben dein Feld überrannt';
   const was = { token: 'dein Feld', city: 'deine Stadt', fort: 'deine Festung', cap: 'deine Hauptstadt', town: 'deinen Freien Ort', army: 'deine Armee' }[t.art];
   if (t.ab) return `${name} hat ${was} angegriffen und verloren`;
+  if (t.kr) return `${name} hat deine Hauptstadt geplündert und ein Bruchstück der Krone erbeutet`;
   return t.art === 'bund' ? `${name} hat einen Freien Ort erobert, mit dem du verbündet warst` : `${name} hat ${was} ${t.art === 'cap' ? 'geplündert' : t.art === 'army' ? 'geschlagen' : 'erobert'}`;
 }
 /** Liest g.taten aus einem Spielstand, dem man nicht trauen kann; n: Zahl der Clans. */
@@ -596,6 +602,6 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { raeume, tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, LIST, MAX_PARTIEN, ownTables, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { raeume, tatSatz, taten, CODE, CLANS, FORMEN, SZENEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, LIST, MAX_PARTIEN, ownTables, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

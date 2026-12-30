@@ -8,13 +8,13 @@ const partien = (() => {
   const ALT = 'eiland.save.v1', VOR = 'eiland.partie.', TAB = 'eiland.partie';
   let liste = null, gemeldet = false;
   const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const gut = o => !!o && (o.v === 1 || o.v === 2) && !!o.hex && !!o.players;
+  const gut = o => !!o && o.v >= 1 && o.v <= 3 && !!o.hex && !!o.players;
   const lies = k => { try { const o = JSON.parse(localStorage.getItem(k) || 'null'); return gut(o) || (o && o.kurz && typeof o.s === 'string') ? o : null; } catch (_) { return null; } };
   /** Was die Liste von einer Partie zeigt. */
   function kurz(o) {
     if (o.kurz) return o.kurz;
     const ich = o.players.find(p => !p.ki) || o.players[0];
-    return { id: o.partie, zeit: o.zeit || 0, round: o.round, clan: ich.clan, players: o.players.map(p => ({ name: p.name, clan: p.clan, ki: p.ki || 0 })), sturm: !!o.sturm, tut: !!o.tut, x: !!o.x, form: o.form, len: o.len,
+    return { id: o.partie, zeit: o.zeit || 0, round: o.round, clan: ich.clan, players: o.players.map(p => ({ name: p.name, clan: p.clan, ki: p.ki || 0 })), sturm: !!o.sturm, szene: E.szeneOf(o), tut: !!o.tut, x: !!o.x, form: o.form, len: o.len,
       vorbei: o.phase === 'over', sieger: o.winner == null ? null : o.winner, ende: (o.sturm && o.sturm.ende) || null };
   }
   /** Macht aus einem gepackten Eintrag wieder einen Spielstand. */
@@ -73,7 +73,7 @@ function ladeArchiv() {
 /** Kopf eines Tischs aus dem Archiv, in derselben Form wie kurz(). */
 function fernKurz({ id, meta: m }) {
   const ich = m.seats.findIndex(s => s && s.uid === net.be.uid);
-  return { id, fern: true, zeit: m.at, round: m.round, clan: m.seats[ich < 0 ? 0 : ich].clan, ich, players: m.seats.map(s => ({ name: s.name, clan: s.clan, ki: s.ki || 0 })), sturm: !!m.sturm, x: m.x, form: m.form, len: m.len, vorbei: m.status === 'over', sieger: m.sieger, ende: m.ende };
+  return { id, fern: true, zeit: m.at, round: m.round, clan: m.seats[ich < 0 ? 0 : ich].clan, ich, players: m.seats.map(s => ({ name: s.name, clan: s.clan, ki: s.ki || 0 })), sturm: !!m.sturm, szene: m.szene, x: m.x, form: m.form, len: m.len, vorbei: m.status === 'over', sieger: m.sieger, ende: m.ende };
 }
 /** Wie die Partie ausging. */
 function ausgang(p) {
@@ -86,7 +86,7 @@ function ausgang(p) {
 function partieKarte(p) {
   const C = E.CLANS[p.clan], lief = !p.fern && !p.vorbei, gut = /^Du hast|gewonnen$/.test(ausgang(p));
   return `<div class="card gcard gspart" style="--c:${C.color}">${clanArt(p.clan)}<div class="gsinn"><div class="ghead"><b>${lief ? C.name : ausgang(p)}</b>${!lief && gut ? icon('u-krone', 'gskrone') : ''}<span class="ginfo">${lief || !p.vorbei ? `Runde ${p.round}` : `nach ${plural(p.round, 'Runde', 'Runden')}`}</span></div>
-<div class="gstags"><span class="tag">${icon(p.fern ? 'u-leute' : 'u-haus')}${p.fern ? 'Online' : 'An diesem Gerät'}</span>${p.tut ? '<span class="tag">Einführung</span>' : ''}<span class="tag">${p.x ? 'Neuland' : 'Grundspiel'}</span>${p.sturm ? `<span class="tag">${icon('p-camp')}Gemeinsam</span>` : ''}${E.FORMEN[p.form] && p.form !== 'insel' ? `<span class="tag">${E.FORMEN[p.form].name}</span>` : ''}${E.lenOf(p) !== 2 ? `<span class="tag">${E.LENGTHS[p.len]}</span>` : ''}</div>
+<div class="gstags"><span class="tag">${icon(p.fern ? 'u-leute' : 'u-haus')}${p.fern ? 'Online' : 'An diesem Gerät'}</span>${p.tut ? '<span class="tag">Einführung</span>' : ''}<span class="tag">${p.x ? 'Neuland' : 'Grundspiel'}</span>${szenenTag(p)}${E.FORMEN[p.form] && p.form !== 'insel' ? `<span class="tag">${E.FORMEN[p.form].name}</span>` : ''}${E.lenOf(p) !== 2 ? `<span class="tag">${E.LENGTHS[p.len]}</span>` : ''}</div>
 <div class="prog">${p.players.map(x => `<span class="pg" style="--c:${E.CLANS[x.clan].color}"><i></i>${esc(x.name)}${x.ki ? ' <small>KI</small>' : ''}</span>`).join('')}</div>
 <div class="gfoot"><small>${p.vorbei ? 'Beendet' : 'Letzter Zug'} ${ago(p.zeit || Date.now())}</small><span class="gact"><button class="btn" data-do="loesche:${p.id}" aria-label="Partie löschen: ${C.name}, Runde ${p.round}">${icon('u-x')}Löschen</button><button class="btn${lief ? ' pri' : ''}" data-do="${p.fern ? 'ansehen' : 'weiter'}:${p.id}">${icon(lief ? 'u-los' : 'u-auge')}${lief ? 'Weiterspielen' : 'Ansehen'}</button></span></div></div></div>`;
 }

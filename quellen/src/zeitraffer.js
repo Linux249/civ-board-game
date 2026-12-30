@@ -5,6 +5,8 @@
      "q,r"  Feld als kurze Zeichenfolge, siehe feld()
      b0     Plünderer 0, a1.0 Armee 0 von Spieler 1, c1.0 Händler 0 von Spieler 1: jeweils ihr Feld oder leer
      s1     erfüllte Siegkarten von Spieler 1 als Bitfolge
+   Im Szenario „Der Vulkan erwacht“ steht in feld() L für Lava und A für Asche, z ist die Liste der glühenden Felder.
+   In der versunkenen Krone k0: Bruchstück 0 als Feld „q,r“, „q,r|a1.0“ auf einer Figur oder „q,r|h1“ zu Hause bei Spieler 1.
    In der gemeinsamen Partie dazu t0: wer Lager 0 zerstört hat (Clan + 1), und v: Verwüstung. */
 const EilandFilm = (() => {
 'use strict';
@@ -22,6 +24,7 @@ function feld(g, h) {
   if (h.city) { s += (h.city.cap ? 'C' : 'c') + h.city.o; if (h.city.w) s += 'w' + WUNDER.indexOf(h.city.w); }
   if (h.town != null && g.towns[h.town].lord != null) s += 'l' + g.towns[h.town].lord;
   if (h.res) s += 'r' + ROHSTOFFE.indexOf(h.res);
+  if (h.lava) s += 'L'; if (h.asche) s += 'A';
   return s;
 }
 function stand(g) {
@@ -29,6 +32,8 @@ function stand(g) {
   for (const k in g.hex) { const s = feld(g, g.hex[k]); if (s) m[k] = s; }
   g.barbs.forEach((b, i) => { if (b.pos != null) m['b' + i] = b.pos; });
   if (g.sturm) { g.barbs.forEach((b, i) => { if (b.tot) m['t' + i] = String(b.tot); }); if (g.sturm.not) m.v = String(g.sturm.not); }
+  if (g.vulkan && g.vulkan.ziele.length) m.z = g.vulkan.ziele.join(' ');
+  if (g.krone) g.krone.teile.forEach((t, i) => { m['k' + i] = t.k + (t.heim != null ? '|h' + t.heim : t.tr ? `|${t.tr[1][0]}${t.tr[0]}.${t.tr[2]}` : ''); });
   g.players.forEach(p => {
     (p.arm || []).forEach((k, i) => { if (k != null) m[`a${p.id}.${i}`] = k; });
     p.car.forEach((k, i) => { if (k != null) m[`c${p.id}.${i}`] = k; });
@@ -62,6 +67,7 @@ function mit(g, a, fn) {
 function clean(o, hex, n) {
   const ort = v => v === '' || (typeof v === 'string' && Object.prototype.hasOwnProperty.call(hex, v));
   const gut = (k, v) => (Object.prototype.hasOwnProperty.call(hex, k) ? typeof v === 'string' && /^(?:[a-zA-Z]\d{0,2}){0,8}$/.test(v)
+    : k === 'z' ? typeof v === 'string' && v.length < 200 && v.split(' ').every(ort) : /^k[1-3]?\d$/.test(k) ? typeof v === 'string' && ort(v.split('|')[0]) && /^[^|]*(?:\|(?:h\d|[ac]\d\.\d))?$/.test(v)
     : /^b1?\d$/.test(k) ? ort(v) : /^t1?\d$/.test(k) ? /^[1-5]?$/.test(v) && +v <= n : k === 'v' ? /^\d{0,3}$/.test(v) : /^[ac]\d\.\d$/.test(k) ? +k[1] < n && ort(v) : /^s\d$/.test(k) && +k[1] < n && /^[01]{0,5}$/.test(v));
   const teil = d => {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
@@ -80,7 +86,7 @@ function clean(o, hex, n) {
 function lies(s, n) {
   const w = {}; for (const m of (s || '').matchAll(/([a-zA-Z])(\d*)/g)) w[m[1]] = m[2] === '' ? true : +m[2];
   const wer = v => (v < n ? v : null), stadt = w.C !== undefined ? w.C : w.c;
-  return { fog: !!w.n, owner: wer(w.o), rf: !!w.f, dist: BEZIRKE[w.d] || null, city: wer(stadt) != null ? { o: stadt, cap: w.C !== undefined, w: WUNDER[w.w] || null } : null, lord: wer(w.l), res: ROHSTOFFE[w.r] || null };
+  return { fog: !!w.n, owner: wer(w.o), rf: !!w.f, dist: BEZIRKE[w.d] || null, city: wer(stadt) != null ? { o: stadt, cap: w.C !== undefined, w: WUNDER[w.w] || null } : null, lord: wer(w.l), res: ROHSTOFFE[w.r] || null, lava: !!w.L, asche: !!w.A };
 }
 const besitzer = q => (q.owner != null ? q.owner : q.city ? q.city.o : q.lord);
 /** Spielstand zum Zeichnen: Gelände und Namen aus der fertigen Partie, alles Bewegliche aus dem Mitschnitt. */
@@ -94,7 +100,9 @@ function bild(g, m, runde, pid) {
   const sturm = g.sturm && { ...g.sturm, not: +m.v || 0, von: g.players.map(p => g.barbs.filter((_, i) => +m['t' + i] === p.id + 1).length), ende: null };
   if (sturm) g.barbs.forEach((b, i) => { hex[b.home].spawn = m['t' + i] ? null : i; });
   const da = v => (v && hex[v] ? v : null);
-  return { ...g, ...(sturm ? { sturm } : {}), hex, keys: null, towns, nats, round: runde, turn: pid < 0 ? 0 : pid, rundenende: pid < 0, phase: 'over', res: null, queue: [],
+  const vulkan = g.vulkan && { ...g.vulkan, ziele: (m.z || '').split(' ').filter(da) };
+  const krone = g.krone && { ...g.krone, teile: g.krone.teile.map((t, i) => { const [k, w] = (m['k' + i] || t.k).split('|'), z = w && w.match(/\d+/g).map(Number); return { k: da(k) || t.k, tr: w && w[0] !== 'h' && z[0] < n ? [z[0], w[0] === 'a' ? 'arm' : 'car', z[1]] : null, heim: w && w[0] === 'h' && z[0] < n ? z[0] : null }; }) };
+  return { ...g, ...(sturm ? { sturm } : {}), ...(vulkan ? { vulkan } : {}), ...(krone ? { krone } : {}), hex, keys: null, towns, nats, round: runde, turn: pid < 0 ? 0 : pid, rundenende: pid < 0, phase: 'over', res: null, queue: [],
     barbs: g.barbs.map((b, i) => ({ ...b, pos: da(m['b' + i]) })),
     players: g.players.map(p => ({ ...p, done: p.done.map((_, i) => (m['s' + p.id] || '')[i] === '1'),
       car: p.car.map((_, i) => da(m[`c${p.id}.${i}`])), arm: p.arm && p.arm.map((_, i) => da(m[`a${p.id}.${i}`])) })) };
@@ -114,8 +122,10 @@ function ereignisse(g, alt, neu, d, pid, name) {
     if (B && B.w && !(A && A.w === B.w)) out.push({ p: B.o, i: 'wunder', k, gross: true, t: `errichtet ${E.WONDER[B.w].name}` });
     if (h.town != null && b.lord != null && a.lord !== b.lord) out.push({ p: b.lord, i: 'dorf', k, gross: true, t: `erobert ${E.TOWNS[g.towns[h.town].def].name}` });
     if (h.nat != null && b.owner != null && a.owner !== b.owner) out.push({ p: b.owner, i: 'nat', k, t: `hält ${E.NATURALS[g.nats[h.nat].def].name}` });
-    if (a.owner != null && b.owner == null && !B) verloren++;
+    if (a.owner != null && b.owner == null && !B && !b.lava) verloren++;
   }
+  if (d.z === '' || (alt.z && d.z)) { const t = Object.keys(d).filter(k => /L/.test(d[k]) && g.hex[k]); if (t.length) out.push({ p: null, i: 'v-vulkan', k: g.vulkan.k, gross: true, t: `Der Vulkan bricht aus, Lava trifft ${t.length} ${t.length === 1 ? 'Feld' : 'Felder'}` }); }
+  for (const k in d) if (/^k\d/.test(k)) { const a = (alt[k] || '').split('|')[1] || '', [wo, b = ''] = d[k].split('|'); if (b[0] === 'h' && a !== b) out.push({ p: +b[1], i: 'v-bruch', k: wo, gross: true, t: 'bringt ein Bruchstück der Krone nach Hause' }); else if (b && !a) out.push({ p: +b[1], i: 'v-bruch', k: wo, t: 'findet ein Bruchstück der Krone' }); else if (b && a[1] !== b[1]) out.push({ p: +b[1], i: 'v-bruch', k: wo, gross: true, t: 'raubt ein Bruchstück der Krone' }); }
   if (nebel && pid >= 0) out.push({ p: pid, i: 'nebel', t: 'lüftet den Nebel' });
   if (verloren && pid < 0) out.push({ p: null, i: 'p-barb', t: verloren === 1 ? 'Plünderer überrennen ein Feld' : `Plünderer überrennen ${verloren} Felder` });
   for (const p of g.players) p.done.forEach((_, i) => {
@@ -154,7 +164,7 @@ function spiele(el, tafel, g, haken) {
   const letzte = S[N].r, weite = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(w => (letzte - S[0].r) / w <= 6) || 1000, achse = [];
   S.forEach((s, j) => { if ((!j || S[j - 1].r !== s.r) && (!j || s.r % weite === 0) && j / N < .9 && !(j && j / N < .15)) achse.push([j, s.r]); });
   const marken = gross.map(j => { const e = S[j].ev.find(q => q.gross); return `<i style="left:${j / N * 100}%;--c:${e.p == null ? 'var(--mist)' : haken.farbe(e.p)}"></i>`; }).join('');
-  el.innerHTML = `<div class="zr-in"><div class="zr-kopf"><b>Eigene Felder je Clan</b><span>${S[0].r > 1 ? `Aufgezeichnet ab Runde ${S[0].r}. ` : ''}Marken oben: Städte, Weltwunder, Eroberungen, ${g.sturm ? 'zerstörte Lager' : 'Siegkarten'}</span></div>
+  el.innerHTML = `<div class="zr-in"><div class="zr-kopf"><b>Eigene Felder je Clan</b><span>${S[0].r > 1 ? `Aufgezeichnet ab Runde ${S[0].r}. ` : ''}Marken oben: Städte, Weltwunder, Eroberungen, ${g.sturm ? 'zerstörte Lager' : g.krone ? 'Bruchstücke' : g.vulkan ? 'Siegkarten, Ausbrüche' : 'Siegkarten'}</span></div>
 <div class="zr-bahn"><div class="zr-mk" aria-hidden="true">${marken}</div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${flaechen}</svg><div class="zr-rest"></div><input type="range" min="0" max="${N}" value="0" step="1" aria-label="Stelle in der Partie"></div>
 <div class="zr-achse" aria-hidden="true">${achse.map(([j, r]) => `<span style="left:${j / N * 100}%"${j ? '' : ' class="a"'}>${j ? r : `Runde ${r}`}</span>`).join('')}<span class="z">${letzte}</span></div>
 <div class="zr-kn"><button class="btn pri" data-z="los"></button><button class="btn" data-z="vor" aria-label="Voriges Ereignis" title="Voriges Ereignis">${haken.symbol('u-vor')}</button><button class="btn" data-z="nach" aria-label="Nächstes Ereignis" title="Nächstes Ereignis">${haken.symbol('u-nach')}</button><button class="btn" data-z="tempo"></button><button class="btn zr-ende" data-z="ende"><span>Zum </span>Ergebnis</button></div></div>`;

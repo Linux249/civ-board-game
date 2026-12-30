@@ -5,6 +5,7 @@
    Meldung: { id, r: Runde, art, titel, taten: aus g.taten, zeilen: [{ t: Text, i: Symbol, ks: Felder, pid }], rest: Millisekunden bis zum Verschwinden }.
    Taten werden erst beim Zeichnen zu Text: Teilen sich mehrere ein Gerät, liest jeder sie aus seiner Sicht. Was einen Betrachter getroffen hat, bleibt stehen, bis er es weggelegt oder angetippt hat. */
 const meldungen = (() => {
+  const VULKAN = /^Der Vulkan |erkaltet: /;      // Zeilen des Ereignisses, die eine eigene Meldung bekommen, siehe volcanoStep() in engine.js
   const DAUER = 9000, LANG = 14000, VERLAUF = 60;
   let stand = null, aktiv = [], verlauf = [], nr = 0, orteLauf = 0;
   const geteilt = () => !net.code && g.players.filter(p => isMine(p.id)).length > 1;
@@ -13,7 +14,7 @@ const meldungen = (() => {
   // ---------- Was ist geschehen? ----------
   function bild() {
     const hex = {}; for (const k in g.hex) { const c = g.hex[k].city; if (c) hex[k] = { o: c.o, w: c.w }; }
-    return { tat: Math.max(0, ...(g.taten || []).map(t => t.id)), kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, hex, ziele: g.players.map(p => p.done.slice()) };
+    return { tat: Math.max(0, ...(g.taten || []).map(t => t.id)), kampf: g.combatLog ? g.combatLog.id : 0, ereignis: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, hex, ziele: g.players.map(p => p.done.slice()), krone: g.krone ? g.krone.teile.map(t => ({ k: t.k, t: t.tr ? t.tr[0] : null, h: t.heim })) : [] };
   }
   /** Taten eines Angriffs gehören zusammen, ebenso die der Plünderer in einer Runde. */
   function buendel(l) {
@@ -45,10 +46,18 @@ const meldungen = (() => {
       neu({ seq: b.kampf, art: 'kampf', taten: l, wurf: [L.aT, L.dT], zeilen: L.def == null ? [{ t: ohneClan(L), i: L.win ? 'v-kampf' : 'v-schutz', ks: L.k, pid: L.att }] : [] }, isMine(L.att));
     }
     if (e) {
-      const l = taten.filter(t => t.von == null && t.r === e.round && t.id < e.id); taten = taten.filter(t => !l.includes(t));
+      const alle = taten.filter(t => t.von == null && t.r === e.round && t.id < e.id), l = alle.filter(t => t.art !== 'lava'); taten = taten.filter(t => !alle.includes(t));
+      const berg = e.lines.filter(t => VULKAN.test(t));
+      if (berg.length) neu({ seq: e.id, r: e.round, art: 'vulkan', titel: e.lava ? 'Der Vulkan bricht aus' : 'Der Vulkan grollt', taten: alle.filter(t => t.art === 'lava'), rest: LANG,
+        zeilen: berg.map(t => (/erkaltet/.test(t) ? { t, i: 'v-asche', ks: Object.keys(g.hex).filter(k => g.hex[k].asche) } : { t, i: e.lava ? 'v-lava' : 'v-vulkan', ks: e.lava || g.vulkan.ziele })) });
       neu({ seq: e.id, r: e.round, art: 'ereignis', ev: e.ev, titel: e.name + (e.dir != null ? ' nach ' + E.DIR_NAME[e.dir] : ''), taten: l, rest: LANG,
-        zeilen: e.lines.flatMap((t, i) => (l.some(x => x.z === i) ? [] : zeileVon(e, t, i))) });
+        zeilen: e.lines.flatMap((t, i) => (VULKAN.test(t) || l.some(x => x.z === i) ? [] : zeileVon(e, t, i))) });
     }
+    b.krone.forEach((B, i) => { const A = a.krone[i]; if (!A) return;
+      const satz = (p, ich, er) => (isMine(p) && !geteilt() ? 'Du ' + ich : g.players[p].name + ' ' + er), z = (p, t, s = '') => neu({ seq, art: 'krone', zeilen: [{ t, i: 'v-bruch', ks: B.k, pid: p, s, eigen: p }] });
+      if (B.h != null && A.h !== B.h) z(B.h, satz(B.h, 'bringst', 'bringt') + ' ein Bruchstück der Krone nach Hause.', `${E.crownHome(g, B.h)} von ${g.krone.ziel} sind dort.`);
+      else if (B.t != null && A.t == null && A.h == null) z(B.t, satz(B.t, 'findest', 'findet') + ' ein Bruchstück der Krone.', 'Jetzt muss es in die Hauptstadt.');
+      else if (B.t == null && B.h == null && A.t != null) z(A.t, satz(A.t, 'verlierst', 'verliert') + ' ein Bruchstück der Krone.', 'Es liegt offen auf dem Feld.'); });
     for (const l of buendel(taten)) neu({ seq: l[0].id, r: l[0].r, art: 'taten', taten: l });
     for (const k in b.hex) {
       const A = a.hex[k], B = b.hex[k], n = g.players[B.o].name; if (isMine(B.o)) continue;
@@ -71,7 +80,7 @@ const meldungen = (() => {
   /** Was jemanden an diesem Gerät getroffen hat, während er weg war oder ein anderer am Zug war. */
   function nachtrag() {
     const da = new Set(aktiv.flatMap(m => m.taten.map(t => t.id))), l = neueTaten().filter(t => !da.has(t.id) && !(modal === 'combatEnd' && t.id === g.combatLog.id));
-    if (l.length) { const m = { id: ++nr, r: l[l.length - 1].r, art: 'taten', titel: `${l.length > 1 ? 'Angriffe' : 'Angriff'} auf ${geteilt() ? g.players[l[0].an].name : 'dich'}`, taten: l, zeilen: [], rest: DAUER }; aktiv.push(m); }
+    if (l.length) { const m = { id: ++nr, r: l[l.length - 1].r, art: 'taten', titel: l.every(t => t.art === 'lava') ? 'Lava' : `${l.length > 1 ? 'Angriffe' : 'Angriff'} auf ${geteilt() ? g.players[l[0].an].name : 'dich'}`, taten: l, zeilen: [], rest: DAUER }; aktiv.push(m); }
     zeichne();
   }
 
@@ -84,11 +93,13 @@ const meldungen = (() => {
   /** Eine Tat gegen einen anderen Clan in einem Satz. */
   function satzUeber(t) {
     const x = g.players[t.an].name, ort = g.hex[t.k] && g.hex[t.k].town != null ? E.TOWNS[g.towns[g.hex[t.k].town].def].name : 'ein Freier Ort';
+    if (t.art === 'lava') return t.f ? `Lava verschüttet ein Feld von ${x}` : `Lava vertreibt ${t.a ? 'eine Armee' : 'einen Händler'} von ${x}`;
     if (t.von == null) return t.art === 'cap' ? `Plünderer überfallen die Hauptstadt von ${x}` : t.art === 'city' ? `Plünderer zerstören eine Stadt von ${x}` : t.art === 'car' ? `Plünderer vertreiben einen Händler von ${x}` : t.ab ? `Ein befestigtes Feld von ${x} hält Plünderern stand` : `Plünderer überrennen ein Feld von ${x}`;
     const du = isMine(t.von) && !geteilt(), n = du ? 'Du' : g.players[t.von].name;
     if (t.ab) return `${x} wehrt ${du ? 'deinen Angriff' : 'einen Angriff von ' + n} ab`;
     if (t.art === 'bund') return `${x} verliert die Bündniskarte von ${ort}`;
-    if (t.art === 'cap') return `${n} ${du ? 'plünderst' : 'plündert'} die Hauptstadt von ${x}`;
+    if (t.art === 'krone') return `${n} ${du ? 'nimmst' : 'nimmt'} einem Händler von ${x} ein Bruchstück der Krone ab`;
+    if (t.art === 'cap') return `${n} ${du ? 'plünderst' : 'plündert'} die Hauptstadt von ${x}${t.kr ? ' und raubt ein Bruchstück der Krone'.replace('raubt', du ? 'raubst' : 'raubt') : ''}`;
     if (t.art === 'army') return `${n} ${du ? 'schlägst' : 'schlägt'} eine Armee von ${x}`;
     return `${n} ${du ? 'eroberst' : 'erobert'} ${t.art === 'town' ? `${ort} von ${x}` : `${{ city: 'eine Stadt', fort: 'eine Festung' }[t.art] || 'ein Feld'} von ${x}`}`;
   }
@@ -101,7 +112,7 @@ const meldungen = (() => {
   /** Alle Zeilen einer Meldung aus Sicht dessen, der gerade davor sitzt; Eigenes zuerst. */
   function zeilen(m) {
     const b = betrachter(), du = p => !geteilt() && b.includes(p);
-    const l = m.taten.map(t => ({ t: (du(t.an) ? EilandTische.tatSatz(t, tatVon(t)) : satzUeber(t)) + '.', s: du(t.an) ? tatFolgen(t) : folgenFuer(t), i: TAT_ICON[t.art], ks: [t.k, t.bei], pid: du(t.an) ? t.von : t.an, barb: du(t.an) && t.von == null, mein: b.includes(t.an), ab: t.ab }));
+    const l = m.taten.map(t => ({ t: (du(t.an) ? EilandTische.tatSatz(t, tatVon(t)) : satzUeber(t)) + '.', s: du(t.an) ? tatFolgen(t) : folgenFuer(t), i: TAT_ICON[t.art], ks: [t.k, t.bei], pid: du(t.an) ? t.von : t.an, barb: du(t.an) && t.von == null && t.art !== 'lava', mein: b.includes(t.an), ab: t.ab }));
     for (const z of m.zeilen) { const ich = z.eigen != null && du(z.eigen); l.push(Object.assign({}, z, { mein: z.eigen != null && b.includes(z.eigen), s: z.tu || b.includes(z.eigen) ? z.s : '', t: ich ? z.t.replace(g.players[z.eigen].name + ' erhält', 'Du erhältst') : z.t })); }
     if (m.wurf && l.length) l[0].s = [l[0].s, `Kampf ${m.wurf[0]} gegen ${m.wurf[1]}.`].filter(Boolean).join(' ');
     return l.map((z, i) => Object.assign(z, { n: i, ks: orte(z.ks) })).sort((x, y) => !!y.mein - !!x.mein);
@@ -120,7 +131,7 @@ const meldungen = (() => {
   function karte(m) {
     let l = zeilen(m); const alle = l.length; if (m.ev === 'markt' && l.some(z => z.mein)) l = l.filter(z => z.mein || z.eigen == null);
     const max = klein() ? 3 : 4, kopf = m.titel || (alle > 1 ? (m.art === 'kampf' ? 'Kampf' : m.taten.some(t => t.von == null) ? 'Plünderer' : 'Angriff') : ''), mehr = alle - Math.min(max, l.length);
-    return `${kopf ? `<div class="mk">${icon(m.ev ? EV_ICON[m.ev] || 'v-sieg' : 'v-kampf')}<b>${esc(kopf)}</b><small>Runde ${m.r}</small></div>` : ''}${l.slice(0, max).map(z => zeileHtml(m, z)).join('')}${mehr > 0 ? `<button class="mmehr" data-do="sheet:meldungen">${mehr} weitere ansehen</button>` : ''}<button class="x" data-do="meldWeg:${m.id}" aria-label="Meldung schließen">×</button>`;
+    return `${kopf ? `<div class="mk">${icon(m.ev ? EV_ICON[m.ev] || 'v-sieg' : m.art === 'vulkan' ? 'v-vulkan' : 'v-kampf')}<b>${esc(kopf)}</b><small>Runde ${m.r}</small></div>` : ''}${l.slice(0, max).map(z => zeileHtml(m, z)).join('')}${mehr > 0 ? `<button class="mmehr" data-do="sheet:meldungen">${mehr} weitere ansehen</button>` : ''}<button class="x" data-do="meldWeg:${m.id}" aria-label="Meldung schließen">×</button>`;
   }
   function zeichne() {
     const el = $('meldungen'); if (!el) return;
