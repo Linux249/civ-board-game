@@ -6,7 +6,7 @@
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw, mit} | null, uid, canWrite, login(name, pw, neu), logout(), anbieter, starten(art), einloesen(was) (Google und GitHub, nur beim Server), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), push (nur beim Server) }
+                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), archiv(), archivEins(id), archivWeg(id) (beendete Partien, nur beim Server), push (nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -183,6 +183,11 @@ function cleanMeta(m) {
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, dran: int(m.dran, 0, n - 1, null), ruhm: EilandRuhm.ergebnis(m.ruhm),
     ...(T.FORMEN.includes(m.form) && m.form !== 'insel' ? { form: m.form } : {}), ...(m.sturm === true ? { sturm: true } : {}), len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
+/** Kopf einer Partie aus dem Archiv. */
+function cleanArchiv(m) {
+  const c = cleanMeta(m);
+  return c && Object.assign(c, { sieger: int(m.sieger, 0, c.n - 1, null), ende: ['sieg', 'niederlage'].includes(m.ende) ? m.ende : null });
+}
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
   return { s: s.s, rev: int(s.rev, 0, 1e9, 0), by: str(s.by, 40), at: Number(s.at) || 0 };
@@ -353,6 +358,10 @@ async function serverBackend() {
     },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm(mon, len) { return req('GET', `/ruhm/${mon || 'alle'}/${len || 0}`); },
+    /** Beendete Partien des angemeldeten Kontos, die neueste zuerst: [{ id, meta }]. */
+    async archiv() { return (await req('GET', '/archiv')).partien.map(e => ({ id: String(e.id), meta: cleanArchiv(e.meta) })).filter(e => e.meta && /^[\w-]+$/.test(e.id)); },
+    async archivEins(id) { const e = await req('GET', '/archiv/' + id); return { meta: cleanArchiv(e.meta), state: cleanState(e.state) }; },
+    archivWeg(id) { return req('DELETE', '/archiv/' + id); },
     // Push-Nachrichten (melden.js); null, wenn der Server keine schickt
     push: pushKey && { key: pushKey, an: (sub, test) => req('POST', '/push', { sub, test, seite: new URL('./', location.href).href }), aus: endpoint => req('POST', '/push/aus', { endpoint }), gesehen: (code, tat) => req('POST', '/push/gesehen', { code, tat }) },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },

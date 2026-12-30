@@ -108,6 +108,8 @@ Mehr zu den einzelnen Teilen steht unter [Aufbau](#aufbau) und [Weiterentwickeln
 - **Oberfläche** (`quellen/src/ui.js`, `page.html`, `style.css`): SVG-Karte, Fokusleiste, Dialoge, Hover-Infos.
 - **Hauptmenü** (`quellen/src/menue.js`, wird in `ui.js` eingesetzt): Außerhalb einer Partie trägt `body` die Klasse `draussen`. Die Menüspalte ist `#haupt`, die Seiten daneben
   stehen in `SEITEN` und nutzen dasselbe Dialogfeld wie im Spiel. Wer die Seite öffnet, landet im Menü; Neuladen im selben Tab führt zurück in die Partie, eine Push-Nachricht direkt an den Tisch.
+  „Meine Partien“ (`quellen/src/partien.js`) sammelt alle laufenden und beendeten Partien. Die an diesem Gerät liegen einzeln im Browser (`eiland.partie.…`), beendete gepackt; ist er voll, sagt das Spiel es.
+  Beendete Online-Partien hebt der Server für alle auf, die am Ende am Tisch saßen (Abschnitt „Archiv“ in `tische.js`): bis zu 500 je Person und 20000 insgesamt, danach weicht die älteste.
   Im Menü steht eine Partie an diesem Gerät still. Hinter dem Menü liegt die eigene Insel, sonst eine, auf der KI-Clans zur Zierde spielen.
 - **Zeitraffer** (`quellen/src/zeitraffer.js`): schreibt nach jeder Aktion die Änderungen am Brett als `g.film` in den Spielstand
   und spielt die Partie am Ende auf der Karte ab, in 3D wie in 2D.

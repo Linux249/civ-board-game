@@ -150,7 +150,7 @@ const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const FORMEN = ['insel', 'inseln', 'lagune', 'fjorde'];
 const R = EilandRuhm;
-const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_PARTIEN = 10, MAX_RUHM = 2000, TOP = 50;
+const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_PARTIEN = 10, MAX_RUHM = 2000, TOP = 50, MAX_ARCHIV = 500, MAX_ARCHIV_ALLE = 20000;      // MAX_ARCHIV: aufgehobene Partien je Person
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
@@ -376,6 +376,35 @@ function taten(l, n) {
   return (Array.isArray(l) ? l : []).slice(-40).filter(t => isObj(t) && Number.isInteger(t.id) && t.id > 0 && t.id < 1e9 && pid(t.an) && (t.von === null || pid(t.von)) && t.von !== t.an && TAT_ART.includes(t.art));
 }
 
+// ---------- Archiv ----------
+/* Beendete Partien bleiben für alle, die am Ende am Tisch saßen, zum Nachschauen liegen; der Tisch selbst verschwindet nach zwei Tagen.
+   Eintrag: { id, at, uids, meta, state }; meta dazu: sieger: Platz oder null, ende: 'sieg' oder 'niederlage' in der gemeinsamen Partie.
+   Am Tisch steht danach meta.archiv, damit nichts doppelt hineinkommt. Eine Partie, die einen Monat lang niemand anrührt, kommt mit ihrem letzten Stand hinein. */
+const ARCHIV_ID = /^[A-Z2-9]{4,6}-[a-z0-9]{6,12}$/;
+function archivieren(db, meta, state, now) {
+  const uids = [...new Set(meta.seats.filter(s => s && s.uid !== FREI && !s.ki).map(s => s.uid))];
+  if (!state || meta.archiv || !uids.length) return;
+  let g = null; try { g = JSON.parse(state.s); } catch (_) {}
+  if (!isObj(g)) return;
+  const id = `${meta.code}-${now.toString(36)}`, kopf = copy(meta); delete kopf.uhr; delete kopf.dran;
+  kopf.sieger = Number.isInteger(g.winner) && meta.seats[g.winner] ? g.winner : null;
+  if (isObj(g.sturm) && ['sieg', 'niederlage'].includes(g.sturm.ende)) kopf.ende = g.sturm.ende;
+  for (const uid of uids) { const l = db.archivVon(uid); for (const e of l.slice(MAX_ARCHIV - 1)) db.dropArchiv(e.id, uid); }
+  if (db.archivZahl() >= MAX_ARCHIV_ALLE) db.dropArchiv(db.archivAlt());
+  db.saveArchiv({ id, at: meta.at || now, uids, meta: kopf, state });
+  meta.archiv = id;
+}
+/** Das Archiv darf nie einen Zug oder das Aufräumen aufhalten. */
+function insArchiv(db, meta, state, now) { try { archivieren(db, meta, state, now); } catch (e) { console.error('Nicht archiviert:', meta.code, e); } }
+/** Löscht abgelaufene Tische und liefert ihre Codes. */
+function raeume(db, now) {
+  const weg = db.metas().filter(m => expired(m, now));
+  for (const m of weg) { if (m.status !== 'lobby') { const t = db.table(m.code); insArchiv(db, t.meta, t.state, now); } db.dropTable(m.code); }
+  return weg.map(m => m.code);
+}
+/** Mit einem Konto verschwindet auch sein Zugang zum Archiv. */
+function dropUser(db, id) { for (const e of db.archivVon(id)) db.dropArchiv(e.id, id); db.dropUser(id); }
+
 // ---------- Bestenliste ----------
 /** Trägt eine beendete Partie bei allen ein, die am Ende am Tisch sitzen. Sie zählt nur, wenn das mindestens zwei Personen sind. */
 function werten(db, meta, text, now) {
@@ -401,13 +430,14 @@ function bestenliste(db, uid, mon, len, now) {
 /** Bilanzen aus der Zeit vor den Ranglisten je Monat und Länge: Welche Partien kurz oder lang waren, steht noch an den beendeten Tischen.
     Läuft einmal, bevor diese Tische ablaufen. */
 const nachgetragen = new WeakSet();
-function nachtragen(db) {
+function nachtragen(db, now) {
   if (nachgetragen.has(db)) return;
   nachgetragen.add(db);
   for (const m of db.metas()) if (m.status === 'play' && m.dran === undefined) {      // Partien aus der Zeit, als am Tisch noch nicht stand, wer dran ist
     const t = db.table(m.code), z = t.state && amZug(t.state.s);
     db.saveTable(m.code, Object.assign(t.meta, { dran: z ? z.wer : null }), t.state);
   }
+  for (const m of db.metas()) if (m.status === 'over' && !m.archiv) { const t = db.table(m.code); insArchiv(db, t.meta, t.state, now); if (t.meta.archiv) db.saveTable(m.code, t.meta, t.state); }      // beendet, bevor es das Archiv gab
   const alte = db.ruhmAlle().filter(b => !b.teil);
   if (!alte.length) return;
   const andere = {};
@@ -427,7 +457,8 @@ function umziehen(db, b, u) {
 // ---------- Anfragen an den Server ----------
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
    db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
-         userByExtern(art, id) (nur wo der Server Google oder GitHub anbietet), ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token) (ohne token bleibt der alte), dropRuhm(id) }
+         userByExtern(art, id) (nur wo der Server Google oder GitHub anbietet), ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token) (ohne token bleibt der alte), dropRuhm(id),
+         archivVon(uid) (Einträge ohne state, neueste zuerst), archivEins(id, uid), saveArchiv(eintrag), dropArchiv(id, uid) (ohne uid für alle), archivZahl(), archivAlt() (älteste Kennung) }
    Nur das Passwort wird vorab gerechnet. route() läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
 async function handle(db, req) {
@@ -435,7 +466,7 @@ async function handle(db, req) {
   catch (e) { if (!e || !e.code) throw e; return { status: HTTP[e.code] || 400, body: Object.assign({ error: e.code, text: e.message }, e.extra) }; }
 }
 function route(db, { method, parts, body, token, now, probe, extern }) {
-  try { nachtragen(db); } catch (e) { console.error('Bestenliste nicht nachgetragen:', e); }
+  try { nachtragen(db, now); } catch (e) { console.error('Bestenliste nicht nachgetragen:', e); }
   const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
   if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
   const user = () => found || fail('anmelden', 'Bitte melde dich an.');
@@ -451,10 +482,10 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     }
     if (old) {
       if (fest(old) || now - old.seen <= NAME_IDLE || own(old).length) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
-      db.dropUser(old.id);
+      dropUser(db, old.id);
     }
     if (db.userCount() >= MAX_USERS) {
-      for (const u of db.users()) if (now - u.seen > (fest(u) ? KONTO_IDLE : NAME_IDLE) && !own(u).length) db.dropUser(u.id);
+      for (const u of db.users()) if (now - u.seen > (fest(u) ? KONTO_IDLE : NAME_IDLE) && !own(u).length) dropUser(db, u.id);
       if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade gibt es zu viele Konten.');
     }
     const u = Object.assign({ id: 'n-' + random(16, HEX), name, key, token: random(32, HEX), seen: now }, womit);
@@ -499,7 +530,7 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
       const u = user();
       if (fest(u)) return { status: 200, body: { ok: true } };      // das Konto bleibt, der Browser vergisst nur den Schlüssel
       if (own(u).length) fail('partie', 'Verlasse zuerst deine Partien, dann kannst du dich abmelden.');
-      db.dropUser(u.id);
+      dropUser(db, u.id);
       return { status: 200, body: { ok: true } };
     }
     return { status: 405, body: { error: 'methode' } };
@@ -510,6 +541,16 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     if ((mon && !R.MONAT.test(mon)) || ![0, 1, 2, 3].includes(len)) fail('eingabe', 'Diese Rangliste gibt es nicht.');
     return { status: 200, body: bestenliste(db, found && found.id, mon, len, now) };
   }
+  if (parts[0] === 'archiv') {      // archiv[/KENNUNG]: nur die eigenen beendeten Partien
+    const u = user(), id = parts[1];
+    if (!id) return method === 'GET' ? { status: 200, body: { partien: db.archivVon(u.id).map(e => ({ id: e.id, meta: e.meta })) } } : { status: 405, body: { error: 'methode' } };
+    const e = ARCHIV_ID.test(id) ? db.archivEins(id, u.id) : null;
+    if (!e) fail('weg', 'Diese Partie ist nicht mehr gespeichert.');
+    if (method === 'GET') return { status: 200, body: { meta: e.meta, state: e.state } };
+    if (method !== 'DELETE') return { status: 405, body: { error: 'methode' } };
+    db.dropArchiv(id, u.id);
+    return { status: 200, body: { ok: true } };
+  }
   if (parts[0] !== 'tables') return { status: 404, body: { error: 'unbekannt' } };
 
   const code = parts[1];
@@ -517,7 +558,7 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     if (method === 'GET') return { status: 200, body: listOf(db.metas(), now) };
     if (method !== 'POST') return { status: 405, body: { error: 'methode' } };
     const u = user();
-    for (const m of db.metas()) if (expired(m, now)) db.dropTable(m.code);
+    raeume(db, now);
     const metas = db.metas();
     assertFree(metas, u);
     if (metas.length >= MAX_TABLES) fail('viele', 'Gerade sind alle Tische belegt. Bitte versuch es später noch einmal.');
@@ -547,12 +588,14 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     pruefeUhr(t.meta, body, now);
     const p = progress(t.meta, body, now);
     if (p.meta.status === 'over') try { const r = werten(db, p.meta, body.s, now); if (r) p.meta.ruhm = r; } catch (e) { console.error('Bestenliste nicht geschrieben:', code, e); }      // der Endstand wird trotzdem gespeichert
-    db.saveTable(code, p.meta, packState(body, now));
+    const st = packState(body, now);
+    if (p.meta.status === 'over') insArchiv(db, p.meta, st, now);
+    db.saveTable(code, p.meta, st);
     return { status: 200, body: { ok: true }, table: code, list: p.news };
   }
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, LIST, MAX_PARTIEN, ownTables, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { raeume, tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, LIST, MAX_PARTIEN, ownTables, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 if (typeof module !== 'undefined') module.exports = EilandTische;

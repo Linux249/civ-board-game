@@ -8,12 +8,12 @@ const SEITEN = {
   online() { tab = 'online'; openSetup(); },
   clans() { show(head('Die Clans', 'Tippe auf ein Bild und lies, wer dort lebt und wie der Clan spielt.', 'u-krone') + gallery(), null, 'wide'); },
   ruhm() { halle.ort = net.st === 'none' ? 'geraet' : 'online'; halle.mon = null; halle.len = 0; openHalle(); },
-  regeln() { openRegeln(); }, lehre: openLehre,
+  regeln() { openRegeln(); }, lehre: openLehre, partien: openPartien,
   opt: openOptionen, konto: openKonto,
 };
 /** Merkt sich für diesen Tab, dass man in einer Partie oder an einem Tisch ist: Neu laden führt dann zurück und nicht ins Menü. */
 const DRIN = 'eiland.drin';
-function merkeOrt() { try { if (!draussen || net.code) sessionStorage.setItem(DRIN, '1'); else sessionStorage.removeItem(DRIN); } catch (_) {} }
+function merkeOrt() { try { if ((!draussen && !g.fern) || net.code) sessionStorage.setItem(DRIN, '1'); else sessionStorage.removeItem(DRIN); } catch (_) {} }
 const warDrin = () => { try { return sessionStorage.getItem(DRIN) === '1'; } catch (_) { return false; } };
 
 /** Verlässt das Spielbrett. Eine Partie an diesem Gerät steht still, bis man zurückkommt. */
@@ -31,6 +31,7 @@ function geheRein() {
 /** Öffnet eine Seite des Menüs, ohne Namen das Menü selbst. */
 function zuSeite(s) {
   if (modal === 'setup') syncSetup();
+  if (g.fern) { holeLokal(); lastSig = null; render(); }      // eine Partie aus dem Online-Archiv war nur zu Besuch
   geheRaus(); seite = SEITEN[s] ? s : '';
   if (seite) SEITEN[seite](); else hide();
   zeigeHaupt();
@@ -42,9 +43,13 @@ function insMenue() {
   if (net.code && net.live) return guard(async () => { await settle(); leaveTable(); zuSeite(''); });
   zuSeite('');
 }
-const lokal = () => !preview && !net.code && g.phase !== 'over' && !g.players.every(p => kiOf(p.id));
-function weiter() {
-  if (preview || net.code) return;
+const lokal = () => !preview && !net.code && !g.fern && g.phase !== 'over' && !g.players.every(p => kiOf(p.id));
+/** Zurück in eine Partie an diesem Gerät, ohne Kennung in die offene. Hat ein anderer Tab an ihr weitergespielt, gilt der neuere Stand. */
+function weiter(id = g.partie) {
+  if (net.code) { if (net.live) return guard(async () => { await settle(); dropTable(); holeLokal(id); weiter(); }); dropTable(); }
+  const s = partien.alle().find(p => p.id === id);
+  if (s && (preview || g.partie !== id || s.zeit > g.zeit)) holeLokal(id);
+  if (preview || g.partie !== id) return neuZeigen();
   geheRein(); lastSig = null; render(); fit(); pending();
 }
 
@@ -53,7 +58,7 @@ function mitWem(t) {
   const l = t.seats.filter(s => s && s.uid !== N.FREI && s.uid !== net.be.uid).map(s => esc(s.name) + (s.ki ? ' (KI)' : ''));
   return l.length ? `${t.sturm ? 'mit' : 'gegen'} ${l.length > 2 ? `${l[0]} und ${l.length - 1} weitere` : l.join(' und ')}` : 'gerade ohne Mitspieler';
 }
-/** Karten zum Weiterspielen: die eigenen Tische, wartende zuerst, und die Partie an diesem Gerät. Ab dem dritten Tisch führt ein Knopf zur ganzen Liste. */
+/** Karten zum Weiterspielen: die eigenen Tische, wartende zuerst, und die zuletzt gespielte an diesem Gerät. Ab dem dritten Tisch und zu den übrigen Partien hier führt je ein Knopf zur ganzen Liste. */
 function weiterHtml() {
   const karte = (act, k, titel, text, dran) => `<button class="hweiter${dran ? ' dran' : ''}" data-do="${act}" style="--c:${E.CLANS[k].color}">${clanArt(k)}<span><b>${titel}</b><small>${text}</small></span>${v('u-los')}</button>`;
   const hier = net.code && net.meta && net.meta.status !== 'over' ? net.meta : null, tische = [...(hier ? [hier] : []), ...andere()], rest = tische.splice(2);
@@ -63,7 +68,9 @@ function weiterHtml() {
     o += karte(t === hier ? 'seite:online' : 'watch:' + t.code, (s || t.seats.find(Boolean) || { clan: 'morgenflut' }).clan, lobby ? 'Zum Tisch' : da ? dranText(t) : 'Weiterspielen', lobby ? `Tisch ${t.code} wartet auf den Start` : `Tisch ${t.code}, Runde ${t.round || 1}, ${mitWem(t)}${da ? '' : '. ' + esc(dranText(t))}`, da);
   }
   if (rest.length) { const n = rest.filter(wartet).length; o += `<button class="hmehr" data-do="${net.code ? 'leave' : 'seite:online'}">${v('u-leute')}<span>${plural(rest.length, 'weitere Partie', 'weitere Partien')}${n ? `, <b>${n === 1 ? '1 wartet' : n + ' warten'} auf dich</b>` : ''}</span></button>`; }
-  if (lokal()) { const p = g.players.find(x => !kiOf(x.id)); o += karte('weiter', p.clan, g.tut ? 'Einführung fortsetzen' : 'Weiterspielen', `${g.sturm ? 'Gemeinsam' : 'An diesem Gerät'}, ${E.CLANS[p.clan].name}, Runde ${g.round}`); }
+  const [p, ...mehr] = hiesige();
+  if (p) o += karte('weiter:' + p.id, p.clan, p.tut ? 'Einführung fortsetzen' : 'Weiterspielen', `${p.sturm ? 'Gemeinsam' : 'An diesem Gerät'}, ${E.CLANS[p.clan].name}, Runde ${p.round}`);
+  if (mehr.length) o += `<button class="hmehr" data-do="seite:partien">${v('u-wuerfel')}<span>${plural(mehr.length, 'weitere Partie', 'weitere Partien')} an diesem Gerät</span></button>`;
   return o;
 }
 function onlineText() {
@@ -80,7 +87,7 @@ function zeigeHaupt() {
   const klein = (s, ic, titel) => `<button class="hk" data-do="seite:${s}"${an(s)}>${v(ic)}<span>${titel}</span></button>`;
   const html = `<h1><button data-do="seite:" aria-label="Eiland, Hauptmenü">Ei<span>l</span>and</button></h1><p class="hspruch">Eine Insel, sechs Clans und viel Nebel.</p>
 <nav aria-label="Hauptmenü">${w}${lehreTop()}${gross('solo', 'u-wuerfel', 'Neue Partie', 'Gegen die KI oder reihum an einem Gerät')}${gross('online', 'u-leute', 'Online spielen', onlineText())}
-<div class="hklein">${neu ? '' : klein('lehre', 'u-kompass', 'Einführung')}${klein('clans', 'u-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-buch', 'Regeln')}${klein('opt', 'u-regler', 'Einstellungen')}${neu ? '' : klein('konto', 'u-person', 'Konto')}</div></nav>
+<div class="hklein">${me || partien.alle().length ? klein('partien', 'u-log', 'Meine Partien') : ''}${neu ? '' : klein('lehre', 'u-kompass', 'Einführung')}${klein('clans', 'u-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-buch', 'Regeln')}${klein('opt', 'u-regler', 'Einstellungen')}${neu ? '' : klein('konto', 'u-person', 'Konto')}</div></nav>
 <button class="hich" data-do="seite:konto"${an('konto')}>${me ? `<i class="hda"></i><span>Angemeldet als <b>${esc(me.name)}</b></span>` : `<i></i><span>${net.st === 'none' ? 'Du spielst ohne Konto' : net.st === 'ready' ? 'Nicht angemeldet. <b>Anmelden</b>' : 'Verbindung wird gesucht …'}</span>`}</button>`;
   document.body.classList.toggle('mitseite', !!seite);
   $('hzurueck').lastElementChild.textContent = unter ? 'Zurück' : 'Hauptmenü';

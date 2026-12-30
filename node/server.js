@@ -8,6 +8,7 @@
      GET    /api/me                     wer bin ich, und an welchen Tischen sitze ich gerade
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
      GET    /api/ruhm[/MONAT[/LÄNGE]]   Bestenliste: { n, top, ich, monate }; MONAT: JJJJ-MM oder alle, LÄNGE: 1 bis 3
+     GET    /api/archiv[/KENNUNG]       eigene beendete Partien: { partien: [{ id, meta }] } oder eine davon: { meta, state }; DELETE nimmt sie aus dem eigenen Archiv
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n, frist, len }: Tisch eröffnen; len: Partielänge 1 bis 3; frist: Sekunden je Zug, 0 ohne Countdown
@@ -55,6 +56,11 @@ const RUHM = path.join(DATA, 'ruhm.json');
 try { for (const r of JSON.parse(fs.readFileSync(RUHM, 'utf8'))) ruhm.set(r.b.id, r); } catch (e) { if (e.code !== 'ENOENT') { console.error('ruhm.json ist nicht lesbar und wird zur Seite gelegt:', e.message); try { fs.renameSync(RUHM, RUHM + '.defekt'); } catch (_) {} } }
 const PUSH = path.join(DATA, 'push.json'), push = { geheim: {}, abos: {}, rufe: {} };      // Schlüssel, Geräte und vorgemerkte Nachrichten, siehe push.js
 try { Object.assign(push, JSON.parse(fs.readFileSync(PUSH, 'utf8'))); } catch (e) { if (e.code !== 'ENOENT') console.error('push.json ist nicht lesbar, Geräte melden sich neu an:', e.message); }
+const ARCHIV = path.join(DATA, 'archiv'), archiv = new Map();      // beendete Partien: id → { id, at, uids, meta }; der Spielstand bleibt in der Datei
+fs.mkdirSync(ARCHIV, { recursive: true });
+const archivDatei = id => path.join(ARCHIV, id + '.json'), liesArchiv = id => JSON.parse(fs.readFileSync(archivDatei(id), 'utf8'));
+function schreibArchiv(e) { fs.writeFileSync(archivDatei(e.id) + '.tmp', JSON.stringify(e)); fs.renameSync(archivDatei(e.id) + '.tmp', archivDatei(e.id)); archiv.set(e.id, { id: e.id, at: e.at, uids: e.uids, meta: e.meta }); }
+for (const f of fs.readdirSync(ARCHIV)) if (f.endsWith('.json')) try { const { id, at, uids, meta } = liesArchiv(f.slice(0, -5)); if (id === f.slice(0, -5) && Array.isArray(uids) && meta) archiv.set(id, { id, at, uids, meta }); } catch (e) { console.error('Archiv nicht lesbar:', f, e.message); }
 function flush() {
   if (pushDirty) try { fs.writeFileSync(PUSH + '.tmp', JSON.stringify(push), { mode: 0o600 }); fs.renameSync(PUSH + '.tmp', PUSH); pushDirty = false; } catch (e) { console.error('Speichern fehlgeschlagen: push.json', e.message); }
   if (ruhmDirty) try { fs.writeFileSync(RUHM + '.tmp', JSON.stringify([...ruhm.values()]), { mode: 0o600 }); fs.renameSync(RUHM + '.tmp', RUHM); ruhmDirty = false; } catch (e) { console.error('Speichern fehlgeschlagen: ruhm.json', e.message); }
@@ -72,7 +78,7 @@ function flush() {
 setInterval(flush, 1500).unref();
 function prune() {
   const now = Date.now();
-  for (const [code, t] of tables) if (Tische.expired(t.meta, now)) { tables.delete(code); dirty.add(code); notify(code); }
+  for (const code of Tische.raeume(db, now)) notify(code);
   notify('*');
 }
 setInterval(prune, 6 * 3600e3).unref();
@@ -93,6 +99,17 @@ const db = {
   ruhmAlle: () => [...ruhm.values()].map(r => r.b),
   saveRuhm(b, token) { ruhm.set(b.id, { b, token: token === undefined && ruhm.has(b.id) ? ruhm.get(b.id).token : token }); ruhmDirty = true; },
   dropRuhm(id) { if (ruhm.delete(id)) ruhmDirty = true; },
+  archivVon: uid => [...archiv.values()].filter(e => e.uids.includes(uid)).sort((a, b) => b.at - a.at),
+  archivEins(id, uid) { const e = archiv.get(id); return e && e.uids.includes(uid) ? liesArchiv(id) : null; },
+  saveArchiv: schreibArchiv,
+  dropArchiv(id, uid) {
+    const e = archiv.get(id); if (!e) return;
+    const uids = uid ? e.uids.filter(u => u !== uid) : [];
+    if (uids.length) return schreibArchiv(Object.assign(liesArchiv(id), { uids }));
+    archiv.delete(id); fs.rmSync(archivDatei(id), { force: true });
+  },
+  archivZahl: () => archiv.size,
+  archivAlt: () => [...archiv.values()].reduce((a, b) => (b.at < a.at ? b : a)).id,
   geheim: k => push.geheim[k] || null, setzeGeheim(k, v) { push.geheim[k] = v; pushDirty = true; },
   abos: uid => Object.values(push.abos).filter(a => a.uid === uid), saveAbo(a) { push.abos[a.endpoint] = a; pushDirty = true; }, dropAbo(e) { delete push.abos[e]; pushDirty = true; },
   ruf: code => push.rufe[code] || null, rufe: () => Object.values(push.rufe), saveRuf(r) { push.rufe[r.code] = r; pushDirty = true; }, dropRuf(code) { delete push.rufe[code]; pushDirty = true; },

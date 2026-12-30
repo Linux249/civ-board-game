@@ -1,7 +1,7 @@
 /* Eiland – Oberfläche: Karte, Fokusleiste, Dialoge. Spielregeln stehen in der Engine. */
 (() => {
 'use strict';
-const E = Eiland, SAVE = 'eiland.save.v1';
+const E = Eiland;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = 36, W = Math.sqrt(3) * S;
@@ -35,7 +35,7 @@ const kiOf = pid => { const s = net.code ? seatOf(pid) : g && g.players[pid]; re
 /** Gehört dieser Platz zu diesem Gerät? An einem Gerät gehören alle Menschen dazu. */
 const isMine = pid => (net.code ? !!(net.be && seatOf(pid) && seatOf(pid).uid === net.be.uid) : !kiOf(pid));
 /** Darf dieses Gerät gerade handeln? */
-const mine = () => (!net.code || net.live) && isMine(E.actor(g)) && !abgelaufen();
+const mine = () => (!net.code || net.live) && !g.fern && isMine(E.actor(g)) && !abgelaufen();
 /** Wessen Fokusleiste unten liegt: wer am Zug ist, sonst der eigene Platz. */
 function viewPid() {
   if (preview) return 0;
@@ -243,7 +243,7 @@ function flachBewegen(taten, vorherBild) {
   EilandBewegt.flach(taten, { ebene: $('fx'), ort, farbe: col, ecken: P_FULL, alt: k => vorherBild.get(k), resVon, flug: flachFlug });
 }
 let lastSpiel = '';
-const spielId = () => (film ? 'film' : (net.code || 'hier') + Object.keys(g.hex).length);
+const spielId = () => (film ? 'film' : (net.code || g.partie || 'hier') + Object.keys(g.hex).length);
 /** Der Rohstoff hüpft vom Feld zum Vorrat oder Wappen. */
 function flachFlug(was, k, pid) {
   const el = flugzielEl(pid, was); if (film || brett || !el || !g.hex[k]) return;
@@ -1057,16 +1057,16 @@ function openLehre() {
 }
 function lehre(arg) {
   const [a, kurs = 'basis'] = arg.split('.');
-  if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
-    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + `<div class="btns"><button class="btn pri big" data-do="lehre:los.${kurs}">${icon('u-los')}Einführung starten</button><button class="btn big" data-do="weiter">${icon('u-zurueck')}Laufende Partie weiterspielen</button></div>`); unter = true; document.body.classList.add('mitseite'); return;
+  if (a === 'start' && draussen && verlustText()) {      // nur wenn der Browser nichts speichert
+    show(head('Einführung starten?', verlustText(), 'u-los') + `<div class="btns"><button class="btn pri big" data-do="lehre:los.${kurs}">${icon('u-los')}Einführung starten</button><button class="btn big" data-do="weiter">${icon('u-zurueck')}Laufende Partie weiterspielen</button></div>`); unter = true; document.body.classList.add('mitseite'); return;
   }
   if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.KURSE[kurs].game, EilandLehre.LEVELS, EilandLehre.start(kurs)); return; }
   if (!g.tut) return;
   if (a === 'weiter' || a === 'zurueck') EilandLehre.weiter(g, a === 'weiter' ? 1 : -1);
   else {
     if (a !== 'aus') store.set(EilandLehre.kursVon(g).fertig, 'fertig');
-    if (a === 'neuland') return lehre('los.neuland');
     delete g.tut; undo = null;
+    if (a === 'neuland') { save(); return lehre('los.neuland'); }
     if (a === 'aus') toast('Du spielst ohne Begleiter weiter.');
   }
   save(); render();
@@ -1076,11 +1076,8 @@ function lehre(arg) {
 // ---------- Ablauf ----------
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
 function save() {
-  if (preview || net.code) return;       // Online-Partien liegen am Tisch, nicht im Browser
-  try { if (g.phase === 'over') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(g)); } catch (_) {}
-}
-function load() {
-  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o && (o.v === 1 || o.v === 2) && o.hex && o.players ? o : null; } catch (_) { return null; }
+  if (preview || net.code || g.fern) return;       // Online-Partien liegen am Tisch, nicht im Browser
+  partien.sichere(g);
 }
 function run(a) {
   if (preview) return;
@@ -1154,12 +1151,12 @@ function betrachter() {
   const l = g.players.map(p => p.id).filter(isMine);
   return net.code || l.length < 2 ? l : l.filter(p => p === E.actor(g));
 }
-/** Online liegt je Partie ein Eintrag in einer Liste, der zuletzt gebrauchte vorn. */
+/** Je Partie liegt ein Eintrag in einer Liste, der zuletzt gebrauchte vorn. */
 const MERKEN = 20;
 function alleGelesen() { let l = null; try { l = JSON.parse(store.get(tatenKey())); } catch (_) {} return (Array.isArray(l) ? l : [l]).filter(o => o && Array.isArray(o.ids)); }
 /** Gelesenes: { spiel, ids }. Ohne Eintrag gilt alles vor der letzten Runde als bekannt, etwa für jemanden, der einen Platz übernimmt. */
 function gelesen() {
-  const spiel = net.code ? `${net.code}.${net.be.uid}` : 'hier', o = alleGelesen().find(x => x.spiel === spiel);
+  const spiel = net.code ? `${net.code}.${net.be.uid}` : g.partie, o = alleGelesen().find(x => x.spiel === spiel);
   return o || { spiel, ids: (g.taten || []).filter(t => t.r < g.round - 1).map(t => t.id) };
 }
 const neueTaten = () => { const alle = g.taten || []; if (!alle.length) return []; const b = betrachter(), ids = gelesen().ids; return alle.filter(t => b.includes(t.an) && !ids.includes(t.id)); };
@@ -1167,7 +1164,7 @@ function merkeTaten(l) {
   if (!l.length) return;
   const o = gelesen(), da = (g.taten || []).map(t => t.id);
   const neu = { spiel: o.spiel, ids: [...new Set([...o.ids, ...l.map(t => t.id)])].filter(i => da.includes(i)) };
-  store.set(tatenKey(), JSON.stringify(net.code ? [neu, ...alleGelesen().filter(x => x.spiel !== o.spiel)].slice(0, MERKEN) : neu));
+  store.set(tatenKey(), JSON.stringify([neu, ...alleGelesen().filter(x => x.spiel !== o.spiel)].slice(0, MERKEN)));
 }
 const tatVon = t => (t.von == null ? null : g.players[t.von].name);
 /** Was die Tat gekostet hat, als ganze Sätze. */
@@ -1201,7 +1198,7 @@ function kiRang() {
 /** Plant den nächsten Schritt eines KI-Gegners, in einem Tempo, bei dem man zusehen kann. */
 function kiSoon() {
   clearTimeout(kiTimer);
-  if (preview || draussen || g.phase === 'over' || !kiStufe(E.actor(g))) return;
+  if (preview || draussen || g.fern || g.phase === 'over' || !kiStufe(E.actor(g))) return;
   const rang = kiRang(); if (rang < 0) return;
   kiWait = 0;
   kiTimer = setTimeout(kiStep, (g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220) + rang * 3000);
@@ -1501,6 +1498,7 @@ function filmAus() {
   render(); if (!(brett ? brett.nutzer : view.user)) fit();
 }
 const filmKnopf = () => (g.phase === 'over' && EilandFilm.lohnt(g) ? `<button class="btn big" data-do="film">${v('u-los')}Zeitraffer ansehen</button>` : '');
+const archivKnopf = () => (net.code ? '' : `<button class="btn big" data-do="seite:partien">${v('u-log')}Meine Partien</button>`);
 
 // ---------- Statistik ----------
 const METRICS = { felder: ['Felder', 'feld'], staedte: ['Städte', 'stadt'], wissen: ['Wissen', 'wissen'], wunder: ['Weltwunder', 'wunder'], sieg: ['Siegkarten', 'sieg'] };
@@ -1569,7 +1567,7 @@ function openStormOver() {
   const S = g.sturm, sieg = S.ende === 'sieg', why = sieg ? `Nach ${plural(g.round, 'Runde', 'Runden')} sind ${E.razed(g)} Lager zerstört.` : S.not >= S.max ? `Die Verwüstung hat ${S.max} erreicht. ${E.razed(g)} von ${S.ziel} Lagern waren zerstört.` : `Die Frist ist um. ${E.razed(g)} von ${S.ziel} Lagern waren zerstört.`;
   const val = (ic, n, l) => `<span title="${l}">${v(ic, l)} ${n}</span>`;
   const rows = g.players.slice().sort((a, b) => S.von[b.id] - S.von[a.id] || b.kills - a.kills).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700">${val('p-camp', S.von[p.id], 'Lager zerstört')}${val('p-barb', p.kills, 'Plünderer vertrieben')}${val('stadt', E.cityKeys(g, p.id).length, 'Städte')}${val('feld', E.friendlyKeys(g, p.id).length, 'Felder')}</span></div>`).join('');
-  show(`<div class="evhead${sieg ? '' : ' bad'}">${icon(sieg ? 'v-krone' : 'p-barb')}<div style="flex:1"><h2>${sieg ? 'Gemeinsam gewonnen' : 'Gemeinsam verloren'}</h2><p>${why}</p></div></div><div class="stack">${rows}</div>${awards()}<p class="note">Gemeinsame Partien zählen nicht für die Bestenliste.</p><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
+  show(`<div class="evhead${sieg ? '' : ' bad'}">${icon(sieg ? 'v-krone' : 'p-barb')}<div style="flex:1"><h2>${sieg ? 'Gemeinsam gewonnen' : 'Gemeinsam verloren'}</h2><p>${why}</p></div></div><div class="stack">${rows}</div>${awards()}<p class="note">Gemeinsame Partien zählen nicht für die Bestenliste.</p><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}${archivKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
 }
 /** Ziel, Gefahr und Frist der gemeinsamen Partie als Balken. */
 function stormBars() {
@@ -1587,7 +1585,7 @@ function openOver() {
   if (g.sturm) return openStormOver();
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}${archivKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders2: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', rich2: 'bezirk' };
 /** Spielstand: Rangliste, nächste Ereignisse und Wege zu den Einzelheiten. */
@@ -1720,7 +1718,7 @@ function openSolo() {
 ${block('clans', `<h3>Wie viele spielen?</h3>${countSeg()}<h3>Wer tritt an?</h3><div class="stack">${rows}</div>`)}
 ${block('insel', formHtml() + zielHtml())}
 ${block('regeln', `<h3>Wie lang soll es dauern?</h3>${lenSeg()}<h3>Was gehört dazu?</h3><div class="stack">${xToggle()}${sageToggle()}</div>`)}
-<div class="los"><span><small id="kurz">${kurz()}</small>${lokal() ? `<small class="warn">Ersetzt deine laufende Partie aus Runde ${g.round}.</small>` : ''}</span><button class="btn pri big" data-do="start">${icon('u-los')}Insel besiedeln</button></div>`, 'setup');
+<div class="los"><span><small id="kurz">${kurz()}</small>${verlustText() ? `<small class="warn">${verlustText()}</small>` : ''}</span><button class="btn pri big" data-do="start">${icon('u-los')}Insel besiedeln</button></div>`, 'setup');
 }
 
 // ---------- Online: Tische ----------
@@ -1912,12 +1910,16 @@ function dropTable() {
   Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0, ki: 0, warte: 0, wartend: null });
   tabStore.set('eiland.table', null);
 }
-/** Holt die Partie an diesem Gerät zurück, sonst die Insel für das Menü. */
-function holeLokal() {
-  const s = load();
-  undo = null;
-  if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = E.actor(g); gemerkt(); }
-  else { g = previewGame(); preview = true; }
+/** Macht einen gespeicherten Stand zur offenen Partie. Was darin schon geschehen ist, gilt als gesehen; nur das Ergebnis erscheint wieder. */
+function zeigeStand(s) {
+  g = s; preview = false; undo = null;
+  seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };
+  lastActor = E.actor(g); gemerkt();
+}
+/** Holt eine Partie an diesem Gerät zurück, ohne Kennung die letzte laufende, sonst die Insel für das Menü. */
+function holeLokal(id) {
+  const s = partien.hole(id);
+  if (s) zeigeStand(s); else { g = previewGame(); preview = true; undo = null; }
 }
 /** Zurück vom Tisch in die Spieleliste. */
 function leaveTable(msg) {
@@ -1994,11 +1996,11 @@ async function flush() {
   if (net.dirty && net.code === code) net.timer = setTimeout(flush, net.fails ? Math.min(8000, 700 * net.fails) : 40);
 }
 /** Eine laufende Partie, die ich beenden darf: die an diesem Gerät oder die an meinem Tisch, nicht beim Zuschauen. */
-const abbrechbar = () => !preview && g.phase !== 'over' && (net.code ? net.live && seatedHere() : true);
+const abbrechbar = () => !preview && !g.fern && g.phase !== 'over' && (net.code ? net.live && seatedHere() : true);
 /** Löscht die Partie an diesem Gerät und zeigt das Hauptmenü wie ohne Partie. */
 function partieWeg() {
   if (!abbrechbar()) return;
-  store.set(SAVE, null); holeLokal(); zuSeite(''); lastSig = null; render(); fit(); demo();
+  partien.weg(g.partie); holeLokal(); zuSeite(''); lastSig = null; render(); fit(); demo();
   toast('Du hast die Partie abgebrochen.');
 }
 const tableOps = {
@@ -2104,6 +2106,7 @@ async function settle() {
 /*HALLE*/
 /*MELDUNGEN*/
 /*MELDEN*/
+/*PARTIEN*/
 /*MENUE*/
 function startGame() {
   syncSetup();
@@ -2119,8 +2122,9 @@ function beginGame(cfg, kis, tut) {
   g.players.forEach((p, i) => { p.ki = kis[i]; });
   if (tut) { g.tut = tut; EilandLehre.richte(g); }
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
-  store.set(tatenKey(), JSON.stringify({ spiel: 'hier', ids: [] }));
-  gemerkt(); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
+  gemerkt(); lastSig = null; dealt = null; hide(); save();
+  store.set(tatenKey(), JSON.stringify([{ spiel: g.partie, ids: [] }, ...alleGelesen()].slice(0, MERKEN)));
+  render(); fit(); pending();
   if (g.sturm && $('sheet').hidden) openStorm();
 }
 
@@ -2146,7 +2150,7 @@ const DO = {
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
   attack() { hide(); run({ t: 'hex', k: spot }); },
   undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; upSeen = ''; upZug.k = ''; gemerkt(true); commit(); render(); toast('Zug zurückgenommen.'); },
-  seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter,
+  seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter, loesche, ansehen,
   teil(n) { teil = TEILE[n] ? n : 'clans'; gedrueckt('teil', teil); document.querySelectorAll('#panel [data-teil]').forEach(x => { x.hidden = x.dataset.teil !== teil; }); $('panel').scrollTop = 0; },
   neuOffen() { syncSetup(); neuOffen = !neuOffen; $('newbox').innerHTML = newTableHtml(); },
   spiele(k) { teil = 'clans'; tab = 'local'; chooseClan(0, k); $('panel').scrollTop = 0; toast(`Du spielst ${E.CLANS[k].name}.`); },
@@ -2211,14 +2215,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 
 // ---------- Start ----------
 function start(data) {
   const ruf = (data && data.table) || melden.ausAdresse(), drin = warDrin();      // ruf: eine Nachricht führt direkt an den Tisch
+  partien.umzug();
   store.set('eiland.table', null);      // lag früher für alle Tabs gemeinsam im Browser
   if (!drin && !ruf) tabStore.set('eiland.table', null);
   const code = ruf || tabStore.get('eiland.table');
-  const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : load());
+  const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : partien.hole(null, drin));
   if (s) {
-    g = s; preview = false;
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };
-    lastActor = E.actor(g); gemerkt();
+    zeigeStand(s);
     if (drin || (data && data.g)) { merkeOrt(); render(); fit(); pending(); }
     else { render(); zuSeite(''); }
   } else {
