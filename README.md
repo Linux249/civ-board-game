@@ -74,6 +74,9 @@ Mehr zu den einzelnen Teilen steht unter [Aufbau](#aufbau) und [Weiterentwickeln
 - **Inselformen und gemeinsame Partie**: `newGame({ form, sturm })`. Die Formen stehen in `FORMEN` in der Engine, ihre Wasserfelder rechnet `sounds()`;
   neue Formen auch in `FORMEN` in `tische.js` eintragen. Mit `sturm: true` spielen alle gegen die Plünderer: Stand und Ziel liegen in `g.sturm`, `g.winner` bleibt leer
   (`Eiland.won(g, platz)` fragt nach dem Sieg), und die Partie zählt nicht für die Bestenliste. Solche Spielstände tragen `v: 2`.
+- **Szenarien** (`szene` in `newGame`, Liste `SZENEN` in der Engine und in `tische.js`): `vulkan` hält den nächsten Ausbruch in `g.vulkan`, Lava und Asche stehen als `lava`
+  und `asche` am Feld. `krone` hält die Bruchstücke in `g.krone` und verlangt Neuland, weil sie im Nebel liegen; Siegkarten zählen dort nicht. Beide werten wie eine
+  normale Partie, ihre Spielstände tragen `v: 3`. Auswahl, Stand und Texte liegen in `szenarien.js`, das in `ui.js` eingesetzt wird.
 - **Tischregeln** (`quellen/src/tische.js`): Konten, Plätze, bis zu zehn Partien gleichzeitig pro Person (`MAX_PARTIEN`). Dieselbe Datei läuft auf
   beiden Servern und in der Seite; `build.py` kopiert sie nach `node/` und `cloudflare/src/`.
 - **Bestenliste und Erfolge** (`quellen/src/erfolge.js`): liest aus dem Endstand, was eine Partie jedem gebracht hat. `build.py` setzt die

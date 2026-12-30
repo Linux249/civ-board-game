@@ -32,6 +32,10 @@ const GLOSS = {
   ev_markt: ['marker', 'Markttag', 'Ereignis am Rundenende: Jeder Clan bekommt 1 Handelsmarker, dazu weitere durch erschlossene Städte, Handelsabkommen und Bezirke.', 'runde.markt'],
   ev_rueck: ['p-camp', 'Plünderer kehren zurück', 'Ereignis am Rundenende: Vertriebene Plünderer tauchen in ihren Lagern wieder auf.', 'runde.rueck'],
   ev_regierung: ['krone', 'Regierungswechsel', 'Ereignis am Rundenende: Jeder Clan darf eine Regierungsform ausrufen. Ihre Karte wirkt dann einen Platz stärker.', 'neuland.regierung'],
+  vulkan: ['v-vulkan', 'Vulkan', 'Bricht alle 3 Runden aus. Welche Felder er trifft, glüht eine Runde vorher. Gibt es nur in „Der Vulkan erwacht“.', 'arten.vulkan'],
+  lava: ['v-lava', 'Lava', 'Vernichtet Marker und Bezirk auf einem Feld und sperrt es bis zum nächsten Ausbruch. Städte trifft sie nie.', 'arten.vulkan'],
+  asche: ['v-asche', 'Fruchtbare Asche', `Bleibt zurück, wenn Lava erkaltet. Wer das Feld als Erster nimmt, bekommt ${E.ASCHE} Handelsmarker.`, 'arten.vulkan'],
+  bruch: ['v-bruch', 'Bruchstück', 'Teil der versunkenen Krone. Eine Armee oder ein Händler trägt es in die eigene Hauptstadt. Wer genug davon hat, gewinnt.', 'arten.krone'],
   rohstoff: ['r-bernstein', 'Rohstoff', 'Zählt +2 Produktion für ein passendes Weltwunder.', 'insel.rohstoffe'],
   ...Object.fromEntries(Object.entries(E.RES).map(([r, R]) => [r, ['r-' + r, R.name, `Rohstoff. Zählt +2 Produktion für Weltwunder der Art ${tn(R.cat)}.`, 'insel.rohstoffe']])),
   kultur: ['i-kultur', 'Kultur', 'Fokuskarte. Legt Marker auf freie Felder und vergrößert so dein Gebiet.', 'karten.kultur'],
@@ -46,7 +50,7 @@ const glossIcon = id => { const s = GLOSS[id][0]; return s[0] === 't' && s[1] ==
 // Reihenfolge zählt: Das Längere steht vor dem, was darin steckt.
 const KW = [['marker', 'Handelsmarkern?'], ['abkommen', 'Handelsabkommens?'], ['wunder', 'Weltwundern?s?'], ['nat', 'Naturwundern?s?'], ['scheibe', 'Wissensscheibe'], ['buendnis', 'Bündniskarten?'], ['ort', 'Freie[rn]? Orte?n?s?'],
   ['ev_markt', 'Markttage?n?s?'], ['ev_regierung', 'Regierungswechsels?'], ['regierung', 'Regierungsform(?:en)?'], ['barb', 'Plünderern?'], ['kampf', 'Kampfwerte?s?'], ['schutz', 'Schutz'], ['wuerfel', 'Würfeln?'], ['prod', 'Produktion'],
-  ['armee', 'Armeen?'], ['haendler', 'Händlern?s?'], ['bezirk', 'Bezirk(?:en|es|e|s)?'], ['festung', 'Festung(?:en)?'], ['fest', '[Bb]efestig(?:en|ter?|t|ung|ungen)'], ['nebel', 'Nebels?'], ['rohstoff', 'Rohstoffe?n?s?'],
+  ['armee', 'Armeen?'], ['haendler', 'Händlern?s?'], ['bezirk', 'Bezirk(?:en|es|e|s)?'], ['festung', 'Festung(?:en)?'], ['fest', '[Bb]efestig(?:en|ter?|t|ung|ungen)'], ['nebel', 'Nebels?'], ['vulkan', 'Vulkans?'], ['asche', '(?:[Ff]ruchtbare[rn]? )?Asche'], ['lava', 'Lava'], ['bruch', 'Bruchstück(?:en?|s)?'], ['rohstoff', 'Rohstoffe?n?s?'],
   ['erschl', '[Ee]rschlossene[nr]? (?:Stadt|Städten?)'], ['haupt', 'Hauptst(?:adt|ädten?)'], ['stadt', 'Stadt|Städten?'], ['siedel', 'Markern?s?'], ['sieg', 'Siegkarten?'], ['stufe', 'Stufe (?:IV|III|II|I)'],
   ...Object.keys(E.RES).map(r => [r, E.RES[r].name]), ['kultur', 'Kultur'], ['wissen', 'Wissen'], ['handel', '(?<!(?:[Dd]em|[Dd]er|[Dd]en) )Handel'], ['bau', 'Hand\u00AD?werk'], ['wehr', 'Wehr'], ['land', 'Land\u00AD?bau'],
   ['t_weide', 'Weide'], ['t_wald', 'Wald'], ['t_huegel', 'Hügel'], ['t_berg', 'Gebirge']];
@@ -57,7 +61,7 @@ for (const [k, d] of Object.entries(GLOSS)) { const h = '#' + (/^[a-z]+-/.test(d
 for (const n of [1, 3, 4]) SYMBOL_GL['#lv-' + n] = 'stufe';
 const symbolVon = s => { const u = s.querySelector('use'), h = u && u.getAttribute('href') || ''; return SYMBOL_GL[h] || (/^#t-/.test(h) && GLOSS['t_' + h.slice(3)] ? 't_' + h.slice(3) : ''); };
 // Hier bleibt der Text, wie er ist: Knöpfe, Eingaben, Namen, Überschriften mit eigenem Bild und erzählte Geschichten
-const KW_NIE = 'button,select,textarea,input,.rb h3,label.fld,nav,svg,h2,q,.kw,.fc,.pg,.snm,.pn,.tag,.stext,.szuvor,.schap,.clore>div>p:not(.cbonus),.who,.rib,.mit';
+const KW_NIE = 'button,select,textarea,input,.rb h3,label.fld,nav,svg,h2,q,#kurz,.kw,.fc,.pg,.snm,.pn,.tag,.stext,.szuvor,.schap,.clore>div>p:not(.cbonus),.who,.rib,.mit';
 const KW_OHNE = '.rtab,.rev,.legend,.rechn,.rplatz,.dgd';      // Tabellen und Bildreihen, in denen das Symbol schon steht
 const KW_ENG = '.log,.pc,.mw small,.rtab,.num,#tip,#toast', KW_ZAHL = /^(?:marker|prod|kampf|schutz|bernstein|perlen|salz|eisen)$/;      // hier reicht hinter einer Zahl das Symbol
 const KW_TEIL = 'tr,li,p,h3,h4,label,.an,.gn,.fr,.mw,.num,.ef1,.fx,small,div';

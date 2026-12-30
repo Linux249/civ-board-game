@@ -4,7 +4,8 @@
    g.x === true schaltet die Erweiterung ein: sechste Fokuskarte (Landbau), Armeen,
    Erkundung, Festungen, Bezirke, Regierungsformen, 4-von-5-Sieg.
    g.form nennt die Inselform (fehlt bei der gewohnten Insel), g.sturm steht nur in Partien „Gemeinsam gegen die Plünderer“.
-   Solche Partien tragen v: 2, damit eine ältere, noch offene Seite sie nicht nach den alten Regeln weiterspielt. */
+   Solche Partien tragen v: 2, damit eine ältere, noch offene Seite sie nicht nach den alten Regeln weiterspielt.
+   Die Szenarien „Die versunkene Krone“ (g.krone) und „Der Vulkan erwacht“ (g.vulkan) tragen aus demselben Grund v: 3. */
 const Eiland = (() => {
 'use strict';
 
@@ -203,6 +204,8 @@ function armiesAt(g, k) {
   for (const p of g.players) (p.arm || []).forEach((a, i) => { if (a === k) out.push({ pid: p.id, i }); });
   return out;
 }
+/** Felder, die niemand betreten oder besetzen kann: der Vulkan selbst und frische Lava. */
+const blocked = (g, k) => !!g.vulkan && (g.vulkan.k === k || !!g.hex[k].lava);
 const rivalArmy = (g, pid, k) => (g.sturm ? null : armiesAt(g, k).find(a => a.pid !== pid) || null);      // gemeinsam gibt es keine Rivalen
 
 function mods(g, pid) {
@@ -245,7 +248,7 @@ function isMature(g, k) {
   if (!h.city) return false;
   for (const n of neighbors(g, k)) {
     const x = g.hex[n];
-    if (x.t === 'wasser' || x.town != null || x.city || x.fog || x.fort) continue;
+    if (x.t === 'wasser' || x.town != null || x.city || x.fog || x.fort || blocked(g, n)) continue;
     if (x.owner !== h.city.o) return false;
   }
   return true;
@@ -268,6 +271,12 @@ const FORMEN = {
   lagune: { name: 'Ringinsel', text: 'In der Mitte liegt eine Lagune. Jeder Weg führt außen herum, die Nachbarn sind nah.' },
   fjorde: { name: 'Fjorde', text: 'Tiefe Fjorde trennen die Clans. Über Land treffen sich alle nur in der Mitte.' },
 };
+/** Szenarien, die Ziel oder Insel verändern. Welches gespielt wird, zeigt g.krone oder g.vulkan; „Gemeinsam“ steht in g.sturm. */
+const SZENEN = {
+  krone: { name: 'Die versunkene Krone', x: true },      // x: braucht Neuland, denn ohne Nebel und Armeen gibt es nichts zu finden und zu rauben
+  vulkan: { name: 'Der Vulkan erwacht' },
+};
+const szeneOf = g => (g.krone ? 'krone' : g.vulkan ? 'vulkan' : null);
 /** Wasserfelder, die eine Inselform ausmachen. Ein Sund verläuft auf der Mittellinie zwischen zwei Punkten und ist nirgends unterbrochen:
     Nachbarfelder sind 1 voneinander entfernt, also kann keines auf jeder Seite weiter als 0,5 von der Linie weg liegen. */
 function sounds(g, form, n, R, caps, corner, mid) {
@@ -309,6 +318,7 @@ function genMap(g, n) {
     }
     const sund = form === 'insel' ? new Set() : sounds(g, form, n, R, caps, corner, mid);
     for (const k of sund) hex[k].t = 'wasser';
+    if (g.vulkan) hex[g.vulkan.k].t = 'berg';
     if (x) for (const rad of [R + 1, R + 2]) { const rg = ring(rad); rg.forEach((k, i) => { hex[k].reg = Math.floor(i * FOG_REGIONS / rg.length); }); }
     caps.forEach((k, i) => {
       for (const y of keys) if (dist(y, k) <= 2 && hex[y].t === 'wasser' && !sund.has(y)) hex[y].t = land();
@@ -316,7 +326,7 @@ function genMap(g, n) {
       const rg = shuffle(g, ['weide', 'weide', 'weide', 'feld', 'feld', 'wald']);
       neighbors(g, k).forEach((nk, j) => { hex[nk].t = rg[j]; });
     });
-    const free = k => hex[k].t !== 'wasser' && !hex[k].city && hex[k].town == null && hex[k].nat == null && hex[k].spawn == null && !hex[k].res && !hex[k].fort;
+    const free = k => hex[k].t !== 'wasser' && !hex[k].city && hex[k].town == null && hex[k].nat == null && hex[k].spawn == null && !hex[k].res && !hex[k].fort && !blocked(g, k);
     const far = (k, list, min) => list.every(o => dist(k, o) >= min);
     const pick = (count, ok) => {
       const out = [];
@@ -365,12 +375,12 @@ function genMap(g, n) {
     // Alles Wichtige muss über Land erreichbar sein (Festungen auch durch das Neuland).
     const flood = fogToo => {
       const seen = new Set([caps[0]]), stack = [caps[0]];
-      while (stack.length) for (const y of neighbors(g, stack.pop())) if ((hex[y].t !== 'wasser' || boats(g)) && (fogToo || !hex[y].fog) && !seen.has(y)) { seen.add(y); stack.push(y); }
+      while (stack.length) for (const y of neighbors(g, stack.pop())) if ((hex[y].t !== 'wasser' || boats(g)) && !blocked(g, y) && (fogToo || !hex[y].fog) && !seen.has(y)) { seen.add(y); stack.push(y); }
       return seen;
     };
     const seen = flood(false);
     if (![...caps, ...townKs, ...natKs.filter(k => !hex[k].fog), ...spawnKs.filter(k => !hex[k].fog)].every(k => seen.has(k))) continue;
-    if (x) { const all = flood(true); if (!fortKs.every(k => all.has(k))) continue; }
+    if (x) { const all = flood(true); if (!fortKs.every(k => all.has(k))) continue; if (g.krone && !hideCrown(g, all, far)) continue; }
     return;
   }
   throw new Error('Kartenaufbau fehlgeschlagen');
@@ -378,6 +388,8 @@ function genMap(g, n) {
 
 function newGame(cfg) {
   const n = cfg.players.length, x = !!cfg.x;
+  if (cfg.szene && (!SZENEN[cfg.szene] || cfg.sturm)) throw new Error('Unbekanntes Szenario');
+  if (cfg.szene && SZENEN[cfg.szene].x && !x) throw new Error('Dieses Szenario braucht Neuland');
   if (n < 2 || n > (x ? 5 : 4)) throw new Error(x ? '2 bis 5 Spieler' : '2 bis 4 Spieler');
   const types = x ? X_TYPES : TYPES;
   const g = {
@@ -389,6 +401,8 @@ function newGame(cfg) {
   g.len = LENGTHS[cfg.len] ? cfg.len : 2;      // Partielänge: bestimmt nur, wie schwer die Siegziele sind
   if (cfg.form && cfg.form !== 'insel') { if (!FORMEN[cfg.form]) throw new Error('Unbekannte Inselform'); g.form = cfg.form; g.v = 2; }
   if (cfg.sturm) { g.sturm = sturmPlan(n, x, g.len, g.form); g.v = 2; }
+  if (cfg.szene === 'krone') { g.krone = { ziel: 1 + g.len, teile: [] }; g.v = 3; }
+  if (cfg.szene === 'vulkan') { g.vulkan = { k: '0,0', ziele: [], n: 0 }; g.v = 3; }
   if (cfg.sagen) { g.sagen = true; g.sageLog = null; }      // Clan-Geschichten nur auf Wunsch; ohne sie ändert sich kein Würfelwurf
   cfg.players.forEach((pc, i) => {
     const c = CLANS[pc.clan];
@@ -411,9 +425,113 @@ function newGame(cfg) {
     const fort = VICTORY.findIndex(v => v.keep), rest = shuffle(g, VICTORY.map((_, i) => i).filter(i => i !== fort));
     g.victory = shuffle(g, [fort, ...rest.slice(0, 4)]);
   } else g.victory = shuffle(g, baseIdx).slice(0, 3);
-  log(g, null, g.sturm ? 'Die Clans verbünden sich gegen die Plünderer.' : 'Die Besiedlung der Insel beginnt.');
+  log(g, null, g.sturm ? 'Die Clans verbünden sich gegen die Plünderer.' : g.krone ? 'Die Clans suchen die Bruchstücke der versunkenen Krone.' : g.vulkan ? 'Die Clans besiedeln eine Insel mit einem Vulkan.' : 'Die Besiedlung der Insel beginnt.');
   return g;
 }
+
+// ---------- Die versunkene Krone ----------
+/* g.krone: { ziel: so viele Bruchstücke braucht ein Clan zu Hause, teile: [{ k: Feld, tr: null | [Clan, 'arm' | 'car', Nummer], heim: null | Clan }] }
+   Die Bruchstücke liegen im Nebel. Wer mit einer Armee oder einem Händler ohne Last auf dem Feld steht, hebt eines auf; in der eigenen Hauptstadt ist es zu Hause.
+   Es gibt mindestens so viele, dass ein Clan das Ziel erreicht hat, wenn alle zu Hause sind, und fast in jedem Gebiet liegt eines. Die Siegkarten zählen nicht. */
+const crownHome = (g, pid) => g.krone.teile.filter(t => t.heim === pid).length;
+/** Das Bruchstück, das diese Figur trägt. art: 'arm' oder 'car' */
+const crownLoad = (g, pid, art, i) => (g.krone && g.krone.teile.find(t => t.tr && t.tr[0] === pid && t.tr[1] === art && t.tr[2] === i)) || null;
+/** Offen liegende Bruchstücke auf Feld k. */
+const crownAt = (g, k) => (g.krone && !g.hex[k].fog ? g.krone.teile.filter(t => t.heim == null && !t.tr && t.k === k) : []);
+/** Verteilt die Bruchstücke möglichst gleichmäßig auf die Gebiete im Nebel. erreichbar: Felder, zu denen ein Weg führt */
+function hideCrown(g, erreichbar, far) {
+  const teile = [], je = {}, zahl = Math.max(g.players.length * (g.krone.ziel - 1) + 1, 8 + g.players.length);
+  const ks = shuffle(g, hexKeys(g).filter(k => { const h = g.hex[k]; return h.fog && h.t !== 'wasser' && !h.fort && h.nat == null && h.spawn == null && erreichbar.has(k); }));
+  while (teile.length < zahl) {
+    const frei = ks.filter(k => far(k, teile, 2)).sort((a, b) => (je[g.hex[a].reg] || 0) - (je[g.hex[b].reg] || 0));
+    if (!frei.length) return false;
+    teile.push(frei[0]); je[g.hex[frei[0]].reg] = (je[g.hex[frei[0]].reg] || 0) + 1;
+  }
+  g.krone.teile = teile.map(k => ({ k, tr: null, heim: null }));
+  return true;
+}
+/** Nach jeder Aktion: Bruchstücke wandern mit ihren Trägern, fallen, werden geraubt, aufgehoben und kommen nach Hause. */
+function crownStep(g) {
+  const T = g.krone.teile, name = art => (art === 'arm' ? 'eine Armee' : 'ein Händler');
+  for (const t of T) {
+    if (!t.tr) continue;
+    const [pid, art, i] = t.tr, wo = P(g, pid)[art][i];
+    if (wo == null) { t.tr = null; log(g, pid, 'verliert ein Bruchstück der Krone.'); continue; }      // geschlagen oder vertrieben: Es bleibt liegen, wo die Figur stand
+    t.k = wo;
+    const h = g.hex[wo], feind = art === 'car' ? armiesAt(g, wo).find(a => a.pid !== pid) : null;
+    if (feind) {
+      P(g, pid).car[i] = null; t.tr = null; tat(g, { an: pid, von: feind.pid, art: 'krone', k: wo });
+      log(g, feind.pid, `überfällt einen Händler von ${nm(g, pid)} und erbeutet ein Bruchstück der Krone.`);
+    } else if (h.city && h.city.cap && h.city.o === pid) {
+      t.tr = null; t.heim = pid; if (art === 'car') P(g, pid).car[i] = null;      // der Händler ist wieder im Lager
+      log(g, pid, `bringt ein Bruchstück der Krone nach Hause (${crownHome(g, pid)} von ${g.krone.ziel}).`);
+    }
+  }
+  const erst = cur(g).id;
+  for (const t of T) {
+    if (t.tr || t.heim != null || g.hex[t.k].fog) continue;
+    const da = [];
+    for (const art of ['arm', 'car']) for (const p of g.players) p[art].forEach((k, i) => { if (k === t.k && !crownLoad(g, p.id, art, i)) da.push([p.id, art, i]); });
+    const w = da.find(d => d[1] === 'arm') || da.find(d => d[0] === erst) || da[0];
+    if (w) { t.tr = w; log(g, w[0], `hebt ein Bruchstück der Krone auf, ${name(w[1])} trägt es.`); }
+  }
+  const sieger = g.players.find(p => crownHome(g, p.id) >= g.krone.ziel);
+  if (sieger && g.winner == null) {
+    g.winner = sieger.id; g.queue = []; g.res = null; g.cont = null;
+    log(g, sieger.id, `hat ${g.krone.ziel} Bruchstücke der Krone zu Hause und gewinnt.`);
+  }
+}
+/** Eine Armee plündert eine Hauptstadt: Hat sie die Hände frei, nimmt sie ein Bruchstück mit. */
+function crownLoot(g, pid, army, def) {
+  const t = g.krone.teile.find(y => y.heim === def);
+  if (!t || army == null || crownLoad(g, pid, 'arm', army)) return false;
+  t.heim = null; t.tr = [pid, 'arm', army]; t.k = P(g, pid).arm[army];
+  return true;
+}
+
+// ---------- Der Vulkan erwacht ----------
+/* g.vulkan: { k: Feld des Vulkans, ziele: Felder, die der nächste Ausbruch trifft, n: Zahl der Ausbrüche }
+   Alle 3 Runden bricht er aus, eine Runde vorher glühen die Ziele. Getroffene Felder tragen h.lava und sind gesperrt, bis der nächste Ausbruch sie zu
+   fruchtbarer Asche (h.asche) macht. Städte, Freie Orte, Festungen und Naturwunder bleiben verschont. */
+const LAVA_TAKT = 3, ASCHE = 2;
+/** Nach welcher Runde der Vulkan das nächste Mal ausbricht. */
+const nextEruption = g => LAVA_TAKT * Math.ceil((g.round + (g.eventLog && g.eventLog.round === g.round ? 1 : 0)) / LAVA_TAKT);      // nach dem Ereignis zählt schon die nächste Runde
+const lavaOk = (g, k) => { const h = g.hex[k]; return h.t !== 'wasser' && !h.fog && !h.fort && !h.city && h.town == null && h.nat == null && !blocked(g, k); };
+function volcanoAims(g) {
+  const V = g.vulkan, zahl = 2 + g.players.length, ks = hexKeys(g).filter(k => lavaOk(g, k));
+  let weit = 2 + V.n, l = [];
+  for (; weit <= g.R; weit++) { l = ks.filter(k => dist(k, V.k) <= weit); if (l.length >= 2 * zahl) break; }      // jeder Ausbruch reicht ein Feld weiter
+  return shuffle(g, l).slice(0, zahl);
+}
+/** Am Rundenende: warnen oder ausbrechen. Liefert die Zeilen für das Ereignis und die getroffenen Felder. */
+function volcanoStep(g) {
+  const V = g.vulkan, lines = [], lava = [];
+  if (g.round % LAVA_TAKT === LAVA_TAKT - 1) {
+    V.ziele = volcanoAims(g);
+    if (V.ziele.length) lines.push(`Der Vulkan grollt. ${V.ziele.length} Felder glühen, dort schlägt am Ende der nächsten Runde Lava ein.`);
+  } else if (g.round % LAVA_TAKT === 0 && V.ziele.length) {
+    let kalt = 0;
+    for (const k of hexKeys(g)) if (g.hex[k].lava) { g.hex[k].lava = false; g.hex[k].asche = true; kalt++; }
+    for (const k of V.ziele) {
+      if (!lavaOk(g, k)) continue;      // inzwischen steht dort eine Stadt
+      const h = g.hex[k], weg = {}, opfer = pid => (weg[pid] = weg[pid] || {});
+      if (h.owner != null) Object.assign(opfer(h.owner), { f: 1 }, h.dist ? { d: h.dist } : null);
+      for (const p of g.players) for (const art of ['arm', 'car']) (p[art] || []).forEach((y, i) => { if (y === k) { p[art][i] = null; opfer(p.id)[art === 'arm' ? 'a' : 'h'] = 1; } });
+      const b = barbAt(g, k); if (b) b.pos = null;
+      Object.assign(h, { owner: null, rf: false, dist: null, res: null, asche: false, lava: true }); lava.push(k);
+      for (const pid in weg) {
+        const { f, ...x } = weg[pid], was = [f && `ein Feld${x.d ? ' samt ' + DISTRICTS[x.d].name : ''}`, x.a && 'eine Armee', x.h && 'einen Händler'].filter(Boolean).join(' und ');
+        tat(g, Object.assign({ an: +pid, von: null, art: 'lava', k }, f ? { f } : null, x)); log(g, +pid, `verliert durch Lava ${was}.`);
+      }
+    }
+    V.ziele = []; V.n++;
+    lines.push(`Der Vulkan bricht aus. Lava bedeckt ${lava.length} Felder, bis zum nächsten Ausbruch kann sie niemand betreten.`);
+    if (kalt) lines.push(`${kalt} ${kalt === 1 ? 'Lavafeld ist' : 'Lavafelder sind'} erkaltet: Wer die Asche besiedelt, erhält ${ASCHE} Handelsmarker.`);
+  }
+  return { lines, lava };
+}
+/** Wer ein Feld voller Asche nimmt, erntet einmal. */
+function harvestAsh(g, pid, k) { if (g.hex[k].asche) { g.hex[k].asche = false; gainFree(g, pid, ASCHE, 'Fruchtbare Asche', k); } }
 
 // ---------- Gemeinsam gegen die Plünderer ----------
 /* g.sturm: { ziel: so viele Lager müssen fallen, frist: letzte Runde, not: Verwüstung bisher, max: dabei ist die Insel verloren,
@@ -447,7 +565,7 @@ function raidStep(g, k, dir) {
   const [dq, dr] = DIRS[dir]; let [q, r] = coord(k), h = g.hex[key(q + dq, r + dr)]; q += dq; r += dr;
   if (h && h.t === 'wasser' && boats(g)) { q += dq; r += dr; h = g.hex[key(q, r)]; }
   const to = key(q, r);
-  return !h || h.t === 'wasser' || h.fog || h.fort || h.town != null || barbAt(g, to) || armiesAt(g, to).length ? null : to;
+  return !h || h.t === 'wasser' || h.fog || h.fort || h.town != null || blocked(g, to) || barbAt(g, to) || armiesAt(g, to).length ? null : to;
 }
 /** Gemeinsame Partie: Richtung zum nächsten Feld eines Clans, auf dem kürzesten begehbaren Weg. Bei Gleichstand entscheidet das Los. */
 function raidDir(g, from) {
@@ -547,13 +665,13 @@ function gainFree(g, pid, n, why, k) { if (n > 0) g.queue.push(k ? { k: 'token',
 /** Marker kommen auf freie Felder neben eigenem Gebiet, also neben eigene Städte oder eigene Marker. */
 function okCulture(g, pid, k, r) {
   const h = g.hex[k];
-  if (h.t === 'wasser' || h.fog || h.fort || h.owner != null || h.city || h.town != null || barbAt(g, k) || rivalArmy(g, pid, k)) return false;
+  if (h.t === 'wasser' || h.fog || h.fort || h.owner != null || h.city || h.town != null || blocked(g, k) || barbAt(g, k) || rivalArmy(g, pid, k)) return false;
   if (diff(g, pid, k, true) > r.reach) return false;
   return neighbors(g, k).some(n => friendly(g, pid, n));
 }
 function okCity(g, pid, k, r) {
   const h = g.hex[k];
-  if (h.t === 'wasser' || h.fog || h.fort || h.city || h.town != null || h.nat != null || barbAt(g, k) || rivalArmy(g, pid, k)) return false;
+  if (h.t === 'wasser' || h.fog || h.fort || h.city || h.town != null || h.nat != null || blocked(g, k) || crownAt(g, k).length || barbAt(g, k) || rivalArmy(g, pid, k)) return false;
   if (h.owner != null && h.owner !== pid) return false;
   if (diff(g, pid, k, true) > r.slot) return false;
   if (neighbors(g, k).some(n => g.hex[n].city || g.hex[n].town != null || g.hex[n].fort)) return false;
@@ -573,7 +691,7 @@ const districtRoom = (g, pid) => Math.min(districtsLeft(g, pid).length, 2 * city
 /** Ziele für Händler i: Feld → { cost, kind: 'move' | 'explore', from }.
     Nebel aufdecken ist immer der letzte Schritt und geht nur von Land aus; der Händler bleibt auf from stehen. */
 function traderInfo(g, pid, i, r) {
-  const p = P(g, pid), from = p.car[i];
+  const p = P(g, pid), from = p.car[i], last = !!crownLoad(g, pid, 'car', i);      // wer ein Bruchstück der Krone trägt, handelt nicht
   const src = from != null ? [from] : cityKeys(g, pid).filter(k => g.hex[k].city.cap || isMature(g, k));
   const seen = new Map(src.map(k => [k, 0])), q = src.slice(), out = new Map();
   while (q.length) {
@@ -583,13 +701,14 @@ function traderInfo(g, pid, i, r) {
       if (seen.has(n)) continue;
       const h = g.hex[n];
       if (h.fog) { if (g.hex[k].t !== 'wasser' && !out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
-      if (barbAt(g, n) || (h.fort && !h.city)) continue;
+      if (barbAt(g, n) || (h.fort && !h.city) || blocked(g, n)) continue;
       if (h.t === 'wasser') { if (!r.water) continue; seen.set(n, dk + 1); q.push(n); continue; }
       if (diff(g, pid, n, false) > r.maxD) continue;
       seen.set(n, dk + 1);
       const stop = (h.town != null) || (h.city && h.city.o !== pid);
       if (h.town != null && g.towns[h.town].lord != null) continue;   // eroberte Orte handeln nicht
-      if (!(h.city && h.city.o === pid)) out.set(n, { cost: dk + 1, kind: 'move', from: k });
+      if (last && stop) continue;
+      if (h.city && h.city.o === pid ? (last && h.city.cap) || crownAt(g, n).length : !(last && rivalArmy(g, pid, n))) out.set(n, { cost: dk + 1, kind: 'move', from: k });
       if (!stop) q.push(n);
     }
   }
@@ -618,6 +737,7 @@ function armyInfo(g, pid, i, r) {
       if (seen.has(n)) continue;
       const h = g.hex[n];
       if (h.fog) { if (g.hex[k].t !== 'wasser' && !out.has(n)) out.set(n, { cost: dk + 1, kind: 'explore', from: k }); continue; }
+      if (blocked(g, n)) continue;
       if (h.t === 'wasser') { if (boats(g)) { seen.set(n, dk + 1); shore.set(n, shore.get(k) || k); q.push(n); } continue; }      // übers Wasser, aber nicht darauf stehen bleiben
       seen.set(n, dk + 1);
       if (hostile(g, pid, n)) { out.set(n, { cost: dk + 1, kind: 'attack', from: shore.get(k) || k }); continue; }
@@ -654,6 +774,7 @@ function hexOptions(g) {
 function takeSpace(g, pid, k) {
   const h = g.hex[k];
   if (h.res) { P(g, pid).res[h.res]++; log(g, pid, `gewinnt ${RES[h.res].name}.`); h.res = null; }
+  harvestAsh(g, pid, k);
   if (h.nat != null) { g.nats[h.nat].holder = pid; log(g, pid, `hält nun das Naturwunder ${NATURALS[g.nats[h.nat].def].name}.`); }
 }
 function finishRes(g) {
@@ -675,7 +796,7 @@ function scout(g, pid, from) {
   const p = P(g, pid), r = g.res, i = r.sel;
   if (r.type === 'handel') {
     const y = g.hex[from].city;
-    p.car[i] = y && y.o === pid && (y.cap || isMature(g, from)) ? null : from;      // dort ist das Lager
+    p.car[i] = y && y.o === pid && (y.cap || isMature(g, from)) && !crownLoad(g, pid, 'car', i) ? null : from;      // dort ist das Lager
     r.moved.push(i);
   } else { p.arm[i] = from; r.mp[i] = 0; r.did++; }
   p.explored = (p.explored || 0) + 1;
@@ -701,7 +822,8 @@ function startCombat(g, pid, k, army) {
 }
 /* g.taten: was andere einem Clan angetan haben, damit er es auch erfährt, wenn er nicht dabei war. Die Oberfläche zeigt es ihm, der Server ruft ihn (push.js).
    { id, r: Runde, an: betroffener Clan, von: Angreifer (null: Plünderer), art: token city fort cap town army car bund, ab: true, wenn der Angriff abgewehrt ist, k: Feld,
-     n: verlorene Handelsmarker, d: verlorener Bezirk, w: verlorenes Weltwunder, a: verlorene Armeen, z: Zeile im Ereignis,
+     n: verlorene Handelsmarker, d: verlorener Bezirk, w: verlorenes Weltwunder, a: verlorene Armeen, h: verlorene Händler, f: 1, wenn die Lava ein eigenes Feld traf,
+     kr: 1, wenn ein Bruchstück der Krone geraubt ist, z: Zeile im Ereignis; art auch lava (von: null) und krone (Händler überfallen),
      bei: Feld des Plünderers, der nicht vorrücken konnte }
    Ein Kampf trägt die id seines combatLog. */
 const MAX_TATEN = 40;
@@ -722,6 +844,7 @@ function resolveCombat(g) {
       const d = P(g, c.def); let n = 0;
       for (let i = 0; i < 2; i++) { const t = T(g).slice().sort((y, z) => d.tok[z] - d.tok[y])[0]; if (d.tok[t] > 0) { d.tok[t]--; n++; } }
       verlust.n = n; gainFree(g, pid, n, 'Tribut', c.k); text = `Hauptstadt geplündert, ${n} Handelsmarker erbeutet.`;
+      if (g.krone && crownLoot(g, pid, c.army, c.def)) { verlust.kr = 1; text = `Hauptstadt geplündert, ${n} Handelsmarker und ein Bruchstück der Krone erbeutet.`; }
     } else if (c.kind === 'town') {
       const ti = h.town, t = g.towns[ti];
       t.lord = pid;
@@ -792,7 +915,7 @@ function sageApply(g, pid, fx) {
   if (fx.feld) {
     let n = 0;
     for (; n < fx.feld; n++) {
-      const ks = near(hexKeys(g).filter(k => !g.hex[k].res && g.hex[k].nat == null && !p.car.includes(k) && okCulture(g, pid, k, { reach: 5 })));
+      const ks = near(hexKeys(g).filter(k => !g.hex[k].res && !g.hex[k].asche && g.hex[k].nat == null && !p.car.includes(k) && okCulture(g, pid, k, { reach: 5 })));
       const k = ks.find(y => p.clan === 'hainbund' && g.hex[y].t === 'wald') || ks[0];
       if (!k) break;
       g.hex[k].owner = pid; g.hex[k].rf = false;
@@ -886,7 +1009,7 @@ function runEvent(g) {
     for (const b of g.barbs) {
       if (b.pos != null || b.tot) continue;
       const h = g.hex[b.home];
-      if (h.city || h.owner != null || barbAt(g, b.home) || armiesAt(g, b.home).length) continue;
+      if (h.city || h.owner != null || blocked(g, b.home) || barbAt(g, b.home) || armiesAt(g, b.home).length) continue;
       for (const pl of g.players) pl.car.forEach((c, i) => { if (c === b.home) { pl.car[i] = null; lines.push(`Ein Händler von ${pl.name} wird vertrieben.`); tat(g, { an: pl.id, von: null, art: 'car', k: b.home, z: lines.length - 1 }); } });
       b.pos = b.home; back++; (wo = wo || []).push(b.home);
     }
@@ -896,11 +1019,13 @@ function runEvent(g) {
     lines.push('Reihum darf jeder Clan eine neue Regierungsform ausrufen.');
   }
   lines.push(...ageWonders(g));
+  const berg = g.vulkan ? volcanoStep(g) : null;
+  if (berg) lines.push(...berg.lines);
   if (g.sturm) {
     const S = g.sturm, late = g.round >= S.frist;
     if (S.not >= S.max || late) { endStorm(g, 'niederlage'); lines.push(S.not >= S.max ? 'Die Insel ist verwüstet, die Plünderer haben gewonnen.' : 'Die Zeit ist um, und noch stehen zu viele Lager.'); }
   }
-  g.eventLog = { id: ++g.seq, ev, name: EVENT_NAME[ev], dir, lines, round: g.round, ...(wo ? { wo } : {}) };
+  g.eventLog = { id: ++g.seq, ev, name: EVENT_NAME[ev], dir, lines, round: g.round, ...(wo ? { wo } : {}), ...(berg && berg.lava.length ? { lava: berg.lava } : {}) };
   log(g, null, `${EVENT_NAME[ev]}${dir != null ? ' nach ' + DIR_NAME[dir] : ''}: ${lines.join(' ')}`);
 }
 const isOver = g => g.winner != null || !!(g.sturm && g.sturm.ende);
@@ -911,7 +1036,7 @@ function endTurn(g) {
   g.turn++;
   if (g.turn < g.players.length) return;
   g.turn = 0;
-  if (!g.sturm) checkAgendas(g);
+  if (!g.sturm && !g.krone) checkAgendas(g);
   if (g.winner != null) return;
   runEvent(g);
   if (!isOver(g)) g.cont = 'afterEvent';
@@ -1110,6 +1235,7 @@ function doAct(g, a) {
         if (r.mode === 'city') {
           h.city = { o: pid, cap: false, w: null }; h.owner = null; h.rf = false; h.dist = null;
           if (h.res) { p.res[h.res]++; log(g, pid, `gewinnt ${RES[h.res].name}.`); h.res = null; }
+          harvestAsh(g, pid, k);
           p.car.forEach((c, i) => { if (c === k) p.car[i] = null; });
           log(g, pid, 'gründet eine Stadt.');
         } else {
@@ -1207,6 +1333,7 @@ function act(g, a) {
   const err = doAct(g, a);
   if (err) return { ok: false, err };
   if (g.sturm && !g.sturm.ende) razeOccupied(g);
+  if (g.krone && g.winner == null) crownStep(g);
   settle(g);
   return { ok: true };
 }
@@ -1258,7 +1385,7 @@ function legal(g) {
 
 return {
   DIRS, DIR_NAME, TYPES, X_TYPES, SLOTS_X, TYPE_NAME, TERRAIN, SLOT_TERRAIN, ROMAN, CARDS, CLANS, CATS, RES, CAT_RES, ERA_NAME,
-  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, FORMEN, events, boats, sailor, razed, sturmPlan, won, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
+  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, FORMEN, SZENEN, szeneOf, blocked, crownHome, crownLoad, crownAt, nextEruption, LAVA_TAKT, ASCHE, events, boats, sailor, razed, sturmPlan, won, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,

@@ -6,7 +6,7 @@
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw, mit} | null, uid, canWrite, login(name, pw, neu), logout(), anbieter, starten(art), einloesen(was) (Google und GitHub, nur beim Server), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), archiv(), archivEins(id), archivWeg(id) (beendete Partien, nur beim Server), push (nur beim Server) }
+                    create({x, n, frist, len, form, sturm, szene}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), archiv(), archivEins(id), archivWeg(id) (beendete Partien, nur beim Server), push (nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -23,7 +23,7 @@ const keep = {
 const cid = rid(10);      // diese geöffnete Seite
 
 // ---------- Spielzustand packen ----------
-const HEX_DEF = { owner: null, rf: false, city: null, town: null, nat: null, spawn: null, res: null, fog: false, reg: null, fort: false, dist: null };
+const HEX_DEF = { owner: null, rf: false, city: null, town: null, nat: null, spawn: null, res: null, fog: false, reg: null, fort: false, dist: null, lava: false, asche: false };
 function pack(g) {
   const o = Object.assign({}, g, { keys: undefined, log: g.log.slice(-60), hex: {} });
   for (const k in g.hex) {
@@ -45,7 +45,7 @@ const fail = m => { throw new Error('Spielstand unlesbar (' + m + ')'); };
 
 function unpack(s) {
   const o = JSON.parse(s);
-  if (!o || (o.v !== 1 && o.v !== 2) || !o.hex || typeof o.hex !== 'object' || !Array.isArray(o.players)) fail('Form');
+  if (!o || ![1, 2, 3].includes(o.v) || !o.hex || typeof o.hex !== 'object' || !Array.isArray(o.players)) fail('Form');
   const n = o.players.length; if (n < 2 || n > 5) fail('Spielerzahl');
   const x = o.x === true, types = x ? E.X_TYPES : E.TYPES;
   const pid = v => int(v, 0, n - 1, null);
@@ -56,6 +56,7 @@ function unpack(s) {
     const c = h.city && pid(h.city.o) != null ? { o: h.city.o, cap: h.city.cap === true, w: E.WONDER[h.city.w] ? h.city.w : null } : null;
     hex[k] = { q, r, t: E.TERRAIN[h.t] ? h.t : 'weide', owner: c ? null : pid(h.owner), rf: h.rf === true, city: c, town: null, nat: null, spawn: int(h.spawn, 0, 19, null),
       res: E.RES[h.res] ? h.res : null, fog: h.fog === true, reg: int(h.reg, 0, 11, null), fort: h.fort === true, dist: E.DISTRICTS[h.dist] ? h.dist : null };
+    if (o.vulkan) for (const f of ['lava', 'asche']) if (h[f] === true) hex[k][f] = true;
     if (hex[k].owner == null) { hex[k].rf = false; hex[k].dist = null; }
   }
   if (Object.keys(hex).length < 30) fail('Karte');
@@ -127,23 +128,31 @@ function unpack(s) {
     combatLog: cl && hk(cl.k) && pid(cl.att) != null && KINDS.includes(cl.kind) ? { id: int(cl.id, 0, 1e9, 0), att: cl.att, def: pid(cl.def), kind: cl.kind, k: cl.k, guard: int(cl.guard, 0, 9, 0),
       aRoll: int(cl.aRoll, 1, 6, 1), dRoll: int(cl.dRoll, 1, 6, 1), aBonus: int(cl.aBonus, -99, 99, 0), dBonus: int(cl.dBonus, -99, 99, 0), aSpent: int(cl.aSpent, 0, 9, 0), dSpent: int(cl.dSpent, 0, 9, 0),
       aT: int(cl.aT, -99, 99, 0), dT: int(cl.dT, -99, 99, 0), win: cl.win === true, text: str(cl.text, 160) } : null,
-    eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 16).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0), ...(Array.isArray(ev.wo) ? { wo: ev.wo.slice(0, 20).filter(hk) } : {}) } : null,
+    eventLog: ev && E.EVENT_NAME[ev.ev] ? { id: int(ev.id, 0, 1e9, 0), ev: ev.ev, name: E.EVENT_NAME[ev.ev], dir: int(ev.dir, 0, 5, null), lines: arr(ev.lines).slice(0, 24).map(l => str(l, 240)), round: int(ev.round, 0, 9999, 0), ...(Array.isArray(ev.wo) ? { wo: ev.wo.slice(0, 20).filter(hk) } : {}), ...(Array.isArray(ev.lava) ? { lava: ev.lava.slice(0, 20).filter(hk) } : {}) } : null,
     taten: T.taten(o.taten, n).filter(t => hk(t.k)).map(t => {
       const c = { id: t.id, r: int(t.r, 1, 9999, 1), an: t.an, von: t.von, art: t.art, k: t.k };
       if (t.ab === true) c.ab = true; if (hk(t.bei)) c.bei = t.bei;
       if (E.DISTRICTS[t.d]) c.d = t.d; if (E.WONDER[t.w]) c.w = t.w;
-      for (const [f, hi] of [['n', 9], ['a', 9], ['z', 99]]) if (int(t[f], 0, hi, null) != null) c[f] = t[f];
+      for (const [f, hi] of [['n', 9], ['a', 9], ['h', 9], ['f', 1], ['kr', 1], ['z', 99]]) if (int(t[f], 0, hi, null) != null) c[f] = t[f];
       return c;
     }),
     ...(Array.isArray(o.her) ? { her: o.her.slice(-30).filter(h => h && pid(h.pid) != null && types.includes(h.t)).map(h => ({ id: int(h.id, 0, 1e9, 0), r: int(h.r, 0, 9999, 0), pid: h.pid, t: h.t, n: int(h.n, 1, 9, 1), why: str(h.why, 40), k: hk(h.k) })) } : {}),
     ...(o.fahrt && hk(o.fahrt.k) && pid(o.fahrt.pid) != null ? { fahrt: { id: int(o.fahrt.id, 0, 1e9, 0), pid: o.fahrt.pid, i: int(o.fahrt.i, 0, 9, 0), von: hk(o.fahrt.von), k: o.fahrt.k } } : {}),
     seq: int(o.seq, 0, 1e9, 0), stat: EilandStat.clean(o.stat, n, types), film: EilandFilm.clean(o.film, hex, n),
   };
-  if (o.v === 2) {
-    g.v = 2;
+  if (o.v > 1) {
+    g.v = o.v;
     if (E.FORMEN[o.form] && o.form !== 'insel') g.form = o.form;
     const s = o.sturm;
     if (s) g.sturm = { ziel: int(s.ziel, 1, 20, 4), frist: int(s.frist, 1, 99, 14), not: int(s.not, 0, 999, 0), max: int(s.max, 1, 99, 11), von: players.map((_, i) => barbs.filter(b => b.tot === i + 1).length), ende: ['sieg', 'niederlage'].includes(s.ende) ? s.ende : null };
+  }
+  if (o.v === 3) {
+    const V = o.vulkan, K = o.krone;
+    if (V && hk(V.k)) g.vulkan = { k: V.k, ziele: [...new Set(arr(V.ziele).filter(hk))].slice(0, 20), n: int(V.n, 0, 999, 0) };
+    else if (K && x) {
+      const traeger = t => Array.isArray(t) && pid(t[0]) != null && ['arm', 'car'].includes(t[1]) && Number.isInteger(t[2]) && players[t[0]][t[1]][t[2]] ? [t[0], t[1], t[2]] : null;
+      g.krone = { ziel: int(K.ziel, 1, 9, 3), teile: arr(K.teile).slice(0, 40).filter(t => t && hk(t.k)).map(t => ({ k: t.k, tr: pid(t.heim) == null ? traeger(t.tr) : null, heim: pid(t.heim) })) };
+    } else fail('Szenario');
   }
   if (o.sagen === true) {
     const l = o.sageLog, own = l && pid(l.pid) != null ? players[l.pid] : null;
@@ -181,7 +190,7 @@ function cleanMeta(m) {
     return ki ? Object.assign(seat, { ki }) : seat;
   });
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, dran: int(m.dran, 0, n - 1, null), ruhm: EilandRuhm.ergebnis(m.ruhm),
-    ...(T.FORMEN.includes(m.form) && m.form !== 'insel' ? { form: m.form } : {}), ...(m.sturm === true ? { sturm: true } : {}), len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
+    ...(T.FORMEN.includes(m.form) && m.form !== 'insel' ? { form: m.form } : {}), ...(m.sturm === true ? { sturm: true } : {}), ...(T.SZENEN[m.szene] ? { szene: m.szene } : {}), len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
 /** Kopf einer Partie aus dem Archiv. */
 function cleanArchiv(m) {

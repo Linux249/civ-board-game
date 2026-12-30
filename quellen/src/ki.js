@@ -20,12 +20,15 @@ function clone(g) {
   const c = Object.assign({}, g);
   c.hex = {};
   for (const k in g.hex) { const h = g.hex[k], y = h.city;
-    c.hex[k] = { q: h.q, r: h.r, t: h.t, owner: h.owner, rf: h.rf, city: y ? { o: y.o, cap: y.cap, w: y.w } : null, town: h.town, nat: h.nat, spawn: h.spawn, res: h.res, fog: h.fog, reg: h.reg, fort: h.fort, dist: h.dist }; }
+    c.hex[k] = { q: h.q, r: h.r, t: h.t, owner: h.owner, rf: h.rf, city: y ? { o: y.o, cap: y.cap, w: y.w } : null, town: h.town, nat: h.nat, spawn: h.spawn, res: h.res, fog: h.fog, reg: h.reg, fort: h.fort, dist: h.dist };
+    if (h.lava) c.hex[k].lava = true; if (h.asche) c.hex[k].asche = true; }
   c.players = g.players.map(p => Object.assign({}, p, { row: p.row.slice(), lvl: Object.assign({}, p.lvl), tok: Object.assign({}, p.tok), res: Object.assign({}, p.res),
     natUsed: p.natUsed.slice(), car: p.car.slice(), towns: p.towns.slice(), pacts: p.pacts.slice(), done: p.done.slice(), arm: p.arm && p.arm.slice() }));
   c.towns = g.towns.map(t => Object.assign({}, t)); c.nats = g.nats.map(t => Object.assign({}, t)); c.barbs = g.barbs.map(b => Object.assign({}, b));
   c.market = {}; for (const m in g.market) c.market[m] = g.market[m].slice();
   if (g.sturm) c.sturm = Object.assign({}, g.sturm, { von: g.sturm.von.slice() });
+  if (g.krone) c.krone = { ziel: g.krone.ziel, teile: g.krone.teile.map(t => Object.assign({}, t)) };
+  if (g.vulkan) c.vulkan = Object.assign({}, g.vulkan, { ziele: g.vulkan.ziele.slice() });
   c.disc = Object.assign({}, g.disc); c.queue = g.queue.map(q => Object.assign({}, q)); c.log = []; c.taten = [];
   if (g.res) { c.res = Object.assign({}, g.res); if (g.res.moved) c.res.moved = g.res.moved.slice(); if (g.res.mp) c.res.mp = g.res.mp.slice(); if (g.res.combat) c.res.combat = Object.assign({}, g.res.combat); }
   return c;
@@ -61,7 +64,7 @@ function ripe(g, k) {
   let need = 0, have = 0;
   for (const n of E.neighbors(g, k)) {
     const x = g.hex[n];
-    if (x.t === 'wasser' || x.town != null || x.city || x.fog || x.fort) continue;
+    if (x.t === 'wasser' || x.town != null || x.city || x.fog || x.fort || E.blocked(g, n)) continue;
     need++; if (x.owner === g.hex[k].city.o) have++;
   }
   return need ? have / need : 1;
@@ -117,10 +120,62 @@ function stormScore(g) {
   }
   return v + lairs.sort((a, b) => b - a).slice(0, left).reduce((a, b) => a + b, 0);
 }
+// Versunkene Krone: Wege statt Luftlinie, denn ein Träger muss wirklich nach Hause kommen.
+const WEGE = new Map();
+/** Schritte von jedem bekannten Feld bis k über begehbares Land. Städte, Marker und Figuren zählen nicht als Hindernis. */
+function weg(g, k) {
+  let nebel = 0; for (const y in g.hex) if (g.hex[y].fog) nebel++;
+  const id = [k, nebel, g.form, g.towns.map(t => t.k)].join('|');
+  let m = WEGE.get(id);
+  if (!m) {
+    m = { [k]: 0 }; const q = [k];
+    for (let i = 0; i < q.length; i++) for (const n of E.neighbors(g, q[i])) { const h = g.hex[n]; if (m[n] == null && !h.fog && (h.t !== 'wasser' || E.boats(g))) { m[n] = m[q[i]] + 1; q.push(n); } }
+    if (WEGE.size > 400) WEGE.clear();
+    WEGE.set(id, m);
+  }
+  return m;
+}
+const heimat = (g, pid) => { for (const k in g.hex) { const c = g.hex[k].city; if (c && c.cap && c.o === pid) return k; } return '0,0'; };
+/** Stand eines Clans im Rennen um die Krone: Bruchstücke zu Hause, unterwegs und die Figuren, die zu weiteren laufen. */
+function crownScore(g, pid) {
+  const K = g.krone, p = g.players[pid], heim = E.crownHome(g, pid), home = heimat(g, pid), nachHause = weg(g, home), fremd = [];
+  let v = 170 * heim + (heim >= K.ziel - 1 ? 30 : 0), verdeckt = 0;
+  const ziele = [];      // [Feld, Gewicht, nur für Armeen]
+  for (const x of g.players) if (x.id !== pid && x.arm) for (const k of x.arm) if (k != null) fremd.push(k);
+  for (const t of K.teile) {
+    if (t.heim === pid) continue;
+    if (t.heim != null) { ziele.push([heimat(g, t.heim), 9 + 9 * E.crownHome(g, t.heim) / K.ziel, true]); continue; }
+    if (!t.tr) { if (g.hex[t.k].fog) verdeckt++; else ziele.push([t.k, 26, false]); continue; }
+    const wo = g.players[t.tr[0]][t.tr[1]][t.tr[2]]; if (wo == null) continue;
+    if (t.tr[0] === pid) {
+      const d = nachHause[wo] == null ? E.dist(wo, home) + 6 : nachHause[wo], nah = Math.min(9, ...fremd.map(k => E.dist(k, wo)));
+      v += 60 + 90 / (1 + 0.35 * d) - (nah < 4 ? (t.tr[1] === 'car' ? 9 : 3) * (4 - nah) : 0);
+    } else ziele.push([wo, t.tr[1] === 'car' ? 30 : 17, true]);
+  }
+  if (verdeckt) { v += (p.explored || 0) * 7; for (const k in g.hex) if (g.hex[k].fog && g.hex[k].reg != null) ziele.push([k, 11, false]); }
+  for (const art of ['arm', 'car']) p[art].forEach((k, i) => {
+    if (k == null || E.crownLoad(g, pid, art, i)) return;
+    let b = 0;
+    for (const [z, w, nurArmee] of ziele) {
+      if (nurArmee && art === 'car') continue;
+      if (w / (1.5 + E.dist(k, z)) <= b) continue;
+      const d = g.hex[z].fog ? E.dist(k, z) : weg(g, z)[k];
+      if (d != null) b = Math.max(b, w / (1.5 + d));
+    }
+    v += b;
+  });
+  return v;
+}
+/** Vulkan: Was auf glühenden Feldern liegt, ist so gut wie verloren. */
+function lavaRisk(g, pid) {
+  let v = 0; const p = g.players[pid];
+  for (const k of g.vulkan.ziele) { const h = g.hex[k]; if (h.owner === pid) v += h.dist ? 4 : 1.6; for (const y of p.car) if (y === k) v += 4; for (const y of p.arm || []) if (y === k) v += 4; }
+  return v;
+}
 /** Welche Ziele auf den ausliegenden Siegkarten für diesen Spieler noch offen sind. */
 function wanted(g, p) {
   const w = new Set();
-  if (g.sturm) return w;      // die Siegkarten zählen dann nicht
+  if (g.sturm || g.krone) return w;      // die Siegkarten zählen dann nicht
   g.victory.forEach((vi, i) => { if (!p.done[i] || E.VICTORY[vi].keep) for (const a of E.VICTORY[vi].ag) w.add(a); });
   return w;
 }
@@ -137,6 +192,7 @@ function weights(g, p) {
   if (has('towns2', 'kills4', 'forts2', 'forttown', 'explore3')) o.wehr += 0.4;
   if (has('dist4', 'rich2')) o.land += 0.5;
   if (g.sturm) { o.wehr += 0.7; o.kultur += 0.2; }
+  if (g.krone) { o.wehr += 0.7; o.handel += 0.6; }
   if (g.x) o.wehr += 0.1;
   if (maxed && (weise || !has('tech24'))) o.wissen = 0.2;       // ausgelernt
   return o;
@@ -175,10 +231,12 @@ function value(g, pid) {
   const s = survey(g), p = g.players[pid], a = s[pid], w = wanted(g, p), wt = weights(g, p), late = Math.max(0.3, 1 - Math.max(0, g.round - 12) / 30);
   const maxed = E.T(g).every(t => p.lvl[t] >= 4);
   for (const x of g.players) s[x.id].ripe = s[x.id].cities.map(k => ripe(g, k)).sort((y, z) => z - y);
-  let v = g.sturm ? stormScore(g) : victoryScore(g, p, a);
+  const stand = x => (g.krone ? crownScore(g, x.id) : victoryScore(g, x, s[x.id]));
+  let v = g.sturm ? stormScore(g) : stand(p);
   let foe = 0;
-  if (!g.sturm) for (const x of g.players) if (x.id !== pid) foe = Math.max(foe, victoryScore(g, x, s[x.id]) + s[x.id].land * 0.8 + s[x.id].cities.length * 4);
+  if (!g.sturm) for (const x of g.players) if (x.id !== pid) foe = Math.max(foe, stand(x) + s[x.id].land * 0.8 + s[x.id].cities.length * 4);
   v -= 0.35 * foe;
+  if (g.vulkan) v -= lavaRisk(g, pid);
   v += a.land * 0.9 + a.cities.length * 6 + a.wonders.length * 5 + a.nats * 3 + a.yield * (g.x ? 1.6 : 0) + a.lords * 4;
   for (const r of a.ripe) v += r * 4 + (r === 1 ? 3 : 0);
   // Karten: Stufen, Marker und ihr Platz auf der Leiste
@@ -202,7 +260,8 @@ function value(g, pid) {
   g.towns.forEach((t, i) => { if (t.lord == null) goals.push([t.k, p.towns.includes(i) ? 2 : w.has('diplo3') ? 9 : 6]); });
   for (const x of g.players) if (x.id !== pid) for (const k of s[x.id].cities) goals.push([k, p.pacts.includes(x.id) ? 2 : w.has('diplo3') ? 9 : 5]);
   for (const c of p.car) if (c != null) v += near(c, goals) + (E.friendly(g, pid, c) ? 0 : 0.2);
-  if (p.arm) { const ts = armyTargets(g, pid, w); for (const k of p.arm) if (k != null) v += 0.6 + near(k, ts); }
+  if (p.arm && g.krone) v += 0.6 * p.arm.filter(Boolean).length;
+  else if (p.arm) { const ts = armyTargets(g, pid, w); for (const k of p.arm) if (k != null) v += 0.6 + near(k, ts); }
   return v;
 }
 
@@ -217,7 +276,9 @@ function attackValue(g, pid, k) {
   const own = p.tok.wehr, his = t.def != null ? g.players[t.def].tok.wehr : 0;
   const pr = chance(r.base - t.dBonus + 0.8 * own + (g.x && own ? 0.6 : 0) - 0.7 * his - (g.x && his ? 0.4 : 0));
   const end = win => {
-    const c = clone(g); if (!E.act(c, { t: 'hex', k }).ok || !c.res.combat) return null;
+    const c = clone(g); if (!E.act(c, { t: 'hex', k }).ok) return null;
+    if (c.phase === 'over') return value(c, pid);      // schon der Weg zum Angriff hat gewonnen
+    if (!c.res || !c.res.combat) return null;
     Object.assign(c.res.combat, win ? { aRoll: 90, dRoll: 0 } : { aRoll: 0, dRoll: 90 });
     for (let i = 0; i < 3 && c.res && c.res.combat; i++) E.act(c, { t: 'pass' });
     return value(c, pid);

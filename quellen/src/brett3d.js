@@ -111,9 +111,34 @@ const NATUR = {
   leuchtgrotte(b) { b.ball(.44, '#4d5670', -.1, 0, -.15, 1); b.leucht(() => { for (const [x, z, h, s] of [[.2, .2, .7, .1], [.38, .05, .45, .08], [0, .36, .4, .08], [-.28, .3, .3, .07], [.36, .32, .26, .06]]) b.rund(s * .7, s, h * .7, 5, '#59dcea', x, 0, z).kegel(s * .7, h * .3, 5, '#c8fbff', x, h * .7, z); }); },
   schlund(b) { b.rund(.3, .6, .5, 9, '#4b4650').rund(.24, .28, .03, 9, '#241c20', 0, .49, 0); b.leucht(() => b.rund(.2, .2, .02, 9, '#ff8a3c', 0, .52, 0)); b.kegel(.16, .3, 5, '#5d6875', .5, 0, .3).kegel(.12, .22, 5, '#5d6875', -.48, 0, .34); },
 };
+/** Der Vulkan in der Inselmitte: Kegel mit offenem Krater, Lavaströmen und Rauch. heiss: Der nächste Ausbruch steht bevor. */
+function vulkanberg(b, heiss) {
+  b.rund(.27, .84, .95, 10, '#574a52', 0, -.02, 0, .2).rund(.5, .8, .4, 9, '#473c44', .05, -.02, .04, .7).rund(.3, .3, .05, 10, '#3a3036', 0, .9, 0);
+  b.leucht(() => { b.rund(.235, .235, .02, 10, heiss ? '#ffd45e' : '#ff7a2f', 0, .95, 0);
+    for (const [a, l, w] of [[.5, .62, .1], [2.5, .5, .085], [4.3, .68, .11], ...(heiss ? [[1.5, .72, .09], [3.4, .7, .09], [5.5, .6, .08]] : [])]) for (let i = 0; i < 6; i++) { const t = i / 5 * l, r = .26 + t * .62, w2 = a + Math.sin(i * 1.7 + a) * .09; b.ball(w * (1 - i * .07), i % 2 ? '#ff5a2b' : '#ff8a3c', Math.cos(w2) * r, .92 - t * 1.02, Math.sin(w2) * r, .5, 0, 0); } });
+  for (const [x, z, r, f] of [[-.66, .3, .15, '#5d5058'], [.6, .42, .12, '#473c44'], [.5, -.55, .16, '#5d5058'], [-.45, -.6, .12, '#473c44']]) b.kegel(r, r * 1.5, 5, f, x, 0, z, x * 9);
+  b.weh = .035; const g = heiss ? ['#4a4046', '#5d5058', '#75666e', '#8d8086'] : ['#9aa3a8', '#b3bcc0', '#c9d1d3', '#dbe1e2'];
+  for (const [i, [x, y, z, r]] of [[.02, 1.13, 0, .13], [.12, 1.32, -.05, .17], [.02, 1.52, -.12, .2], [.2, 1.72, -.16, .17], ...(heiss ? [[-.12, 1.6, .02, .2], [.06, 1.95, -.2, .24]] : [])].entries()) b.ball(r, g[Math.min(3, i)], x, y, z, .85); b.weh = 0;
+}
+/** Frische Lava: glühender Grund mit dunklen Schollen. */
+function lavafeld(b, z) {
+  b.leucht(() => { b.rund(.9, .9, .012, 6, '#ff5a2b', 0, 0, 0); for (let i = 0; i < 5; i++) { const a = z() * TAU, d = z() * .6; b.ball(.05 + z() * .05, '#ffd45e', Math.cos(a) * d, .01, Math.sin(a) * d, .6, 0, 0); } });
+  streu(z, 15, 0, .8, (x, y, i) => b.rund(.1 + z() * .05, .13 + z() * .06, .045 + z() * .05, 5 + i % 2, i % 3 ? '#3b2826' : '#54332d', x, 0, y, z() * 6));
+}
+/** Erkaltet: dunkle, fruchtbare Erde mit ersten Trieben. frei: Radius, der für Bauten offen bleibt */
+function aschefeld(b, z, frei) {
+  streu(z, 6, Math.max(frei, .2), .78, (x, y) => b.ball(.1 + z() * .06, z() > .5 ? '#4a434b' : '#6a626c', x, -.02, y, .5, z() * 6));
+  b.weh = .015; streu(z, 11, frei, .78, (x, y) => { const s = .8 + z() * .6; b.kegel(.02 * s, .15 * s, 4, '#6fae3e', x, 0, y).ball(.045 * s, '#9be05a', x + .035 * s, .14 * s, y, .45, z() * 6, 0).ball(.04 * s, '#7cc848', x - .035 * s, .11 * s, y, .45, z() * 6, 0); }); b.weh = 0;
+}
+/** Bruchstück der Krone: ein Stück Reif mit zwei Zacken und Edelstein. */
+function kronenstueck(b) {
+  b.edel(() => { for (let i = -2; i <= 2; i++) { const a = i * .3, x = Math.sin(a) * .22, z = Math.cos(a) * .22 - .2; b.kasten(.075, .11, .035, '#ffc83d', x, 0, z, a).kasten(.08, .025, .045, '#ffe08a', x, 0, z, a); if (i % 2) b.kegel(.045, .17, 4, '#ffc83d', x, .1, z, a + .78).ball(.026, '#fff3b0', x, .28, z, 1, 0, 0); else b.kegel(.032, .07, 4, '#ffc83d', x, .1, z, a + .78); } b.ball(.042, '#59dcea', 0, .06, .035, 1.1, 0, 0); });
+}
 function gelaende(k, h, e) {
   const b = new Bau(), z = wuerfel(k), H = HOEHE[h.t], belegt = h.city || h.town != null || h.fort || h.nat != null, frei = belegt ? .66 : h.dist || h.spawn != null ? .5 : 0;
   const v = (z() - .5) * .14, grund = misch(FARBE[h.t], v > 0 ? '#ffffff' : '#000000', Math.abs(v));
+  if (e.vulkan || e.lava) { kachel(b, h, e.lava ? '#4a2622' : '#54484f', '#3f343a', H); b.bei(0, H, 0, 0, 1, () => (e.vulkan ? vulkanberg(b, e.heiss) : lavafeld(b, z))); return b.fertig(); }
+  if (e.asche) { kachel(b, h, misch(grund, '#453d46', .72), h.t === 'berg' ? '#5f646d' : ERDE, H); b.bei(0, H, 0, 0, 1, () => aschefeld(b, z, frei)); return b.fertig(); }
   kachel(b, h, e.farbe ? misch(grund, e.farbe, .2) : grund, h.t === 'berg' ? '#5f646d' : ERDE, H);
   b.bei(0, H, 0, 0, 1, () => {
     if (h.nat != null) { const f = NATUR[e.nat]; if (f) f(b); else berg(b, 0, 0, 0, .5, .9, 0); return; }
@@ -545,12 +570,26 @@ function create(el, haken) {
       if (v >= 1) { weg(q); if (haken.angekommen) haken.angekommen(pid, art); }
     }, warte, true);
   }
+  const WURF = 720;      // so lange fliegt ein Lavabrocken
+  /** Ein glühender Brocken fliegt vom Krater auf Feld k. */
+  function lavawurf(k, warte) {
+    const [x0, z0] = ORT(g.hex[g.vulkan.k]), [x1, z1] = ORT(g.hex[k]), y0 = HOEHE.berg + 1, y1 = hoch(g.hex[k]), b = new Bau(); b.leucht(() => b.ball(.17, '#ff6a2a', 0, 0, 0, 1, 0, 1).ball(.1, '#ffd45e', .07, .07, .05, 1, 0, 0)); const q = gruppe(b.fertig()); q.visible = false; spuk.add(q); let spur = 0; const weit = Math.hypot(x1 - x0, z1 - z0);
+    bewege(WURF, v => { q.visible = v > 0 && v < 1; q.position.set(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v + Math.sin(v * Math.PI) * (1.2 + weit * .22), z0 + (z1 - z0) * v); q.rotation.set(v * 9, v * 7, 0);
+      if (v - spur > .07) { spur = v; stiebe(q.position.x, q.position.y, q.position.z, 2, ['#ff8a3c', '#ffc83d', '#6b5a63'], { licht: true, r: .07, weit: .25, hoch: .3, gross: .06, schwer: 1, ms: 480 }); } if (v >= 1) weg(q); }, warte, true);
+    dann(warte + WURF, () => { stiebe(x1, y1, z1, 26, ['#ff5a2b', '#ffc83d', '#fff3b0'], { licht: true, r: .5, weit: 1.6, hoch: 2.6, gross: .07, schwer: 5, ms: 850 }); stiebe(x1, y1, z1, 14, ['#3b2826', '#54332d', '#6b5a63'], { r: .7, weit: 1.2, hoch: 1.4, gross: .1, schwer: 2, ms: 1000 }); });
+    ring(x1, y1, z1, '#ff5a2b', warte + WURF, 1.6, 700);
+  }
   /** Spielt, was auf einem Feld geschah. Bauten und Figuren bewegen setzeBauten und setzeFiguren. */
   function zeige(t) {
     const h = g.hex[t.k]; if (!h) return; const [x, z] = ORT(h), y = HOEHE[h.t], w = t.warte, f = t.pid != null ? opt.farbe(t.pid) : '#eef4ef', erde = ERDSTAUB[h.t] || ERDSTAUB.weide;
     const staub = (n, o, wann = w) => dann(wann, () => stiebe(x, y, z, n, erde, { r: .6, weit: 1.1, hoch: 1.3, gross: .075, ...o }));
     if (t.art === 'res') flug(t.was || opt.nat(t.nat).res, t.k, t.pid, w);
     else if (t.art === 'marker') { ring(x, y, z, f, w); staub(6, { weit: .7, gross: .05 }); }
+    else if (t.art === 'ausbruch') { const y2 = y + .95; saeule(x, y2, z, '#ff5a2b', 0, 4, 1500); ring(x, y, z, '#ff8a3c', 100, 2.6, 1100); for (const s of [0, 180, 400, 650, 950]) dann(s, () => { stiebe(x, y2, z, 16, GLUT.concat('#ff5a2b'), { licht: true, r: .2, weit: 1.7, hoch: 5, gross: .085, schwer: 5, ms: 1500 }); stiebe(x, y2, z, 8, ['#4a4046', '#75666e'], { r: .25, weit: .7, hoch: 3.4, gross: .17, schwer: .6, ms: 1500 }); }); }
+    else if (t.art === 'lava') lavawurf(t.k, w);
+    else if (t.art === 'asche') { dann(w, () => stiebe(x, y, z, 14, ['#6a626c', '#8d8086', '#b3a9b0'], { r: .7, weit: .5, hoch: 1.4, gross: .09, schwer: 1.5, ms: 1100 })); zeichen('v-asche', x, y, z, w + 200, '#9be05a', .52); }
+    else if (t.art === 'glut') { ring(x, y, z, '#ff5a2b', w, 1.35, 800); dann(w, () => stiebe(x, y, z, 7, GLUT, { licht: true, r: .6, weit: .3, hoch: 1.8, gross: .05, schwer: 1.4, ms: 900 })); }
+    else if (t.art === 'bruchstueck') { zeichen('v-bruch', x, y + (t.wie === 'heim' ? .5 : 0), z, w, t.wie === 'liegt' ? '#eef4ef' : '#ffc83d', .66); if (t.wie !== 'liegt') { ring(x, y, z, '#ffc83d', w, t.wie === 'heim' ? 2.2 : 1.2, 800); dann(w, () => stiebe(x, y + .5, z, t.wie === 'heim' ? 26 : 14, ['#ffc83d', '#fff3b0', '#59dcea'], { licht: true, r: .25, weit: 1.2, hoch: 2.4, gross: .055, schwer: 2.4, ms: 950 })); } if (t.wie === 'heim') saeule(x, y, z, '#ffd766', w, 4, 1500); }
     else if (t.art === 'bezirk' || t.art === 'fest') { ring(x, y, z, f, w); staub(t.art === 'fest' ? 16 : 13, { r: t.art === 'fest' ? .85 : .5 }); }
     else if (t.art === 'stadt') { ring(x, y, z, f, w, 1.9, 800); saeule(x, y, z, f, w, 1.8, 900); staub(20, { weit: 1.5 }); }
     else if (t.art === 'wunder') { saeule(x, y, z, '#ffd766', w, 5, 1700); ring(x, y, z, '#ffd766', w, 2.6, 1100); staub(16); for (const s of [250, 700, 1100]) dann(w + s, () => stiebe(x + .36, y + .3, z - .2, 12, GLUT, { licht: true, r: .3, weit: .9, hoch: 2.6, gross: .05, schwer: 2, ms: 1100 })); }
@@ -567,15 +606,17 @@ function create(el, haken) {
     const o = besitz(h), e = { farbe: o != null ? opt.farbe(o) : null, kanten: 0, stadt: h.city ? opt.farbe(h.city.o) : null };
     if (o != null) KANTE.forEach(([a, b], i) => { const n = g.hex[(h.q + a) + ',' + (h.r + b)]; if (!n || n.fog || besitz(n) !== o) e.kanten |= 1 << i; });
     if (o != null && opt.stil) e.stil = opt.stil(o);
+    if (g.vulkan) { const k = h.q + ',' + h.r, alt = lavaSpaet.get(k); if (g.vulkan.k === k) { e.vulkan = true; e.heiss = g.vulkan.ziele.length > 0; } else { e.lava = alt ? alt.lava : !!h.lava; e.asche = alt ? alt.asche : !!h.asche; } }
     if (h.nat != null) e.nat = opt.nat(h.nat).id;
     if (h.town != null) { const t = g.towns[h.town]; e.ort = opt.ort(h.town).type; e.ortId = opt.ort(h.town).id; e.herr = t.lord != null ? opt.farbe(t.lord) : null; }
     return e;
   }
+  const lavaSpaet = new Map();      // Feld → { lava, asche } wie vorher, bis der Brocken dort einschlägt
   function setzeGelaende(neu) {
     const teile = [], glut = [], ufer = []; let sig = '';
     const proK = {};
     for (const k in g.hex) { const h = g.hex[k]; if (h.fog) { sig += k + 'n;'; proK[k] = ['nebel']; continue; } if (h.t === 'wasser') { sig += k + 'w;'; continue; }
-      const e = eigenschaften(h), s = [k, h.t, e.farbe, e.nat, !!h.city, h.town != null, h.fort, h.dist ? 1 : 0, h.spawn != null, h.res ? 1 : 0].join('|'); proK[k] = [s, e]; sig += s + ';'; }
+      const e = eigenschaften(h), s = [k, h.t, e.farbe, e.nat, !!h.city, h.town != null, h.fort, h.dist ? 1 : 0, h.spawn != null, h.res ? 1 : 0, e.vulkan ? 'v' + e.heiss : e.lava ? 'l' : e.asche ? 'a' : ''].join('|'); proK[k] = [s, e]; sig += s + ';'; }
     if (sig === fertigK) return; const erst = !fertigK || neu; fertigK = sig;
     for (const k in g.hex) {
       const h = g.hex[k], [x, z] = ORT(h);
@@ -611,6 +652,42 @@ function create(el, haken) {
     alle.forEach((t, i) => nebel.setColorAt(i, dkl.clone().lerp(hell, t.f))); const inst = nebel; let ab = zieht.length ? 0 : 1;
     inst.userData.setz = zeit => { alle.forEach((t, i) => { const v = i >= neu.length ? ab : 0, s = t.s * (1 - v) + 1e-4, b = Math.sin(zeit * .5 + t.f * 9) * .035; M.makeScale(s, s * .5, s); M.setPosition(t.x + b + v * (t.f - .5) * 3, t.y + b * .7 + v * 1.4, t.z); inst.setMatrixAt(i, M); }); inst.instanceMatrix.needsUpdate = true; };
     inst.userData.setz(uhr.value); welt.add(inst); if (zieht.length) bewege(1100, v => { ab = sanft(v); inst.userData.setz(uhr.value); });
+  }
+
+  // Der Krone nach: jedes Bruchstück liegt auf einem Feld, reitet auf einer Figur oder schwebt über der Hauptstadt
+  let kronen = [];
+  function setzeKronen(neu) {
+    const T2 = g.krone ? g.krone.teile : [], je = {}; if (neu || kronen.length !== T2.length) { for (const c of kronen) weg(c.q); kronen = T2.map(() => ({ s: '', q: null })); }
+    T2.forEach((t, i) => {
+      const c = kronen[i], h = g.hex[t.k], fig = t.tr ? figuren.get((t.tr[1] === 'arm' ? 'a' : 'c') + t.tr[0] + '.' + t.tr[2]) : null; let ort = null, s = '', gr = 1.25;
+      if (t.heim != null) { const kk = Object.keys(g.hex).find(k => g.hex[k].city && g.hex[k].city.cap && g.hex[k].city.o === t.heim), n = T2.filter(x => x.heim === t.heim).length, j = je[t.heim] = (je[t.heim] || 0) + 1; if (kk) { const [x, z] = ORT(g.hex[kk]); ort = [x + (j - 1 - (n - 1) / 2) * .46, HOEHE[g.hex[kk].t] + 1.3, z + .1]; s = 'h' + ort; gr = .95; } }
+      else if (fig) { ort = [0, .82, 0]; s = 't' + t.tr.join('.'); gr = .95; }
+      else if (!h.fog) { const [x, z] = ORT(h), m = je[t.k] = (je[t.k] || 0) + 1; ort = [x + (m - 1) * .4, HOEHE[h.t] + GIPFEL[h.t] * .55 + .5, z + .1]; s = 'f' + t.k + m; }
+      if (c.s === s && c.q && (!fig || c.q.parent === fig.q)) return;
+      const war = c.q && c.q.parent && c.q.parent.parent ? c.q.getWorldPosition(new T.Vector3()) : null; weg(c.q); c.q = null; c.s = s; if (!ort) return;
+      const b = new Bau(); kronenstueck(b); const o = gruppe(b.fertig()), sp = new T.Sprite(schein('#a86bff')); sp.scale.set(1.15, 1.15, 1); sp.position.y = .12; sp.userData.geteilt = true; sp.renderOrder = 1; o.add(sp);
+      if (!fig) { const g2 = new Bau(); if (t.heim == null) { g2.leucht(() => g2.rund(.24, .24, .012, 16, '#a86bff').rund(.17, .17, .014, 16, '#f3e6ff')); const [x, z] = ORT(h), boden2 = gruppe(g2.fertig()); boden2.position.set(ort[0], HOEHE[h.t], ort[2]); const q = new T.Group(); q.add(o, boden2); marke(q, schild('v-bruch', '#081c23', '#ffc83d', '#a86bff'), ort[0], HOEHE[h.t] + .16, ort[2] + .5, .42); welt.add(q); c.q = q; } else { const q = new T.Group(); q.add(o); welt.add(q); c.q = q; } }
+      else { fig.q.add(o); c.q = o; }
+      o.position.set(...ort); const f = i * 1.9 % TAU, ruhe = () => { o.userData.schwebt = { y: ort[1], gr: fig ? gr * .72 : gr, f }; schweber.add(o); };
+      if (neu || !war && !fig) { ruhe(); return; }
+      o.scale.setScalar(.01);
+      if (fig || !war) bewege(420, v => { o.scale.setScalar(Math.max(.01, gr * .72 * feder(v))); if (v >= 1) ruhe(); }, 480);      // erst ankommen, dann aufheben
+      else bewege(850, v => { const t2 = sanft(v); o.position.set(war.x + (ort[0] - war.x) * t2, war.y + (ort[1] - war.y) * t2 + Math.sin(v * Math.PI) * .8, war.z + (ort[2] - war.z) * t2); o.rotation.y = v * 9; o.scale.setScalar(gr); if (v >= 1) ruhe(); }, t.heim != null ? 420 : 0);
+    });
+  }
+  // Glühende Felder: Risse und ein pulsierender Rand sagen, wo die Lava als Nächstes einschlägt
+  let glut = null, glutSig = ''; const glutMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  function setzeGlut() {
+    const ks = g.vulkan ? g.vulkan.ziele : [], sig = ks.join(' '); if (sig === glutSig && (glut || !ks.length)) return; glutSig = sig; weg(glut); glut = null; if (!ks.length) return;
+    const p = [], c = [], dr = (l, f) => { for (const [x, y, z, a] of l) { p.push(x, y, z); c.push(...f, a); } }, rot = rgb('#ff2410'), gelb = rgb('#ffc24a');
+    for (const k of ks) { const h = g.hex[k], [x, z] = ORT(h), y = hoch(h) + .02, w = wuerfel(k + 'g');
+      for (let i = 0; i < 6; i++) { const A = ECKE[i], B = ECKE[i + 1], e = (E, r, al, d = 0) => [x + E[0] * r, y + d, z + E[1] * r, al];
+        dr([[x, y, z, .45], e(B, .7, .62), e(A, .7, .62)], rot); dr([e(A, .7, .5), e(B, .7, .5), e(B, .93, 1), e(A, .7, .5), e(B, .93, 1), e(A, .93, 1)], rot);
+        dr([e(A, .84, 1, .006), e(B, .84, 1, .006), e(B, .9, 1, .006), e(A, .84, 1, .006), e(B, .9, 1, .006), e(A, .9, 1, .006)], gelb);
+        dr([e(A, .93, .7), e(B, .93, .7), e(B, .93, 0, .42), e(A, .93, .7), e(B, .93, 0, .42), e(A, .93, 0, .42)], rot);
+        const a = (i + w() * .7) / 6 * TAU; let r = .08, q = a; for (let j = 0; j < 3; j++) { const r2 = r + .2 + w() * .06, q2 = q + (w() - .5) * .7, br = .035 - j * .008, X = (rr, qq, d) => [x + Math.cos(qq) * rr - Math.sin(qq) * d, y + .012, z + Math.sin(qq) * rr + Math.cos(qq) * d, 1]; dr([X(r, q, br), X(r, q, -br), X(r2, q2, 0)], gelb); r = r2 - .03; q = q2; } } }
+    const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); q.setAttribute('color', new T.BufferAttribute(new Float32Array(c), 4)); glut = new T.Mesh(q, glutMat); glut.renderOrder = 2; const m = new T.Group(); m.add(glut); welt.add(m); glut = m;
+    for (const k of ks) { const h = g.hex[k], [x, z] = ORT(h); marke(m, schild('v-lava', '#081c23', '#ff5a2b', '#ff5a2b'), x, hoch(h) + .16, z + .62, .4); }
   }
 
   function setzeBauten(neu) {
@@ -745,8 +822,10 @@ function create(el, haken) {
     const neu = !g || spiel.R !== g.R || Object.keys(spiel.hex).length !== Object.keys(g.hex).length || anders(spiel);
     g = spiel; opt = o; vorher = []; tat = new Map(); const taten = neu ? [] : o.taten || [];
     for (const t of taten) { if (!tat.has(t.k)) tat.set(t.k, []); tat.get(t.k).push(t); }
-    if (neu) { stuecke.clear(); fertigK = ''; for (const c of stueck.values()) weg(c.q); stueck.clear(); for (const f of figuren.values()) weg(f.q); figuren.clear(); laeuft = []; brocken = []; while (spuk.children.length) weg(spuk.children[0]); grund(); }
-    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeMarken(); setzeLohn(); const jetzt = performance.now(); if (!ruhig() && !(o.knapp && !ambient.an) && !(o.knapp && jetzt - zuletzt < 160)) for (const t of taten) zeige(t); zuletzt = jetzt; schatten = true; anstoss();
+    lavaSpaet.clear();
+    if (!neu && !ruhig() && !(o.knapp && !ambient.an)) for (const t of taten) if (t.art === 'lava' || t.art === 'asche') { lavaSpaet.set(t.k, { lava: t.art === 'asche', asche: !!t.war }); dann(t.warte + (t.art === 'lava' ? WURF : 60), () => { if (lavaSpaet.delete(t.k)) setzeGelaende(false); }); }
+    if (neu) { kronen.forEach(c => weg(c.q)); kronen = []; lavaSpaet.clear(); stuecke.clear(); fertigK = ''; for (const c of stueck.values()) weg(c.q); stueck.clear(); for (const f of figuren.values()) weg(f.q); figuren.clear(); laeuft = []; brocken = []; while (spuk.children.length) weg(spuk.children[0]); grund(); }
+    setzeGelaende(neu); setzeBauten(neu); setzeFiguren(neu); setzeKronen(neu); setzeGlut(); setzeMarken(); setzeLohn(); const jetzt = performance.now(); if (!ruhig() && !(o.knapp && !ambient.an) && !(o.knapp && jetzt - zuletzt < 160)) for (const t of taten) zeige(t); zuletzt = jetzt; schatten = true; anstoss();
   }
   /** Andere Insel? Gelände ändert sich in einer Partie nie. */
   function anders(s) { for (const k in s.hex) if (!g.hex[k] || g.hex[k].t !== s.hex[k].t) return true; return false; }
@@ -765,7 +844,7 @@ function create(el, haken) {
   function feldBei(px, py) {
     if (!g) return null; stell(ist); const { origin: o, direction: d } = ziel(px, py); if (d.y > -.02) return null;
     for (let y = 1.7; y >= 0; y -= .03) { const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t, r2 = z / 1.5, q2 = x / W3 - r2 / 2; let q = Math.round(q2), r = Math.round(r2), s = Math.round(-q2 - r2); const a = Math.abs(q - q2), b = Math.abs(r - r2), c = Math.abs(s + q2 + r2); if (a > b && a > c) q = -r - s; else if (b > c) r = -q - s;
-      const k = (q + 0) + ',' + (r + 0), h = g.hex[k]; if (!h) continue; const [hx, hz] = ORT(h), ab = Math.hypot(x - hx, z - hz); let top = hoch(h); const auf = h.fog ? .35 : h.city || h.fort || h.nat != null ? 1 : h.town != null ? .8 : h.dist ? .5 : [...figuren.values()].some(f => f.k === k) ? .7 : GIPFEL[h.t]; top += auf * klemm(1.15 - ab / .75, 0, 1); if (y <= top) return k; }
+      const k = (q + 0) + ',' + (r + 0), h = g.hex[k]; if (!h) continue; const [hx, hz] = ORT(h), ab = Math.hypot(x - hx, z - hz); let top = hoch(h); const auf = h.fog ? .35 : h.city || h.fort || h.nat != null || g.vulkan && g.vulkan.k === k ? 1 : h.town != null ? .8 : h.dist ? .5 : [...figuren.values()].some(f => f.k === k) ? .7 : GIPFEL[h.t]; top += auf * klemm(1.15 - ab / .75, 0, 1); if (y <= top) return k; }
     return null;
   }
   function lage(k) { const h = g && g.hex[k]; if (!h) return null; stell(ist); const [x, z] = ORT(h), v = new T.Vector3(x, hoch(h), z).project(kam); return { x: (v.x + 1) / 2 * breite, y: (1 - v.y) / 2 * hoehe }; }
@@ -839,7 +918,7 @@ function create(el, haken) {
     if (ambient.an || rege || dreck) lauf = requestAnimationFrame(bild);
   }
   function zeichne() {
-    const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .1 + puls * .85;
+    const z = uhr.value, puls = ambient.an ? .62 + .38 * Math.sin(z * 4.2) : .85; for (const a in markMat) markMat[a].opacity = .1 + puls * .85; glutMat.opacity = ambient.an ? .62 + .3 * Math.sin(z * 3) : .85;
     const weit = klemm(ist.d / 15, .85, 1.7); for (const s of schilder) { if (!s.parent || !s.parent.parent) schilder.delete(s); else s.scale.set(s.userData.s * weit * s.userData.b, s.userData.s * weit, 1); }
     for (const o of schweber) { if (!o.parent || !o.parent.parent) { schweber.delete(o); continue; } const u = o.userData.schwebt, w = u.gr * klemm(ist.d / 15, .85, 1.6); o.scale.setScalar(w); o.position.y = u.y + (w - .9) * .2 + Math.sin(z * 1.6 + u.f) * .035; o.rotation.y = u.pendel ? Math.sin(z * .8 + u.f) * .7 + ist.w : z * .7 + u.f; }
     if (nebel) nebel.userData.setz(z); if (auswahl) { const f = auswahl.userData.f; if (f) auswahl.position.set(f.q.position.x, f.q.position.y + .02, f.q.position.z); auswahl.rotation.y = z * .9; }
