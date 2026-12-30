@@ -179,16 +179,17 @@ function renderMap() {
   ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
 }
 
-/** Schildchen auf der Landkarte: Was bringt hier Handelsmarker, wie viele und auf welche Karte? Feld → { n, t Karte (fehlt: freie Wahl), hell: jetzt zu holen } */
+/** Schildchen auf der Landkarte: Was bringt hier Handelsmarker, wie viele und auf welche Karte? Feld → { n, t Karte (fehlt: freie Wahl), ts mehrere Karten zur Auswahl, hell: jetzt zu holen } */
 function lohnMarken(my, opts, atk, info) {
   const m = new Map(), r = g.res, q = g.queue[0], handel = my && r && r.type === 'handel' && g.phase === 'resolve', zieht = my && r && (handel || info || atk);
   g.towns.forEach((t, i) => { if (t.lord == null) { const k = t.k || Object.keys(g.hex).find(x => g.hex[x].town === i); if (k && !g.hex[k].fog) m.set(k, { n: 2, t: E.TOWNS[t.def].type, hell: !!(zieht && opts.has(k)) }); } });
   if (zieht) for (const k of opts) { const h = g.hex[k]; if (m.has(k)) continue; if (h.fog) m.set(k, { n: 1, hell: true }); else if (handel && h.city && h.city.o !== E.cur(g).id) m.set(k, { n: 2, hell: true }); else if (!handel && E.barbAt(g, k)) m.set(k, { n: 1, hell: true }); }
+  if (my && r && r.type === 'land' && r.mode === 'district' && g.phase === 'resolve') for (const k of opts) { const ts = E.districtsLeft(g, E.cur(g).id).filter(d => E.districtYield(g, k, d) >= 3); if (ts.length) m.set(k, { n: 3, ts, hell: true }); }      // Bauplätze: welche Bezirke hier den vollen Ertrag bringen
   const seq = E.events(g); if (!preview && seq[g.ev % seq.length] === 'markt') for (const k in g.hex) { const h = g.hex[k]; if (h.dist && h.owner != null && isMine(h.owner)) m.set(k, { n: E.districtYield(g, k, h.dist), t: h.dist }); }      // am Ende dieser Runde zahlen die Bezirke
   if (my && g.phase === 'token' && q && q.wo && g.hex[q.wo]) m.set(q.wo, { n: q.n, hell: true });
   return m;
 }
-const lohnSchild = l => { const b = l.t ? 29 : 21, f = l.hell ? '#081c23' : '#eef4ef'; return `<rect x="${-b}" y="-11.500" width="${2 * b}" height="23" rx="11.500" fill="${l.hell ? '#ffc83d' : '#081c23'}" stroke="${l.hell ? '#081c23' : '#ffc83d'}" stroke-width="2"/><use href="#v-marker" x="${-b + 3}" y="-7.500" width="15" height="15"/><text x="${-b + 19}" y="5.200" class="ln" fill="${f}">+${l.n}</text>${l.t ? `<use href="#i-${l.t}" x="${b - 20}" y="-7.500" width="15" height="15" style="color:${f}"/>` : ''}`; };
+const lohnSchild = l => { const ts = l.ts || (l.t ? [l.t] : []), an = l.ts ? 7 : 19, b = (an + 23 + ts.length * 17) / 2 - (ts.length ? 0.5 : 0), f = l.hell ? '#081c23' : '#eef4ef'; return `<rect x="${-b}" y="-11.500" width="${2 * b}" height="23" rx="11.500" fill="${l.hell ? '#ffc83d' : '#081c23'}" stroke="${l.hell ? '#081c23' : '#ffc83d'}" stroke-width="2"/>${l.ts ? '' : `<use href="#v-marker" x="${-b + 3}" y="-7.500" width="15" height="15"/>`}<text x="${-b + an}" y="5.200" class="ln" fill="${f}">+${l.n}</text>${ts.map((d, i) => `<use href="#i-${d}" x="${b - 20 - (ts.length - 1 - i) * 17}" y="-7.500" width="15" height="15" style="color:${f}"/>`).join('')}`; };
 /** Woher ein Handelsmarker kam, in Worten. */
 function lohnVon(h) {
   const x = h.k && g.hex[h.k];
@@ -327,7 +328,9 @@ function ghost(type) {
 }
 
 // ---------- Karte aufs Brett ziehen ----------
-// Loslassen über der Insel spielt die Karte sofort. Liegt sie dabei auf einem leuchtenden Feld, gilt es gleich als erstes Ziel.
+// Loslassen über der Insel spielt die Karte. Nur Kultur legt dabei gleich ihren ersten Marker auf das Feld darunter; bei allen anderen zeigt erst die Auswahl
+// über der Leiste (renderWahl), womit es weitergeht. Ihre Felder sind beim Ziehen nur angedeutet.
+const SOFORT = ['kultur'];
 let griff = null, zieh = null, schluckBis = 0;      // griff: Finger liegt auf einer Karte; zieh: sie ist abgehoben
 const ziehbar = () => !preview && !film && !draussen && g.phase === 'choose' && $('sheet').hidden && mine();
 function hebeAb(e) {
@@ -337,7 +340,7 @@ function hebeAb(e) {
   bild.innerHTML = `<div class="zk" style="width:${b.width}px;height:${b.height}px">${el.outerHTML.replace(/^<button/, '<div').replace(/button>$/, 'div>').replace(/ data-do="[^"]*"/, '')}</div><span class="zt"></span>`;
   document.body.append(bild);
   ortEnde();
-  zieh = { id: griff.id, type: t, bild, b, gx: griff.x - b.left, gy: griff.y - b.top, touch: e.pointerType !== 'mouse', ziele: kartenZiele(t), k: null, drauf: false, sagt: '' };
+  zieh = { id: griff.id, type: t, bild, b, gx: griff.x - b.left, gy: griff.y - b.top, touch: e.pointerType !== 'mouse', ziele: kartenZiele(t), sofort: SOFORT.includes(t), k: null, drauf: false, sagt: '' };
   griff = null;
   try { $('row').setPointerCapture(e.pointerId); } catch (_) {}      // an der Leiste, nicht an der Karte: die wird beim Zeichnen ersetzt
   document.body.classList.add('zieht'); ziehZeigen(); ziehNach(e);
@@ -346,9 +349,9 @@ function hebeAb(e) {
 function ziehZeigen() {
   const karte = $('row').querySelector(`[data-t="${zieh.type}"]`); if (karte) karte.classList.add('weg');
   const felder = new Map([...zieh.ziele].map(([k, z]) => [k, z.art]));
-  if (brett) { $('ghost').innerHTML = ''; brett.vorschau(felder); return; }
+  if (brett) { $('ghost').innerHTML = ''; brett.vorschau(zieh.sofort ? felder : [...felder.keys()]); return; }
   const an = k => { const [x, y] = hx(g.hex[k]); return `transform="translate(${x.toFixed(1)},${y.toFixed(1)})"`; };
-  $('ghost').innerHTML = !felder.size ? '' : Object.keys(g.hex).map(k => (felder.has(k) ? `<g ${an(k)} class="hl${{ nebel: ' exp', angriff: ' atk' }[felder.get(k)] || ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>` : g.hex[k].fog ? '' : `<polygon ${an(k)} class="dun" points="${P_FULL}"/>`)).join('');
+  $('ghost').innerHTML = !felder.size ? '' : !zieh.sofort ? [...felder.keys()].map(k => `<polygon class="gh" ${an(k)} points="${P_IN}"/>`).join('') : Object.keys(g.hex).map(k => (felder.has(k) ? `<g ${an(k)} class="hl${{ nebel: ' exp', angriff: ' atk' }[felder.get(k)] || ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>` : g.hex[k].fog ? '' : `<polygon ${an(k)} class="dun" points="${P_FULL}"/>`)).join('');
 }
 function ziehNach(e) {
   const z = zieh, x = e.clientX, y = e.clientY - (z.touch ? 46 : 0), s = $('stage').getBoundingClientRect();      // am Handy zielt man über der Fingerspitze, sonst verdeckt sie das Feld
@@ -359,7 +362,7 @@ function ziehNach(e) {
     const u = document.elementFromPoint(x, y);
     if (brett) { if (u === $('brett')) k = brett.feldBei(x - s.left, y - s.top); } else { const f = u && u.closest('#map [data-k]'); k = f ? f.dataset.k : null; }
   }
-  const ziel = k && z.ziele.get(k); z.k = ziel ? k : null;
+  const ziel = z.sofort && k && z.ziele.get(k); z.k = ziel ? k : null;
   if (brett) brett.umrande(z.k); else { const c = $('cursor'); if (z.k) { const [a, b] = hx(g.hex[k]); c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${a.toFixed(1)},${b.toFixed(1)})`); c.removeAttribute('display'); } else c.setAttribute('display', 'none'); }
   z.bild.style.transform = `translate(${x}px,${y}px)`;
   z.bild.firstChild.style.transform = z.drauf ? `translate(${(-z.b.width * .3).toFixed(1)}px,${z.touch ? 20 : 26}px) scale(.6)` : `translate(${-z.gx}px,${e.clientY - y - z.gy}px)`;
@@ -544,7 +547,7 @@ function setBrett(an) {
     tippen: k => tapHex(k),
     zeigen(k, e) { if (e) tipXY = [e.clientX, e.clientY - (e.pointerType === 'touch' ? 40 : 0)]; if (k !== hoverK) hoverHex(k); else if (k) placeTip(...tipXY); },
     wappen(pid, was) { const e = flugzielEl(pid, was); if (!e) return null; const z = e.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: z.left + Math.min(z.width / 2, 60) - b.left, y: z.top + z.height / 2 - b.top }; },
-    angekommen, weich,
+    angekommen, weich, unten: () => wahlHoch,
     verloren() { setTimeout(() => { if (brett && brett3d.verloren()) { setBrett(false); render(); fit(); } }, 4000); },
   });
   brett = an ? brett3d : null;
@@ -561,9 +564,9 @@ function fit() {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const k in g.hex) { if (g.hex[k].fog) continue; const [x, y] = hx(g.hex[k]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const pad = g.x ? 1.1 * W : 16;        // etwas Nebelrand zeigen
-  const w = x1 - x0 + W + pad, h = y1 - y0 + 2 * S + pad;
-  view.s = Math.max(0.3, Math.min(2.4, Math.min(b.width / w, b.height / h)));
-  view.x = b.width / 2 - (x0 + x1) / 2 * view.s; view.y = b.height / 2 - (y0 + y1) / 2 * view.s; view.user = false;
+  const w = x1 - x0 + W + pad, h = y1 - y0 + 2 * S + pad, hoch = b.height - Math.min(wahlHoch, b.height * .45);
+  view.s = Math.max(0.3, Math.min(2.4, Math.min(b.width / w, hoch / h)));
+  view.x = b.width / 2 - (x0 + x1) / 2 * view.s; view.y = hoch / 2 - (y0 + y1) / 2 * view.s; view.user = false;
   applyView();
 }
 function zoomAt(f, cx, cy) {
@@ -600,7 +603,7 @@ function blick(ks, weit) {
   hideTip();
   if (brett) fahrt = { frei, d3: brett.nah(x / S, y / S, rad, frei) };
   else {
-    const b = svg.getBoundingClientRect(), ziel = Math.max(.6, Math.min(2.4, Math.min(b.width, b.height) / ((2 * rad + 1.2) * W))), s = frei ? ziel : Math.max(view.s, ziel), z = { x: b.width / 2 - x * s, y: b.height / 2 - y * s, s };
+    const b = svg.getBoundingClientRect(), hoch = b.height - Math.min(wahlHoch, b.height * .45), ziel = Math.max(.6, Math.min(2.4, Math.min(b.width, hoch) / ((2 * rad + 1.2) * W))), s = frei ? ziel : Math.max(view.s, ziel), z = { x: b.width / 2 - x * s, y: hoch / 2 - y * s, s };
     gleite(z.x, z.y, z.s); fahrt = { frei, d2: z };
   }
 }
@@ -865,9 +868,10 @@ function renderDock() {
   const B = (ic, label, d, cls = '', o = {}) => {
     acts += `<button class="btn ${cls}" data-do="${d}"${o.aus ? ' disabled' : ''}>${ic ? /^</.test(ic) ? ic : v(ic) : ''}<span>${label}</span>${o.n != null ? `<small class="da">${o.n}</small>` : ''}</button>`;
   };
-  /** Händler oder Armeen zur Auswahl. Antippen wählt die Einheit und fährt auf der Landkarte zu ihr. */
-  let einheiten = '';
-  const einheit = (ic, name, i, info, aus) => { einheiten += `<button class="btn eh${i === r.sel ? ' gew' : ''}" data-do="einheit:${i}" aria-pressed="${i === r.sel}" title="${name} ${i + 1} wählen und auf der Karte zeigen"${aus ? ' disabled' : ''}>${v(ic)}<span>${name} ${i + 1}<small>${info}</small></span></button>`; };
+  /** Auswahl über der Leiste, auf der Landkarte: je Einheit oder Möglichkeit ein Bild. o: an gewählt, aus nicht wählbar, ok erledigt */
+  let wahl = '', forsch = '';
+  const W = (bild, name, info, d, o = {}) => { wahl += `<button class="wz${o.an ? ' an' : ''}" data-do="${d}" aria-pressed="${!!o.an}" title="${o.t || name}"${o.aus ? ' disabled' : ''}>${bild}<span>${name}<small>${info}</small></span>${o.ok ? icon('u-ok', 'wok') : ''}</button>`; };
+  const wahlBild = (art, ersatz, id = '') => bild3d(pid, art, id) || `<svg class="wb flach" style="color:${col(pid)}" aria-hidden="true"><use href="#${ersatz}"/></svg>`;
   const A = (ic, text, cls = '', gl = '') => { angaben += `<span class="an ${cls}"${gl ? ` data-gl="${gl}"` : ''}>${ic ? /^</.test(ic) ? ic : v(ic) : ''}<span>${text}</span></span>`; };
   const land = n => A(hexIcon(E.SLOT_TERRAIN[Math.max(1, Math.min(5, n)) - 1]), `Gelände bis ${terrName(n)}`);
   const farbe = (f, text) => A(`<i class="fa" style="--f:${f}"></i>`, text);
@@ -907,8 +911,11 @@ function renderDock() {
     } else if (r.type === 'wissen') {
       const nt = nextTech(me, r.adv), fehlt = nt && !ups.length ? (nt.at > me.tech ? nt.at - me.tech : nt.at - me.tech + 25 - E.TECH_LOOP) - r.adv : 0;
       was = `Rücke ${plural(r.adv, 'Feld', 'Felder')} auf der Wissensscheibe vor`; if (me.tech + r.adv > 24) A('u-info', `Nach Feld 24 geht es bei Feld ${E.TECH_LOOP} weiter`);
-      extra = `<span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</span>${forschLeiste(me, r.adv, tok)}`;
-      zahl('+1 Feld'); B('u-weiter', 'Vorrücken', 'go', 'pri aussen');
+      const steigt = ups.length ? me.row.filter(t => me.lvl[t] < ups[0]) : [];
+      forsch = `<div class="foh">${v('wissen')}<h3>Forschen</h3><span class="fon">+${r.adv}<small>${r.adv === 1 ? 'Feld' : 'Felder'}</small></span></div>${forschLeiste(me, r.adv, tok)}
+<div class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</div>${steigt.length ? `<div class="fok"><span>Zur Wahl:</span>${steigt.map(t => `<i>${v('i-' + t)}${tn(t)}</i>`).join('')}</div>` : ''}
+<div class="fom" role="group" aria-label="Handelsmarker einsetzen">${`<i class="mu weg" title="Eingesetzt">${v('marker')}</i>`.repeat(r.spent)}${`<button class="mu" data-do="spend" title="Handelsmarker einsetzen: 1 Feld weiter" aria-label="Handelsmarker einsetzen: 1 Feld weiter">${v('marker')}<b>+1</b></button>`.repeat(tok)}<span>${tok ? 'Tippe eine Münze an, jede bringt dich 1 Feld weiter' : r.spent ? 'Alle Handelsmarker eingesetzt' : 'Auf Wissen liegen gerade keine Handelsmarker'}</span></div>
+<button class="btn pri big" data-do="go">${v('u-weiter')}<span>${plural(r.adv, 'Feld', 'Felder')} vorrücken</span></button>`;
     } else if (r.type === 'handel') {
       was = r.sel == null ? 'Wähle einen Händler' : me.car.length > 1 ? `Tippe das Ziel für Händler ${r.sel + 1} an` : 'Tippe das Ziel für deinen Händler an';
       if (r.sel != null) {
@@ -917,15 +924,18 @@ function renderDock() {
         if (g.x) A('nebel', 'am Ende Nebel lüften', '', 'nebel');
         if (none) achtung = 'Gerade ist nichts erreichbar';
       }
-      if (me.car.length > 1) me.car.forEach((c, i) => { if (!r.moved.includes(i)) einheit('haendler', 'Händler', i, traegt(me.id, 'car', i) ? 'mit Bruchstück' : c == null ? 'im Lager' : g.hex[c].city ? 'in der Stadt' : E.TERRAIN[g.hex[c].t].name); });
+      me.car.forEach((c, i) => { const weg = r.moved.includes(i), name = me.car.length > 1 ? `Händler ${i + 1}` : 'Händler'; W(wahlBild('haendler', 'p-cart'), name, weg ? 'ist gezogen' : traegt(me.id, 'car', i) ? 'mit Bruchstück' : c == null ? 'im Lager' : g.hex[c].city ? 'in der Stadt' : E.TERRAIN[g.hex[c].t].name, `einheit:${i}`, { an: i === r.sel, aus: weg, ok: weg, t: `${name} wählen und auf der Karte zeigen` }); });
       zahl('+1 Feld'); fertig(none && r.sel != null);
     } else if (r.type === 'bau') {
-      if (!r.mode) { was = 'Was soll entstehen?'; B('stadt', 'Stadt gründen', 'mode:city', 'pri'); B('wunder', 'Weltwunder bauen', 'mode:wonder', 'pri'); nichts('Nichts bauen'); }
+      const fest = !!(r.used || r.spent), wz = r.w || (E.CATS.map(c => g.market[c][0]).find(Boolean) || 'steinkreis');
+      W(wahlBild('stadt', 'p-city'), 'Stadt', 'gründen', 'wahl:city', { an: r.mode === 'city', aus: fest, t: 'Stadt gründen: Bauplätze auf der Karte zeigen' });
+      W(wahlBild('wunder', 'v-wunder', wz), 'Weltwunder', !r.w ? 'auswählen' : r.used ? E.WONDER[r.w].name : 'wechseln', 'wahl:wonder', { an: r.mode === 'wonder', aus: !!r.used, t: 'Weltwunder bauen: Auswahl öffnen' });
+      if (!r.mode) { was = 'Was soll entstehen?'; nichts('Nichts bauen'); }
       else if (r.mode === 'city') {
         was = 'Tippe das Feld für die neue Stadt an'; land(r.slot); A('schritt', `${plural(r.range, 'Feld', 'Felder')} weit`); A('haendler', 'oder beim Händler'); A('u-nichts', 'nicht neben Städten');
         if (none) achtung = 'Gerade passt kein Feld';
-        B('wunder', 'Lieber Weltwunder', 'mode:wonder'); nichts('Nichts bauen');
-      } else if (!r.w) { was = 'Wähle ein Weltwunder'; A('prod', `${r.prod} Produktion`, 'wichtig', 'prod'); B('wunder', 'Weltwunder ansehen', 'sheet:market', 'pri'); B('stadt', 'Lieber Stadt', 'mode:city'); nichts('Nichts bauen'); }
+        nichts('Nichts bauen');
+      } else if (!r.w) { was = 'Tippe auf „Weltwunder“ und wähle eines aus'; A('prod', `${r.prod} Produktion`, 'wichtig', 'prod'); nichts('Nichts bauen'); }
       else {
         const w = E.WONDER[r.w], rt = E.CAT_RES[w.cat], cost = E.wonderCost(g, r.w), da = r.prod >= cost;
         was = da ? `${w.name}: Tippe die Stadt an, in der es stehen soll` : `${w.name}: Setze Handelsmarker oder Rohstoffe ein`;
@@ -933,7 +943,6 @@ function renderDock() {
         zahl('+1');
         B(resIcon(rt), `+2 ${E.RES[rt].name}`, 'useRes', '', { aus: me.res[rt] <= 0, n: `${me.res[rt]} da` });
         g.nats.forEach((n, i) => { if (n.holder === me.id && E.NATURALS[n.def].res === rt) B(resIcon(rt), `+2 ${E.NATURALS[n.def].name}`, `useNat:${i}`, '', { aus: me.natUsed.includes(i) }); });
-        if (!r.used) B('u-tausch', 'Anderes Wunder', 'sheet:market');
         nichts('Nichts bauen');
       }
     } else if (r.type === 'wehr') {
@@ -945,32 +954,53 @@ function renderDock() {
           farbe('var(--buoy)', 'ziehen'); farbe('var(--blood)', 'angreifen'); farbe('var(--foam)', 'Nebel lüften');
           if (me.arm[r.sel] == null) A('stadt', 'startet in einer deiner Städte');
         }
-        if (me.arm.length > 1) me.arm.forEach((a, i) => einheit('armee', 'Armee', i, a == null ? 'im Lager' : (traegt(me.id, 'arm', i) ? 'mit Bruchstück, ' : '') + plural(r.mp[i], 'Schritt', 'Schritte'), r.mp[i] <= 0));
+        me.arm.forEach((a, i) => { const weg = r.mp[i] <= 0, name = me.arm.length > 1 ? `Armee ${i + 1}` : 'Armee'; W(wahlBild('armee', 'p-army'), name, weg ? 'ist gezogen' : a == null ? 'im Lager' : (traegt(me.id, 'arm', i) ? 'mit Bruchstück, ' : '') + plural(r.mp[i], 'Schritt', 'Schritte'), `einheit:${i}`, { an: i === r.sel, aus: weg, ok: weg, t: `${name} wählen und auf der Karte zeigen` }); });
         fertig(none && r.sel != null);
       }
-      else if (!r.mode) { was = 'Was willst du tun?'; A('kampf', `Kampfwert ${r.base} + Würfel`, '', 'kampf'); B('kampf', 'Angreifen', 'mode:attack', 'pri', { n: `${r.attacks}×` }); B('fest', 'Befestigen', 'mode:reinforce', 'pri', { n: `${r.rein} Marker` }); nichts('Nichts tun'); }
-      else if (r.mode === 'attack') {
-        was = 'Tippe ein Ziel zum Angreifen an'; A('reich', `noch ${plural(r.left, 'Angriff', 'Angriffe')}`, 'wichtig'); A('kampf', `Kampfwert ${r.base} + Würfel`, '', 'kampf'); A('schritt', `${plural(r.range, 'Feld', 'Felder')} ab deinem Gebiet`);
-        if (none) achtung = 'Gerade ist kein Ziel in Reichweite';
-        if (!r.did) B('fest', 'Lieber befestigen', 'mode:reinforce'); fertig(none);
-      } else { reinforce(); if (!r.did && !r.spent) B('kampf', 'Lieber angreifen', 'mode:attack'); fertig(r.left <= 0 || none); }
+      else {
+        const los = !!(r.did || r.spent);
+        W(wahlBild('armee', 'p-army'), 'Angreifen', `${r.attacks}×`, 'wahl:attack', { an: r.mode === 'attack', aus: los && r.mode !== 'attack', t: 'Angreifen: Ziele auf der Karte zeigen' });
+        W(wahlBild('fest', 'v-fest'), 'Befestigen', `${r.rein} Marker`, 'wahl:reinforce', { an: r.mode === 'reinforce', aus: los && r.mode !== 'reinforce', t: 'Marker befestigen: Felder auf der Karte zeigen' });
+        if (!r.mode) { was = 'Was willst du tun?'; nichts('Nichts tun'); }
+        else if (r.mode === 'attack') {
+          was = 'Tippe ein Ziel zum Angreifen an'; A('reich', `noch ${plural(r.left, 'Angriff', 'Angriffe')}`, 'wichtig'); A('kampf', `Kampfwert ${r.base} + Würfel`, '', 'kampf'); A('schritt', `${plural(r.range, 'Feld', 'Felder')} ab deinem Gebiet`);
+          if (none) achtung = 'Gerade ist kein Ziel in Reichweite';
+          fertig(none);
+        } else { reinforce(); fertig(r.left <= 0 || none); }
+      }
     } else if (r.type === 'land') {
-      if (!r.mode) { was = 'Was willst du tun?'; B('bezirk', 'Bezirk anlegen', 'mode:district', 'pri', { n: `${r.n}×` }); B('fest', 'Befestigen', 'mode:reinforce', 'pri', { n: `${r.rein} Marker` }); nichts('Nichts tun'); }
+      const los = !!(r.did || r.spent), frei = E.districtsLeft(g, pid)[0] || Object.keys(E.DISTRICTS)[0];
+      W(wahlBild('bezirk', 'v-bezirk', frei), r.n > 1 ? 'Bezirke' : 'Bezirk', r.n > 1 ? `bauen, ${r.n}×` : 'bauen', 'wahl:district', { an: r.mode === 'district', aus: los && r.mode !== 'district', t: 'Bezirk bauen: Bauplätze auf der Karte zeigen' });
+      W(wahlBild('fest', 'v-fest'), 'Befestigen', `${r.rein} Marker`, 'wahl:reinforce', { an: r.mode === 'reinforce', aus: los && r.mode !== 'reinforce', t: 'Marker befestigen: Felder auf der Karte zeigen' });
+      if (!r.mode) { was = 'Was willst du tun?'; nichts('Nichts tun'); }
       else if (r.mode === 'district') {
-        was = 'Tippe ein Feld neben deiner Stadt an'; A('bezirk', `noch ${plural(r.left, 'Bezirk', 'Bezirke')}`, 'wichtig', 'bezirk'); land(r.slot); A('u-info', 'jede Art nur einmal'); A('stadt', 'höchstens 2 je Stadt');
+        was = 'Tippe ein Feld neben deiner Stadt an'; A('bezirk', `noch ${plural(r.left, 'Bezirk', 'Bezirke')}`, 'wichtig', 'bezirk'); land(r.slot);
+        if (!none) A('<b class="v3">+3</b>', [...lohnMarken(true, new Set(E.hexOptions(g)), false, null).values()].some(l => l.ts) ? 'diese Bezirke bringen dort den vollen Ertrag' : 'voller Ertrag geht gerade nirgends');
+        A('u-info', 'jede Art nur einmal'); A('stadt', 'höchstens 2 je Stadt');
         if (none) achtung = 'Gerade passt kein Feld';
-        if (!r.did) B('fest', 'Lieber befestigen', 'mode:reinforce'); fertig(none);
-      } else { reinforce(); if (!r.did && !r.spent) B('bezirk', 'Lieber Bezirk', 'mode:district'); fertig(r.left <= 0 || none); }
+        fertig(none);
+      } else { reinforce(); fertig(r.left <= 0 || none); }
     }
   }
   if (my && g.phase === 'confirm') { B('u-zug', 'Zug beenden', 'end', 'pri aussen'); if (fertigK !== undoKey) { fertigK = undoKey; fertigSeit = Date.now(); } } else fertigK = '';
-  if (einheiten) acts = `<span class="ehn" role="group" aria-label="Einheit wählen">${einheiten}</span>` + acts;
   if (canUndo()) acts = `<button class="btn zur${g.phase === 'confirm' ? '' : ' kurz'}" data-do="undo" aria-label="Zug zurücknehmen" title="Zug zurücknehmen">${v('u-undo')}<span>Zurücknehmen</span></button>` + acts;
   if (achtung) A('u-info', achtung, 'achtung');
   if (!my && net.live) { const t = andere().find(wartet); if (t) B('u-leute', `Tisch ${t.code}: ${dranText(t)}`, 'watch:' + t.code, 'pri'); }      // die Wartezeit für eine andere Partie nutzen
   $('prompt').innerHTML = `<div class="wer"><button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button>${karte ? `<button class="mit" data-do="card:${karte}" title="Karte ansehen">${v('i-' + karte)}${tn(karte)}${stufe(me.lvl[karte])}</button>` : ''}</div><div class="say">${was ? `<p class="was">${was}</p>` : ''}${extra}${angaben ? `<div class="ans">${angaben}</div>` : ''}</div>`;
-  $('acts').innerHTML = acts;
+  $('acts').innerHTML = acts; renderWahl(wahl, forsch);
+  if (my && brett && g.phase === 'choose') { clearTimeout(vorratT); vorratT = setTimeout(() => { if (brett && g && !preview && g.players[pid]) for (const a of ['armee', 'haendler', 'stadt', 'fest']) bild3d(pid, a); }, 900); }      // Bilder schon zeichnen, bevor eine Karte gespielt wird
   if (zieh) { if (ziehbar()) ziehZeigen(); else ziehEnde(false); }
+}
+let vorratT = 0, wahlHtml = '', wahlHoch = 0;      // wahlHoch: so viele Bildpunkte deckt die Auswahl unten auf der Landkarte ab
+/** Bild einer Figur oder eines Bauwerks im Stil des Clans, wie auf dem 3D-Brett; leer auf der flachen Karte. */
+function bild3d(pid, art, id = '') { const s = brett && EilandBrett.bild(art, { farbe: col(pid), stil: g.players[pid].clan, id }); return s ? `<img class="wb" src="${s}" alt="" draggable="false">` : ''; }
+/** Auswahl zur gespielten Karte, unten auf der Landkarte: Einheiten oder Möglichkeiten. Beim Forschen liegt dort die Wissensscheibe. */
+function renderWahl(wahl, forsch) {
+  const el = $('wahl'), html = forsch || wahl, neu = !wahlHtml;
+  if (html !== wahlHtml) { el.innerHTML = wahlHtml = html; el.className = forsch ? 'forsch' : ''; if (html) el.classList.toggle('neu', neu); }
+  el.hidden = !html; const hoch = wahl && html ? el.offsetHeight + 8 : 0; if (hoch === wahlHoch) return;
+  wahlHoch = hoch; $('stage').style.setProperty('--wh', hoch + 'px');      // so hoch rückt, was sonst unten auf der Landkarte liegt
+  weichBis = performance.now() + 400; if (!fahrt && !(brett ? brett.nutzer : view.user)) { if (brett) brett.fit(); else fitWeich(); }      // die Insel bleibt ganz zu sehen
 }
 const endText = () => (g.sturm ? (g.sturm.ende === 'sieg' ? 'Ihr habt die Plünderer geschlagen.' : 'Die Plünderer behalten die Insel.') : `${pname(g.winner)} gewinnt die Partie.`);
 /** Was die anderen Geräte sehen, solange jemand anderes am Zug ist. */
@@ -998,9 +1028,8 @@ function renderCoach() {
   let felder = t.felder || [], ziel = null;
   if (t.karte) {
     const z = kartenZiele(t.karte);
-    if (z.size) { ziel = EilandLehre.rat([...z.values()][0].bild, [...z.keys()], t.karte); felder = [{ k: ziel, l: 'Hierher' }]; }
-    else if (t.karte !== 'wissen') t.tun = `Zieh ${tn(t.karte)} auf die Insel.`;
-    if (t.karte === 'wissen') t.tun = 'Zieh Wissen irgendwo auf die Insel.';
+    if (z.size && SOFORT.includes(t.karte)) { ziel = EilandLehre.rat([...z.values()][0].bild, [...z.keys()], t.karte); felder = [{ k: ziel, l: 'Hierher' }]; }
+    else t.tun = `Zieh ${tn(t.karte)} irgendwo auf die Insel.`;
   }
   zeiger(felder); handZeigen(t.karte, ziel, done.length);
   const punkte = K.karten.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('');
@@ -1099,7 +1128,16 @@ function run(a) {
   if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
   const res = EilandStat.act(g, a);
   if (!res.ok) { toast(res.err); return; }
+  const neu = vorwahl(), folge = neu && a.t !== 'play' && fahrt && !fahrt.ort;
   commit(); render(); pending();
+  if (folge && neu.t === 'pick' && g.res && g.res.sel === neu.i && $('sheet').hidden) zeigeEinheit(neu.i);      // war die Karte schon bei einer Einheit, fährt sie zur nächsten mit
+}
+/** Wählt gleich das Erste vor: die nächste freie Einheit oder die erste Möglichkeit einer Karte mit zweien. Rückgabe: die Aktion dazu. */
+function vorwahl() {
+  const r = g.res; if (g.phase !== 'resolve' || !r || r.combat || !mine()) return null;
+  const p = E.cur(g), i = r.sel != null ? -1 : r.type === 'handel' ? p.car.findIndex((_, j) => !r.moved.includes(j)) : armyMode(r) ? r.mp.findIndex(m => m > 0) : -1;
+  const m = r.mode ? null : { bau: 'city', land: 'district', wehr: 'attack' }[r.type], a = i >= 0 ? { t: 'pick', i } : m ? { t: 'mode', m } : null;
+  return a && EilandStat.act(g, a).ok ? a : null;
 }
 /** Hält den neuen Stand fest: im Browser oder am Tisch. */
 function commit() { if (net.code) { net.rev++; push(); } else { verbucheHier(); save(); } }
@@ -2157,6 +2195,13 @@ const DO = {
   mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
   pick(i) { run({ t: 'pick', i: +i }); },
   zeig(k) { hide(); const h = g.hex[k]; if (!h) return; const [x, y] = hx(h); if (brett) brett.nah(x / S, y / S, 2.5); else { const b = svg.getBoundingClientRect(), s = Math.max(view.s, 1); gleite(b.width / 2 - x * s, b.height / 2 - y * s, s); } setTimeout(() => zeiger([{ k, l: hexTitle(h) }]), 60); setTimeout(() => { coachSig = ''; zeiger([]); renderCoach(); }, 3800); },
+  /** Eine der beiden Möglichkeiten einer Karte. Wer sie antippt, sieht auf der Landkarte, wo es geht; das Weltwunder führt in seine Auswahl. */
+  wahl(m) {
+    const r = g.res; if (!r || !mine()) return;
+    if (m === 'wonder') return r.mode === 'wonder' ? r.used ? undefined : SHEETS.market() : DO.mode(m);
+    if (r.mode !== m) run({ t: 'mode', m });
+    if (g.res && g.res.mode === m) { const ks = E.hexOptions(g); if (ks.length) blick(ks, 1); }
+  },
   einheit(i) { if (!g.res || !mine()) return; if (g.res.sel !== +i) run({ t: 'pick', i: +i }); if (g.res && g.res.sel === +i) zeigeEinheit(+i); },
   useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
   wonder(id) { hide(); run({ t: 'wonder', id }); },

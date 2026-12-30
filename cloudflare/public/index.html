@@ -155,9 +155,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #prompt .say small{color:var(--mist);font-size:13.5px}
 #acts{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 11px}
 #acts .aussen{margin-left:auto}
-.ehn{display:flex;gap:6px}
-#acts .eh{padding-block:5px 8px;justify-content:flex-start;text-align:left}.eh .v{width:24px;height:24px;flex:none}.eh small{display:block;font-size:12px;font-weight:600;opacity:.85;line-height:1.15;white-space:nowrap}
-.eh.gew{box-shadow:inset 0 -3px 0 #b9c4bd,0 0 0 2.5px var(--buoy)}
 #acts:empty{display:none}
 #row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:4px 10px 10px}
 #row.six{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
@@ -908,9 +905,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media (max-width:639px),(max-height:560px){
   #dock.spielt #row{display:none}
 }
-@media (max-width:639px){
-  .ehn{order:-1;flex:1 0 100%}.ehn .eh{flex:1 1 0;min-width:0;padding-inline:8px!important}.eh small{overflow:hidden;text-overflow:ellipsis}
-}
 /* Forschen: Leiste mit Fortschritt, Plan und Rest der Handelsmarker */
 .fl{display:flex;gap:2px;max-width:640px;margin:31px 0 21px}
 .fl i{position:relative;flex:1 1 0;height:13px;border-radius:3px;background:var(--raised);font-style:normal}.fl i:first-child{border-radius:7px 3px 3px 7px}.fl i:last-child{border-radius:3px 7px 7px 3px}
@@ -978,6 +972,43 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 .vkasten>.v{width:38px;height:38px;flex:none} .lq>.crest{flex:none;width:24px;height:28px} .vkasten p{margin:2px 0 0;font-size:14.5px;line-height:1.35;color:var(--mist)}
 .vkasten.heiss{box-shadow:inset 0 0 0 2px #ff5a2b}
 .tog input:disabled+span{opacity:.85}
+
+/* ---------- Auswahl zur gespielten Karte: Einheiten und Möglichkeiten als Bilder unten auf der Landkarte ---------- */
+#wahl{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);z-index:3;display:flex;gap:9px;max-width:calc(100% - 16px)} #wahl[hidden]{display:none}
+.wz{position:relative;display:grid;justify-items:center;align-content:end;gap:1px;flex:0 1 116px;width:116px;min-width:0;border:0;border-radius:14px;padding:5px 7px 7px;background:rgba(8,28,35,.93);color:var(--foam);box-shadow:0 0 0 2px var(--line),0 4px 0 rgba(4,14,18,.6);transition:transform .14s,background .14s}
+.wb{display:block;width:76px;height:76px;margin-top:-20px;object-fit:contain;filter:drop-shadow(0 3px 2px rgba(0,0,0,.45));pointer-events:none} .wb.flach{width:52px;height:52px;margin-top:0}
+.wz span{font-weight:700;font-size:15.5px;line-height:1.15;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis} .wz small{display:block;font-size:12.5px;font-weight:600;color:var(--mist);line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.wz.an{background:var(--paper);color:var(--ink);box-shadow:0 0 0 2px var(--ink),0 0 0 5.5px var(--buoy),0 8px 18px rgba(4,14,18,.55)} .wz.an small{color:var(--ink2)} .wz.an .wb:not(.flach){transform:scale(1.12);transform-origin:50% 90%}
+.wz:disabled{cursor:default} .wz:disabled .wb,.wz:disabled span{opacity:.5;filter:grayscale(.7)} .wok{position:absolute;right:6px;top:6px;width:22px;height:22px;padding:3px;border-radius:50%;background:var(--weide);color:var(--ink)}
+@media (hover:hover){.wz:hover:not(:disabled){transform:translateY(-3px)}}
+@media (max-width:639px){#wahl{gap:7px}.wz{flex-basis:104px;width:104px;border-radius:12px;padding:4px 5px 6px}.wb{width:62px;height:62px;margin-top:-16px}.wb.flach{width:42px;height:42px}.wz span{font-size:14px}.wz small{font-size:12px}}
+/* was sonst unten auf der Landkarte liegt, rückt darüber */
+#stage #toast{bottom:calc(12px + var(--wh,0px))} #stage #lohn{bottom:calc(12px + var(--wh,0px))}
+@media (max-width:1179px){#stage #meldungen{bottom:calc(10px + var(--wh,0px))}}
+@media (max-width:899px){#stage #toast,#stage #lohn{bottom:calc(62px + var(--wh,0px))}#stage #meldungen,#stage #uhr{bottom:calc(58px + var(--wh,0px))}#stage #vorrat{bottom:calc(10px + var(--wh,0px))}}
+.coached #stage #toast{bottom:auto}
+@media (min-width:900px){.coached #wahl:not(.forsch){left:calc(50% + 190px)}.coached #stage #vorrat{bottom:calc(10px + var(--wh,0px))}}
+.imfilm #wahl,.draussen #wahl{display:none}
+/* Forschen: Wissensscheibe über der Landkarte, Handelsmarker als Münzen zum Antippen */
+#wahl.forsch{inset:0;margin:auto;transform:none;width:min(580px,calc(100% - 20px));height:fit-content;max-width:none;max-height:calc(100% - 14px);overflow:auto;z-index:4;display:grid;gap:10px;padding:15px 18px 18px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 3px var(--ink),0 0 0 6px #a78bfa,0 22px 50px rgba(4,14,18,.7)} #wahl.forsch[hidden]{display:none}
+.foh{display:flex;align-items:center;gap:10px} .foh>.v{width:34px;height:34px} .foh h3{margin:0;font-size:29px;line-height:1} .fon{margin-left:auto;display:flex;align-items:baseline;gap:5px;font:800 34px/1 var(--display);color:var(--buoy)} .fon small{font:700 14px/1 var(--body);color:var(--mist)}
+#wahl .fl{max-width:none;margin:29px 0 19px} #wahl .fmehr{margin:0;color:var(--mist)} #wahl .upv{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;font-size:16px;font-weight:600}
+.fok{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:14px;font-weight:600} .fok span{color:var(--mist);margin-right:2px} .fok i{display:flex;align-items:center;gap:5px;font-style:normal;border-radius:7px;padding:3px 9px 3px 6px;background:var(--sea)} .fok .v{width:17px;height:17px}
+.fom{display:flex;flex-wrap:wrap;align-items:center;gap:9px 15px;border-radius:13px;background:var(--sea);padding:10px 12px;min-height:66px} .fom>span{flex:1 1 170px;font-size:14.5px;font-weight:600;line-height:1.3;color:var(--mist)}
+.mu{position:relative;display:grid;place-items:center;width:52px;height:52px;border:0;border-radius:50%;padding:0;background:var(--paper);box-shadow:0 0 0 3px var(--buoy),0 4px 0 3px #04121a} .mu .v{width:36px;height:36px} .mu b{position:absolute;right:-7px;bottom:-6px;border-radius:99px;padding:3px 6px;background:var(--buoy);color:var(--ink);font:800 13px/1 var(--body);box-shadow:0 0 0 2px var(--ink)} .mu.weg{opacity:.4;box-shadow:none;background:none;outline:2px dashed var(--mist);outline-offset:-3px}
+button.mu:active{transform:translateY(3px)}
+@media (hover:hover){button.mu:hover{filter:brightness(1.1);transform:scale(1.07)}}
+@media (prefers-reduced-motion:no-preference){button.mu{animation:muenzruf 1.9s ease-in-out infinite}@keyframes muenzruf{0%,100%{box-shadow:0 0 0 3px var(--buoy),0 4px 0 3px #04121a}50%{box-shadow:0 0 0 6px rgba(255,200,61,.65),0 4px 0 3px #04121a}}
+  #wahl.neu .wz{animation:wrein .34s cubic-bezier(.2,1.4,.4,1) backwards}#wahl.neu .wz:nth-child(2){animation-delay:60ms}#wahl.neu .wz:nth-child(3){animation-delay:120ms}#wahl.forsch.neu{animation:wrein .28s cubic-bezier(.2,1.2,.4,1)}@keyframes wrein{from{transform:translateY(46px) scale(.85);opacity:0}}}
+@media (min-width:900px){.coached #wahl.forsch{left:396px}}
+@media (max-width:639px),(max-height:560px){#wahl.forsch{gap:7px;padding:10px 13px 13px}.foh h3{font-size:24px}.fon{font-size:28px}.mu{width:46px;height:46px}.fom{min-height:0;padding:9px 11px}#wahl .fl .plan .lv{font-size:25px}#wahl .fl .lv{font-size:18px}}
+#prompt .v3{border-radius:99px;padding:1px 6px;background:var(--buoy);color:var(--ink);font-size:12.5px}
+/* Handy quer: wenig Höhe, also flache Knöpfe, knappe Angaben und Forschen über dem ganzen Bild */
+@media (max-height:560px){
+  #wahl{bottom:7px} .wz{display:flex;align-items:center;gap:6px;flex-basis:auto;width:auto;padding:3px 10px 4px 5px;text-align:left} .wb,.wb.flach{width:34px;height:34px;margin-top:0} .wz.an .wb:not(.flach){transform:none} .wok{position:static}
+  #dock.spielt #prompt .an:not(.wichtig,.achtung){display:none} #dock.spielt #prompt .ans:not(:has(.wichtig,.achtung)){display:none}
+  #wahl.forsch{position:fixed;z-index:9} #stage #vorrat{bottom:10px!important}
+}
 
 </style>
 </head>
@@ -1295,6 +1326,7 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
     <div id="zoom"><button id="glocke" data-do="sheet:meldungen" aria-label="Meldungen" title="Meldungen" hidden><svg aria-hidden="true"><use href="#u-glocke"/></svg><b></b></button><button data-do="zoom:1" aria-label="Vergrößern">+</button><button data-do="zoom:-1" aria-label="Verkleinern">−</button><button data-do="fit" aria-label="Ganze Insel zeigen" title="Ganze Insel zeigen (Karte verschieben: ziehen oder W, A, S, D)"><svg><use href="#u-fit"/></svg></button><button class="nur3d" data-do="dreh" aria-label="Karte drehen" title="Karte drehen (rechte Maustaste oder zwei Finger)" hidden><svg><use href="#u-dreh"/></svg></button><button data-do="ton"><svg><use href="#u-ton"/></svg></button><button id="flach" data-do="flach" hidden></button></div>
     <button id="vorrat" hidden></button>
     <div id="zeiger" aria-hidden="true"></div>
+    <div id="wahl" role="group" aria-label="Auswahl zur gespielten Karte" hidden></div>
     <div id="orte" aria-hidden="true"></div>
     <div id="meldungen" role="log" aria-label="Meldungen"></div>
     <div id="lohn" role="status"></div>
@@ -3239,7 +3271,7 @@ const EVENT = {
   zug: ['Die Plünderer sind gezogen', 'Das geschieht immer wieder am Ende einer Runde. Sie überrennen Marker und Städte. Befestigte Marker halten sie einmal auf.'],
   markt: ['Das war ein Markttag', 'Jeder Clan bekam Handelsmarker. Sie liegen auf deinen Karten. Spielst du so eine Karte, darfst du sie einsetzen, und jeder zählt +1.'],
 };
-const card = t => `#row [data-t="${t}"]`, act = d => `#acts [data-do="${d}"]`;
+const card = t => `#row [data-t="${t}"]`, act = d => `#acts [data-do="${d}"]`, wahl = d => `#wahl [data-do="${d}"]`;
 const kursVon = g => KURSE[g.tut && g.tut.kurs] || KURSE.basis;
 const start = kurs => ({ step: 0, kurs: KURSE[kurs] ? kurs : 'basis', ev: [] });
 /** Legt die Fokuskarten so, wie die Lektion sie braucht. */
@@ -3269,31 +3301,31 @@ function resolving(g) {
   if (r.type === 'kultur') return r.left > 0 && !none ? { title: r.left === 1 ? 'Noch 1 Marker' : `Lege ${r.left} Marker`, text: 'Liegt auf einem Feld ein Rohstoff, bekommst du ihn dazu.', tun: 'Tippe ein leuchtendes Feld an.', felder }
     : { title: 'Alles gelegt', tun: 'Tippe auf „Fertig“.', aim: act('done') };
   if (r.type === 'bau') {
-    if (!r.mode) return { title: 'Stadt oder Weltwunder?', text: 'Weltwunder sind am Anfang noch teuer. Eine Stadt bringt dir jetzt mehr.', tun: 'Tippe auf „Stadt gründen“.', aim: act('mode:city') };
+    if (!r.mode) return { title: 'Stadt oder Weltwunder?', text: 'Weltwunder sind am Anfang noch teuer. Eine Stadt bringt dir jetzt mehr.', tun: 'Tippe auf „Stadt“.', aim: wahl('wahl:city') };
     if (r.mode === 'city') return none ? { title: 'Kein Platz', text: 'Gerade passt kein Feld für eine Stadt.', tun: 'Tippe auf „Nichts bauen“ und versuche es später.', aim: act('done') }
-      : { title: 'Wähle den Bauplatz', text: 'Gut ist viel freies Land ringsum. Eine Stadt darf nie direkt neben einer anderen oder einem Freien Ort stehen.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+      : { title: 'Wähle den Bauplatz', text: 'Gut ist viel freies Land ringsum. Eine Stadt darf nie direkt neben einer anderen oder einem Freien Ort stehen. Weltwunder sind am Anfang noch zu teuer.', tun: 'Tippe ein leuchtendes Feld an.', felder };
     return { title: 'Weltwunder', text: 'Deine Produktion muss die Kosten decken. Handelsmarker zählen +1, passende Rohstoffe +2. Reicht es nicht, tippe auf „Nichts bauen“.' };
   }
-  if (r.type === 'wissen') return { title: 'Rücke vor', text: `Du kommst ${r.adv} Felder weit.`, tun: 'Tippe auf „Vorrücken“.', aim: act('go') };
+  if (r.type === 'wissen') return { title: 'Rücke vor', text: `Du kommst ${r.adv} Felder weit. ${g.players[ME].tok.wissen ? 'Für jede Münze, die du einsetzt, geht es ein Feld weiter.' : 'Liegen Handelsmarker auf Wissen, bringt jeder ein Feld dazu.'}`, tun: `Tippe auf „${r.adv} Felder vorrücken“.`, aim: wahl('go') };
   if (r.type === 'wehr') {
     if (g.x) {
-      if (r.sel == null) return { title: 'Wähle eine Armee', tun: 'Tippe unten eine Armee an.', aim: '#acts' };
+      if (r.sel == null) return { title: 'Wähle eine Armee', tun: 'Tippe unten eine Armee an.', aim: '#wahl' };
       return none ? { title: 'Kein Weg frei', tun: 'Tippe auf „Fertig“.', aim: act('done') }
         : { title: 'Wohin mit der Armee?', text: `Sie hat ${r.mp[r.sel]} Schritte. Gelbe Felder betritt sie, auf roten kämpft sie, helle deckt sie auf. Vor dem Nebel bleibt sie stehen.`, tun: g.hex[k].fog ? 'Tippe ein helles Nebelfeld an.' : 'Tippe ein markiertes Feld an.', felder };
     }
-    if (!r.mode) return { title: 'Angreifen oder befestigen?', text: 'Dein Kampfwert ist gerade hoch, das ist die Gelegenheit. Befestigen schützt deine Marker vor Plünderern.', tun: 'Tippe auf „Angreifen“.', aim: act('mode:attack') };
+    if (!r.mode) return { title: 'Angreifen oder befestigen?', text: 'Dein Kampfwert ist gerade hoch, das ist die Gelegenheit. Befestigen schützt deine Marker vor Plünderern.', tun: 'Tippe auf „Angreifen“.', aim: wahl('wahl:attack') };
     if (r.mode === 'attack') return none ? { title: 'Kein Ziel mehr', tun: 'Tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Wähle ein Ziel', text: `Du kämpfst mit ${r.base} plus Würfel. Plünderer schützt nur ihr Gelände, sie sind leichte Beute. Ein Freier Ort verteidigt sich mit 8.`, tun: 'Tippe ein rotes Feld an.', felder };
+      : { title: 'Wähle ein Ziel', text: `Du kämpfst mit ${r.base} plus Würfel. Plünderer schützt nur ihr Gelände, sie sind leichte Beute. Ein Freier Ort verteidigt sich mit 8. Statt anzugreifen, könntest du auch deine Marker befestigen.`, tun: 'Tippe ein rotes Feld an.', felder };
     return none ? { title: 'Alles befestigt', tun: 'Tippe auf „Fertig“.', aim: act('done') } : { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an.' };
   }
   if (r.type === 'land') {
-    if (!r.mode) return { title: 'Bezirk oder Befestigung?', text: 'Je früher ein Bezirk steht, desto öfter bringt er dir etwas ein.', tun: 'Tippe auf „Bezirk anlegen“.', aim: act('mode:district') };
+    if (!r.mode) return { title: 'Bezirk oder Befestigung?', text: 'Je früher ein Bezirk steht, desto öfter bringt er dir etwas ein.', tun: 'Tippe auf „Bezirk“.', aim: wahl('wahl:district') };
     if (r.mode === 'district') return none ? { title: 'Kein Platz', tun: 'Tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände auf den Nachbarfeldern mit. Danach zeigt dir eine Liste, welcher Bezirk hier am meisten bringt.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände auf den Nachbarfeldern mit. Steht „+3“ auf einem Feld, bringen die Bezirke daneben dort den vollen Ertrag.', tun: 'Tippe ein leuchtendes Feld an.', felder };
     return { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an oder auf „Fertig“.' };
   }
   if (r.type === 'handel') {
-    if (r.sel == null) return { title: 'Wähle einen Händler', tun: 'Tippe unten einen Händler an.', aim: '#acts' };
+    if (r.sel == null) return { title: 'Wähle einen Händler', tun: 'Tippe unten einen Händler an.', aim: '#wahl' };
     return none ? { title: 'Nichts erreichbar', text: 'Für einen Handelsmarker kommt der Händler ein Feld weiter.', tun: 'Sonst tippe auf „Fertig“.', aim: act('done') }
       : g.hex[k].town != null ? { title: 'Ein Freier Ort in Reichweite', text: 'Dort bekommst du 2 Handelsmarker und die Bündniskarte. Danach kehrt der Händler heim.', tun: 'Tippe den Freien Ort an.', felder }
         : { title: 'Geh ihm entgegen', text: 'Der Freie Ort ist noch zu weit weg. Der Händler bleibt unterwegs stehen und zieht beim nächsten Mal weiter.', tun: 'Tippe ein leuchtendes Feld an.', felder };
@@ -3347,7 +3379,7 @@ function tip(g) {
   if (l && l.round === g.round - 1 && EVENT[l.ev] && !(g.tut.ev || []).includes(l.ev)) return { zug: 'Eben passiert', title: EVENT[l.ev][0], text: EVENT[l.ev][1], next: true };
   if (!rest.length) return abschluss(g);
   const t = rest[0];
-  return { zug, title: K.play[t][0], text: K.play[t][1], tun: `Zieh ${name(t)} auf das Feld mit dem Pfeil.`, aim: card(t), karte: t };
+  return { zug, title: K.play[t][0], text: K.play[t][1], tun: t === 'kultur' ? `Zieh ${name(t)} auf das Feld mit dem Pfeil.` : `Zieh ${name(t)} irgendwo auf die Insel.`, aim: card(t), karte: t };
 }
 /** „Weiter“ und „Zurück“ in den Tipps, die nur etwas erklären. */
 function weiter(g, d = 1) {
@@ -10061,6 +10093,40 @@ const ROHSTOFF = {
   eisen: { licht: '#ff8652', bau(b) { b.edel(() => { const barren = (x, y, z, u, f) => b.setz(form('barren', () => new T.CylinderGeometry(.72, 1, 1, 4).rotateY(Math.PI / 4)), f, x, y, z, .105, .1, .24, 0, u, 0); barren(-.1, -.12, 0, 0, '#5f6d80'); barren(.1, -.12, 0, 0, '#525f70'); barren(0, -.01, 0, 1.57, '#7a899d'); barren(0, .1, 0, 0, '#9fb0c4'); }); b.leucht(() => b.setz(form('k'), '#ffb07a', 0, .152, 0, .09, .008, .17)); } },
 };
 
+// ---------- Einzelbilder für Knöpfe ----------
+const BILDER = new Map(), BILD_PX = 176; let foto = null, fotoT = 0;
+/** Zeichnet eine Figur oder ein Bauwerk allein auf durchsichtigem Grund. art: armee haendler stadt wunder bezirk fest; o: farbe, stil, id (Wunder oder Bezirk). Rückgabe: Bildadresse, leer ohne WebGL. */
+function bild(art, o) {
+  const kk = [art, o.farbe, o.stil, o.id].join(); if (BILDER.has(kk)) return BILDER.get(kk);
+  if (!T || foto === false) return '';
+  try {
+    if (!foto) {
+      const r = new T.WebGLRenderer({ canvas: document.createElement('canvas'), antialias: true, alpha: true }), szene = new T.Scene(), sonne = new T.DirectionalLight('#ffe9c6', 2.6); r.setSize(BILD_PX, BILD_PX, false); r.setClearColor(0, 0); r.toneMapping = T.NeutralToneMapping;
+      sonne.position.set(-3, 5, 4); szene.add(new T.HemisphereLight('#e2f1f6', '#a08f78', 2.3), sonne);
+      foto = { r, szene, kam: new T.PerspectiveCamera(20, 1, .1, 60), matt: new T.MeshStandardMaterial({ vertexColors: true, roughness: .88, metalness: 0, side: T.DoubleSide }), glanz: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }) };
+    }
+    const b = new Bau(), e = { farbe: o.farbe, stadt: o.farbe, stil: o.stil }, platte = f => b.rund(.98, 1, .06, 6, f, 0, -.06, 0).rund(1, .92, .05, 6, ERDE, 0, -.11, 0), teile = [b];
+    if (art === 'armee') (ARMEE[o.stil] || ARMEE.morgenflut)(b, o.farbe);      // ohne das große Banner, sonst bleibt die Truppe winzig
+    else if (art === 'haendler') FIGUR.haendler(b, o.farbe, o.stil);
+    else if (art === 'stadt') teile.push(bauwerk({ city: { cap: false }, t: 'weide' }, { stadt: o.farbe, stil: o.stil }));
+    else if (art === 'wunder') WUNDER[o.id](b.rund(.5, .54, .05, 14, GOLD, 0, -.05, 0));
+    else if (art === 'bezirk') { platte(FARBE.weide); b.bei(0, 0, 0, 0, 1.75, () => BEZIRK[o.id](b, o.farbe)); }
+    else { platte(FARBE.weide); b.fahne(o.farbe, 0, 0, 0, .7, .36); teile.push(wallbau(e)); }
+    const fertig = teile.map(t => (t.fertig ? t.fertig() : t)), q = new T.Group(), { szene, kam, r } = foto;
+    for (const m of ['matt', 'glanz', 'edel']) { const l = fertig.map(t => t[m]).filter(Boolean); if (l.length) q.add(new T.Mesh(netz(l), m === 'matt' ? foto.matt : foto.glanz)); }
+    // Kamera so weit heran, dass das Bild gerade gefüllt ist
+    const m = new T.Vector3(0, .3, 0), v = new T.Vector3(); let d = 6;
+    for (let i = 0; i < 6; i++) {
+      kam.position.set(m.x + d * .3, m.y + d * .5, m.z + d * .81); kam.lookAt(m.x, m.y, m.z); kam.updateMatrixWorld(); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+      for (const c of q.children) { const p = c.geometry.attributes.position; for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).project(kam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } }
+      const h = Math.tan(kam.fov * Math.PI / 360) * d; m.x += (x0 + x1) / 2 * h; m.y += (y0 + y1) / 2 * h * 1.1; d *= klemm(Math.max(x1 - x0, y1 - y0) / 1.94, .5, 2);
+    }
+    szene.add(q); r.render(szene, kam); const aus = r.domElement.toDataURL(); szene.remove(q); q.children.forEach(c => c.geometry.dispose());
+    clearTimeout(fotoT); fotoT = setTimeout(() => { const f = foto; foto = null; if (f) { f.r.dispose(); f.r.forceContextLoss(); } }, 4000);      // der Browser erlaubt nur wenige WebGL-Flächen zugleich
+    BILDER.set(kk, aus); return aus;
+  } catch (_) { foto = false; return ''; }
+}
+
 // ---------- Das Brett ----------
 function create(el, haken) {
   if (!T) return null;
@@ -10127,21 +10193,21 @@ function create(el, haken) {
       bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="152" height="152" viewBox="${s.getAttribute('viewBox')}" style="color:${tinte}">${s.innerHTML}</svg>`); }
     return m;
   }
-  /** Schildchen „Münze +n, Karte“. was: Symbol der Karte oder null (freie Wahl); hell: jetzt zu holen. */
-  function lohnschild(n, was, hell) {
-    const kk = 'lohn' + n + was + hell; if (schildMat.has(kk)) return schildMat.get(kk);
-    const w = was ? 214 : 150, c = document.createElement('canvas'), x = c.getContext('2d'), tex = new T.CanvasTexture(c); c.width = w; c.height = 100; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+  /** Schildchen „Münze +n, Karte“. was: Symbole der Karten, leer bei freier Wahl; ohne: ohne Münze; hell: jetzt zu holen. */
+  function lohnschild(n, was, hell, ohne) {
+    const kk = 'lohn' + n + was + hell + ohne; if (schildMat.has(kk)) return schildMat.get(kk);
+    const an = ohne ? 24 : 76, w = an + 74 + was.length * 62 + (was.length ? 2 : 0), c = document.createElement('canvas'), x = c.getContext('2d'), tex = new T.CanvasTexture(c); c.width = w; c.height = 100; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const f = hell ? '#081c23' : '#eef4ef'; x.beginPath(); x.arc(50, 50, 44, Math.PI / 2, Math.PI * 1.5); x.arc(w - 50, 50, 44, -Math.PI / 2, Math.PI / 2); x.closePath(); x.fillStyle = hell ? '#ffc83d' : '#081c23'; x.fill(); x.lineWidth = 7; x.strokeStyle = hell ? '#081c23' : '#ffc83d'; x.stroke();
-    x.fillStyle = f; x.font = '700 50px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText('+' + n, 76, 53);
+    x.fillStyle = f; x.font = '700 50px system-ui,sans-serif'; x.textBaseline = 'middle'; x.fillText('+' + n, an, 53);
     const m = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }); schildMat.set(kk, m);
-    for (const [id, px, gr] of [['v-marker', 18, 56], ...(was ? [[was, 142, 54]] : [])]) { const s = document.getElementById(id); if (!s) continue; const bild = new Image(); bild.onload = () => { x.drawImage(bild, px, 50 - gr / 2, gr, gr); tex.needsUpdate = true; anstoss(); };
+    for (const [id, px, gr] of [...(ohne ? [] : [['v-marker', 18, 56]]), ...was.map((d, i) => [d, an + 66 + i * 62, 54])]) { const s = document.getElementById(id); if (!s) continue; const bild = new Image(); bild.onload = () => { x.drawImage(bild, px, 50 - gr / 2, gr, gr); tex.needsUpdate = true; anstoss(); };
       bild.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="${s.getAttribute('viewBox')}" style="color:${f}">${s.innerHTML}</svg>`); }
     m.userData.b = w / 100; return m;
   }
   let lohnQ = null, lohnSig = '';
   function setzeLohn() {
     const L = opt.lohn || new Map(), sig = JSON.stringify([...L]); if (sig === lohnSig && lohnQ) return; lohnSig = sig; weg(lohnQ); lohnQ = new T.Group(); welt.add(lohnQ);
-    for (const [k, l] of L) { const h = g.hex[k]; if (!h) continue; const [x, z] = ORT(h); marke(lohnQ, lohnschild(l.n, l.t ? 'i-' + l.t : null, l.hell), x, hoch(h) + (h.fog ? .62 : h.dist ? .3 : .14), z + (h.fog ? 0 : .66), l.hell ? .46 : .38); }
+    for (const [k, l] of L) { const h = g.hex[k]; if (!h) continue; const [x, z] = ORT(h); marke(lohnQ, lohnschild(l.n, (l.ts || (l.t ? [l.t] : [])).map(t => 'i-' + t), l.hell, !!l.ts), x, hoch(h) + (h.fog ? .62 : h.dist ? .3 : .14), z + (h.fog ? 0 : .66), l.hell ? .46 : .38); }
   }
   const marke = (q, m, x, y, z, s) => { const sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(s, s, 1); sp.userData.s = s; sp.userData.b = m.userData.b || 1; schilder.add(sp); sp.renderOrder = 5; sp.userData.geteilt = true; q.add(sp); };
 
@@ -10478,11 +10544,13 @@ function create(el, haken) {
     return null;
   }
   function lage(k) { const h = g && g.hex[k]; if (!h) return null; stell(ist); const [x, z] = ORT(h), v = new T.Vector3(x, hoch(h), z).project(kam); return { x: (v.x + 1) / 2 * breite, y: (1 - v.y) / 2 * hoehe }; }
+  /** So viele Bildpunkte am unteren Rand liegen unter Knöpfen; Ausschnitte rücken darüber. */
+  const verdeckt = () => klemm(haken.unten ? haken.unten() : 0, 0, hoehe * .45);
   function fit(sofort) {
     if (!g || breite < 2) return; const pk = []; for (const k in g.hex) { const h = g.hex[k]; if (h.fog) continue; const [x, z] = ORT(h); for (let i = 0; i < 6; i++) pk.push(new T.Vector3(x + ECKE[i][0] * (g.x ? 1.5 : 1.1), .2, z + ECKE[i][1] * (g.x ? 1.5 : 1.1))); }
-    const s = { x: 0, z: 0, d: radius * 3, w: 0, n: breite < hoehe * 1.05 ? 1.1 : .95 }, v = new T.Vector3();
+    const unten = verdeckt(), s = { x: 0, z: 0, d: radius * 3, w: 0, n: breite < hoehe * 1.05 ? 1.1 : .95 }, v = new T.Vector3();
     for (let i = 0; i < 8; i++) { stell(s); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of pk) { v.copy(p).project(kam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
-      const [ax, az] = boden((x0 + x1 + 2) / 4 * breite, (2 - y0 - y1) / 4 * hoehe, s), [bx, bz] = boden(breite / 2, hoehe / 2, s); s.x += ax - bx; s.z += az - bz; s.d *= klemm(Math.max(x1 - x0, y1 - y0) / 1.93, .5, 1.8); }
+      const [ax, az] = boden((x0 + x1 + 2) / 4 * breite, (2 - y0 - y1) / 4 * hoehe, s), [bx, bz] = boden(breite / 2, (hoehe - unten) / 2, s); s.x += ax - bx; s.z += az - bz; s.d *= klemm(Math.max(x1 - x0, (y1 - y0) * hoehe / (hoehe - unten)) / 1.93, .5, 1.8); }
     if (kreist) { s.n = .62; s.d *= .92; }
     s.w = kreist ? soll.w : Math.round(soll.w / TAU) * TAU; Object.assign(soll, s); grenzen(); nutzer = false; if (sofort || ruhig() || !ambient.an) Object.assign(ist, soll); anstoss();
   }
@@ -10498,8 +10566,8 @@ function create(el, haken) {
     grenzen(); nutzer = true; if (ruhig()) Object.assign(ist, soll); anstoss(); return { ...soll }; }
   /** Fährt weich zu einem Punkt und zeigt rundum r Felder. Zoomt nur heran, nie weiter hinaus als weit. Rückgabe: das Ziel, siehe steht(). */
   function nah(x, z, r, weit = false) {
-    const t = Math.tan(kam.fov * Math.PI / 360), m = (r + .6) * W3, d = Math.min(hoehe * W3 / (76 * t), Math.max(m / (t * Math.min(1, breite / hoehe)), m * Math.sin(soll.n) / t));      // ein Feld bleibt groß genug zum Tippen
-    soll.x = x; soll.z = z; soll.d = weit ? d : Math.min(soll.d, d); grenzen(); nutzer = true; if (ruhig()) Object.assign(ist, soll); anstoss(); return { ...soll };
+    const unten = verdeckt(), t = Math.tan(kam.fov * Math.PI / 360), m = (r + .6) * W3, d = Math.min(hoehe * W3 / (76 * t), Math.max(m / (t * Math.min(1, breite / hoehe)), m * Math.sin(soll.n) / t * hoehe / (hoehe - unten)));      // ein Feld bleibt groß genug zum Tippen
+    soll.x = x; soll.z = z; soll.d = weit ? d : Math.min(soll.d, d); if (unten) { const a = boden(breite / 2, (hoehe - unten) / 2, soll), b = boden(breite / 2, hoehe / 2, soll); soll.x += b[0] - a[0]; soll.z += b[1] - a[1]; } grenzen(); nutzer = true; if (ruhig()) Object.assign(ist, soll); anstoss(); return { ...soll };
   }
   const steht = s => Object.keys(s).every(a => Math.abs(s[a] - soll[a]) < 1e-6);
   function schiebe(x, y) { const c = Math.cos(soll.w), s = Math.sin(soll.w), d = soll.d; soll.x += (x * c - y * s) * d; soll.z += (-x * s - y * c) * d; grenzen(); nutzer = true; anstoss(); }
@@ -10565,7 +10633,7 @@ function create(el, haken) {
     /** Nur für Tests: hält die Schleife an und zeichnet ein einzelnes Bild. */
     probe(o = {}) { zeigt = false; cancelAnimationFrame(lauf); lauf = 0; while (laeuft.length) { const alt = laeuft; laeuft = []; alt.forEach(a => a.fn(1)); } brocken = []; fliegen(0); Object.assign(soll, o.sicht || {}); Object.assign(ist, soll); if (o.zeit != null) uhr.value = o.zeit; schatten = true; zeichne(); return r.info.render; } };
 }
-return { create };
+return { create, bild };
 })();
 
 </script>
@@ -10859,16 +10927,17 @@ function renderMap() {
   ghost(null); if (hoverK && !g.hex[hoverK]) hoverHex(null); else if (hoverK) hoverHex(hoverK);
 }
 
-/** Schildchen auf der Landkarte: Was bringt hier Handelsmarker, wie viele und auf welche Karte? Feld → { n, t Karte (fehlt: freie Wahl), hell: jetzt zu holen } */
+/** Schildchen auf der Landkarte: Was bringt hier Handelsmarker, wie viele und auf welche Karte? Feld → { n, t Karte (fehlt: freie Wahl), ts mehrere Karten zur Auswahl, hell: jetzt zu holen } */
 function lohnMarken(my, opts, atk, info) {
   const m = new Map(), r = g.res, q = g.queue[0], handel = my && r && r.type === 'handel' && g.phase === 'resolve', zieht = my && r && (handel || info || atk);
   g.towns.forEach((t, i) => { if (t.lord == null) { const k = t.k || Object.keys(g.hex).find(x => g.hex[x].town === i); if (k && !g.hex[k].fog) m.set(k, { n: 2, t: E.TOWNS[t.def].type, hell: !!(zieht && opts.has(k)) }); } });
   if (zieht) for (const k of opts) { const h = g.hex[k]; if (m.has(k)) continue; if (h.fog) m.set(k, { n: 1, hell: true }); else if (handel && h.city && h.city.o !== E.cur(g).id) m.set(k, { n: 2, hell: true }); else if (!handel && E.barbAt(g, k)) m.set(k, { n: 1, hell: true }); }
+  if (my && r && r.type === 'land' && r.mode === 'district' && g.phase === 'resolve') for (const k of opts) { const ts = E.districtsLeft(g, E.cur(g).id).filter(d => E.districtYield(g, k, d) >= 3); if (ts.length) m.set(k, { n: 3, ts, hell: true }); }      // Bauplätze: welche Bezirke hier den vollen Ertrag bringen
   const seq = E.events(g); if (!preview && seq[g.ev % seq.length] === 'markt') for (const k in g.hex) { const h = g.hex[k]; if (h.dist && h.owner != null && isMine(h.owner)) m.set(k, { n: E.districtYield(g, k, h.dist), t: h.dist }); }      // am Ende dieser Runde zahlen die Bezirke
   if (my && g.phase === 'token' && q && q.wo && g.hex[q.wo]) m.set(q.wo, { n: q.n, hell: true });
   return m;
 }
-const lohnSchild = l => { const b = l.t ? 29 : 21, f = l.hell ? '#081c23' : '#eef4ef'; return `<rect x="${-b}" y="-11.500" width="${2 * b}" height="23" rx="11.500" fill="${l.hell ? '#ffc83d' : '#081c23'}" stroke="${l.hell ? '#081c23' : '#ffc83d'}" stroke-width="2"/><use href="#v-marker" x="${-b + 3}" y="-7.500" width="15" height="15"/><text x="${-b + 19}" y="5.200" class="ln" fill="${f}">+${l.n}</text>${l.t ? `<use href="#i-${l.t}" x="${b - 20}" y="-7.500" width="15" height="15" style="color:${f}"/>` : ''}`; };
+const lohnSchild = l => { const ts = l.ts || (l.t ? [l.t] : []), an = l.ts ? 7 : 19, b = (an + 23 + ts.length * 17) / 2 - (ts.length ? 0.5 : 0), f = l.hell ? '#081c23' : '#eef4ef'; return `<rect x="${-b}" y="-11.500" width="${2 * b}" height="23" rx="11.500" fill="${l.hell ? '#ffc83d' : '#081c23'}" stroke="${l.hell ? '#081c23' : '#ffc83d'}" stroke-width="2"/>${l.ts ? '' : `<use href="#v-marker" x="${-b + 3}" y="-7.500" width="15" height="15"/>`}<text x="${-b + an}" y="5.200" class="ln" fill="${f}">+${l.n}</text>${ts.map((d, i) => `<use href="#i-${d}" x="${b - 20 - (ts.length - 1 - i) * 17}" y="-7.500" width="15" height="15" style="color:${f}"/>`).join('')}`; };
 /** Woher ein Handelsmarker kam, in Worten. */
 function lohnVon(h) {
   const x = h.k && g.hex[h.k];
@@ -11007,7 +11076,9 @@ function ghost(type) {
 }
 
 // ---------- Karte aufs Brett ziehen ----------
-// Loslassen über der Insel spielt die Karte sofort. Liegt sie dabei auf einem leuchtenden Feld, gilt es gleich als erstes Ziel.
+// Loslassen über der Insel spielt die Karte. Nur Kultur legt dabei gleich ihren ersten Marker auf das Feld darunter; bei allen anderen zeigt erst die Auswahl
+// über der Leiste (renderWahl), womit es weitergeht. Ihre Felder sind beim Ziehen nur angedeutet.
+const SOFORT = ['kultur'];
 let griff = null, zieh = null, schluckBis = 0;      // griff: Finger liegt auf einer Karte; zieh: sie ist abgehoben
 const ziehbar = () => !preview && !film && !draussen && g.phase === 'choose' && $('sheet').hidden && mine();
 function hebeAb(e) {
@@ -11017,7 +11088,7 @@ function hebeAb(e) {
   bild.innerHTML = `<div class="zk" style="width:${b.width}px;height:${b.height}px">${el.outerHTML.replace(/^<button/, '<div').replace(/button>$/, 'div>').replace(/ data-do="[^"]*"/, '')}</div><span class="zt"></span>`;
   document.body.append(bild);
   ortEnde();
-  zieh = { id: griff.id, type: t, bild, b, gx: griff.x - b.left, gy: griff.y - b.top, touch: e.pointerType !== 'mouse', ziele: kartenZiele(t), k: null, drauf: false, sagt: '' };
+  zieh = { id: griff.id, type: t, bild, b, gx: griff.x - b.left, gy: griff.y - b.top, touch: e.pointerType !== 'mouse', ziele: kartenZiele(t), sofort: SOFORT.includes(t), k: null, drauf: false, sagt: '' };
   griff = null;
   try { $('row').setPointerCapture(e.pointerId); } catch (_) {}      // an der Leiste, nicht an der Karte: die wird beim Zeichnen ersetzt
   document.body.classList.add('zieht'); ziehZeigen(); ziehNach(e);
@@ -11026,9 +11097,9 @@ function hebeAb(e) {
 function ziehZeigen() {
   const karte = $('row').querySelector(`[data-t="${zieh.type}"]`); if (karte) karte.classList.add('weg');
   const felder = new Map([...zieh.ziele].map(([k, z]) => [k, z.art]));
-  if (brett) { $('ghost').innerHTML = ''; brett.vorschau(felder); return; }
+  if (brett) { $('ghost').innerHTML = ''; brett.vorschau(zieh.sofort ? felder : [...felder.keys()]); return; }
   const an = k => { const [x, y] = hx(g.hex[k]); return `transform="translate(${x.toFixed(1)},${y.toFixed(1)})"`; };
-  $('ghost').innerHTML = !felder.size ? '' : Object.keys(g.hex).map(k => (felder.has(k) ? `<g ${an(k)} class="hl${{ nebel: ' exp', angriff: ' atk' }[felder.get(k)] || ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>` : g.hex[k].fog ? '' : `<polygon ${an(k)} class="dun" points="${P_FULL}"/>`)).join('');
+  $('ghost').innerHTML = !felder.size ? '' : !zieh.sofort ? [...felder.keys()].map(k => `<polygon class="gh" ${an(k)} points="${P_IN}"/>`).join('') : Object.keys(g.hex).map(k => (felder.has(k) ? `<g ${an(k)} class="hl${{ nebel: ' exp', angriff: ' atk' }[felder.get(k)] || ''}"><polygon class="k" points="${P_HL}"/><polygon class="f" points="${P_HL}"/><polygon class="w" points="${P_HLI}"/></g>` : g.hex[k].fog ? '' : `<polygon ${an(k)} class="dun" points="${P_FULL}"/>`)).join('');
 }
 function ziehNach(e) {
   const z = zieh, x = e.clientX, y = e.clientY - (z.touch ? 46 : 0), s = $('stage').getBoundingClientRect();      // am Handy zielt man über der Fingerspitze, sonst verdeckt sie das Feld
@@ -11039,7 +11110,7 @@ function ziehNach(e) {
     const u = document.elementFromPoint(x, y);
     if (brett) { if (u === $('brett')) k = brett.feldBei(x - s.left, y - s.top); } else { const f = u && u.closest('#map [data-k]'); k = f ? f.dataset.k : null; }
   }
-  const ziel = k && z.ziele.get(k); z.k = ziel ? k : null;
+  const ziel = z.sofort && k && z.ziele.get(k); z.k = ziel ? k : null;
   if (brett) brett.umrande(z.k); else { const c = $('cursor'); if (z.k) { const [a, b] = hx(g.hex[k]); c.setAttribute('points', P_FULL); c.setAttribute('transform', `translate(${a.toFixed(1)},${b.toFixed(1)})`); c.removeAttribute('display'); } else c.setAttribute('display', 'none'); }
   z.bild.style.transform = `translate(${x}px,${y}px)`;
   z.bild.firstChild.style.transform = z.drauf ? `translate(${(-z.b.width * .3).toFixed(1)}px,${z.touch ? 20 : 26}px) scale(.6)` : `translate(${-z.gx}px,${e.clientY - y - z.gy}px)`;
@@ -11224,7 +11295,7 @@ function setBrett(an) {
     tippen: k => tapHex(k),
     zeigen(k, e) { if (e) tipXY = [e.clientX, e.clientY - (e.pointerType === 'touch' ? 40 : 0)]; if (k !== hoverK) hoverHex(k); else if (k) placeTip(...tipXY); },
     wappen(pid, was) { const e = flugzielEl(pid, was); if (!e) return null; const z = e.getBoundingClientRect(), b = el.getBoundingClientRect(); return { x: z.left + Math.min(z.width / 2, 60) - b.left, y: z.top + z.height / 2 - b.top }; },
-    angekommen, weich,
+    angekommen, weich, unten: () => wahlHoch,
     verloren() { setTimeout(() => { if (brett && brett3d.verloren()) { setBrett(false); render(); fit(); } }, 4000); },
   });
   brett = an ? brett3d : null;
@@ -11241,9 +11312,9 @@ function fit() {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (const k in g.hex) { if (g.hex[k].fog) continue; const [x, y] = hx(g.hex[k]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const pad = g.x ? 1.1 * W : 16;        // etwas Nebelrand zeigen
-  const w = x1 - x0 + W + pad, h = y1 - y0 + 2 * S + pad;
-  view.s = Math.max(0.3, Math.min(2.4, Math.min(b.width / w, b.height / h)));
-  view.x = b.width / 2 - (x0 + x1) / 2 * view.s; view.y = b.height / 2 - (y0 + y1) / 2 * view.s; view.user = false;
+  const w = x1 - x0 + W + pad, h = y1 - y0 + 2 * S + pad, hoch = b.height - Math.min(wahlHoch, b.height * .45);
+  view.s = Math.max(0.3, Math.min(2.4, Math.min(b.width / w, hoch / h)));
+  view.x = b.width / 2 - (x0 + x1) / 2 * view.s; view.y = hoch / 2 - (y0 + y1) / 2 * view.s; view.user = false;
   applyView();
 }
 function zoomAt(f, cx, cy) {
@@ -11280,7 +11351,7 @@ function blick(ks, weit) {
   hideTip();
   if (brett) fahrt = { frei, d3: brett.nah(x / S, y / S, rad, frei) };
   else {
-    const b = svg.getBoundingClientRect(), ziel = Math.max(.6, Math.min(2.4, Math.min(b.width, b.height) / ((2 * rad + 1.2) * W))), s = frei ? ziel : Math.max(view.s, ziel), z = { x: b.width / 2 - x * s, y: b.height / 2 - y * s, s };
+    const b = svg.getBoundingClientRect(), hoch = b.height - Math.min(wahlHoch, b.height * .45), ziel = Math.max(.6, Math.min(2.4, Math.min(b.width, hoch) / ((2 * rad + 1.2) * W))), s = frei ? ziel : Math.max(view.s, ziel), z = { x: b.width / 2 - x * s, y: hoch / 2 - y * s, s };
     gleite(z.x, z.y, z.s); fahrt = { frei, d2: z };
   }
 }
@@ -11545,9 +11616,10 @@ function renderDock() {
   const B = (ic, label, d, cls = '', o = {}) => {
     acts += `<button class="btn ${cls}" data-do="${d}"${o.aus ? ' disabled' : ''}>${ic ? /^</.test(ic) ? ic : v(ic) : ''}<span>${label}</span>${o.n != null ? `<small class="da">${o.n}</small>` : ''}</button>`;
   };
-  /** Händler oder Armeen zur Auswahl. Antippen wählt die Einheit und fährt auf der Landkarte zu ihr. */
-  let einheiten = '';
-  const einheit = (ic, name, i, info, aus) => { einheiten += `<button class="btn eh${i === r.sel ? ' gew' : ''}" data-do="einheit:${i}" aria-pressed="${i === r.sel}" title="${name} ${i + 1} wählen und auf der Karte zeigen"${aus ? ' disabled' : ''}>${v(ic)}<span>${name} ${i + 1}<small>${info}</small></span></button>`; };
+  /** Auswahl über der Leiste, auf der Landkarte: je Einheit oder Möglichkeit ein Bild. o: an gewählt, aus nicht wählbar, ok erledigt */
+  let wahl = '', forsch = '';
+  const W = (bild, name, info, d, o = {}) => { wahl += `<button class="wz${o.an ? ' an' : ''}" data-do="${d}" aria-pressed="${!!o.an}" title="${o.t || name}"${o.aus ? ' disabled' : ''}>${bild}<span>${name}<small>${info}</small></span>${o.ok ? icon('u-ok', 'wok') : ''}</button>`; };
+  const wahlBild = (art, ersatz, id = '') => bild3d(pid, art, id) || `<svg class="wb flach" style="color:${col(pid)}" aria-hidden="true"><use href="#${ersatz}"/></svg>`;
   const A = (ic, text, cls = '', gl = '') => { angaben += `<span class="an ${cls}"${gl ? ` data-gl="${gl}"` : ''}>${ic ? /^</.test(ic) ? ic : v(ic) : ''}<span>${text}</span></span>`; };
   const land = n => A(hexIcon(E.SLOT_TERRAIN[Math.max(1, Math.min(5, n)) - 1]), `Gelände bis ${terrName(n)}`);
   const farbe = (f, text) => A(`<i class="fa" style="--f:${f}"></i>`, text);
@@ -11587,8 +11659,11 @@ function renderDock() {
     } else if (r.type === 'wissen') {
       const nt = nextTech(me, r.adv), fehlt = nt && !ups.length ? (nt.at > me.tech ? nt.at - me.tech : nt.at - me.tech + 25 - E.TECH_LOOP) - r.adv : 0;
       was = `Rücke ${plural(r.adv, 'Feld', 'Felder')} auf der Wissensscheibe vor`; if (me.tech + r.adv > 24) A('u-info', `Nach Feld 24 geht es bei Feld ${E.TECH_LOOP} weiter`);
-      extra = `<span class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</span>${forschLeiste(me, r.adv, tok)}`;
-      zahl('+1 Feld'); B('u-weiter', 'Vorrücken', 'go', 'pri aussen');
+      const steigt = ups.length ? me.row.filter(t => me.lvl[t] < ups[0]) : [];
+      forsch = `<div class="foh">${v('wissen')}<h3>Forschen</h3><span class="fon">+${r.adv}<small>${r.adv === 1 ? 'Feld' : 'Felder'}</small></span></div>${forschLeiste(me, r.adv, tok)}
+<div class="upv">${ups.length ? `Bringt ${upsText(ups)}` : fehlt > 0 ? `${stufe(nt.lvl)}Noch kein Aufstieg, dafür ${fehlt === 1 ? 'fehlt 1 Feld' : `fehlen ${fehlt} Felder`}` : ''}</div>${steigt.length ? `<div class="fok"><span>Zur Wahl:</span>${steigt.map(t => `<i>${v('i-' + t)}${tn(t)}</i>`).join('')}</div>` : ''}
+<div class="fom" role="group" aria-label="Handelsmarker einsetzen">${`<i class="mu weg" title="Eingesetzt">${v('marker')}</i>`.repeat(r.spent)}${`<button class="mu" data-do="spend" title="Handelsmarker einsetzen: 1 Feld weiter" aria-label="Handelsmarker einsetzen: 1 Feld weiter">${v('marker')}<b>+1</b></button>`.repeat(tok)}<span>${tok ? 'Tippe eine Münze an, jede bringt dich 1 Feld weiter' : r.spent ? 'Alle Handelsmarker eingesetzt' : 'Auf Wissen liegen gerade keine Handelsmarker'}</span></div>
+<button class="btn pri big" data-do="go">${v('u-weiter')}<span>${plural(r.adv, 'Feld', 'Felder')} vorrücken</span></button>`;
     } else if (r.type === 'handel') {
       was = r.sel == null ? 'Wähle einen Händler' : me.car.length > 1 ? `Tippe das Ziel für Händler ${r.sel + 1} an` : 'Tippe das Ziel für deinen Händler an';
       if (r.sel != null) {
@@ -11597,15 +11672,18 @@ function renderDock() {
         if (g.x) A('nebel', 'am Ende Nebel lüften', '', 'nebel');
         if (none) achtung = 'Gerade ist nichts erreichbar';
       }
-      if (me.car.length > 1) me.car.forEach((c, i) => { if (!r.moved.includes(i)) einheit('haendler', 'Händler', i, traegt(me.id, 'car', i) ? 'mit Bruchstück' : c == null ? 'im Lager' : g.hex[c].city ? 'in der Stadt' : E.TERRAIN[g.hex[c].t].name); });
+      me.car.forEach((c, i) => { const weg = r.moved.includes(i), name = me.car.length > 1 ? `Händler ${i + 1}` : 'Händler'; W(wahlBild('haendler', 'p-cart'), name, weg ? 'ist gezogen' : traegt(me.id, 'car', i) ? 'mit Bruchstück' : c == null ? 'im Lager' : g.hex[c].city ? 'in der Stadt' : E.TERRAIN[g.hex[c].t].name, `einheit:${i}`, { an: i === r.sel, aus: weg, ok: weg, t: `${name} wählen und auf der Karte zeigen` }); });
       zahl('+1 Feld'); fertig(none && r.sel != null);
     } else if (r.type === 'bau') {
-      if (!r.mode) { was = 'Was soll entstehen?'; B('stadt', 'Stadt gründen', 'mode:city', 'pri'); B('wunder', 'Weltwunder bauen', 'mode:wonder', 'pri'); nichts('Nichts bauen'); }
+      const fest = !!(r.used || r.spent), wz = r.w || (E.CATS.map(c => g.market[c][0]).find(Boolean) || 'steinkreis');
+      W(wahlBild('stadt', 'p-city'), 'Stadt', 'gründen', 'wahl:city', { an: r.mode === 'city', aus: fest, t: 'Stadt gründen: Bauplätze auf der Karte zeigen' });
+      W(wahlBild('wunder', 'v-wunder', wz), 'Weltwunder', !r.w ? 'auswählen' : r.used ? E.WONDER[r.w].name : 'wechseln', 'wahl:wonder', { an: r.mode === 'wonder', aus: !!r.used, t: 'Weltwunder bauen: Auswahl öffnen' });
+      if (!r.mode) { was = 'Was soll entstehen?'; nichts('Nichts bauen'); }
       else if (r.mode === 'city') {
         was = 'Tippe das Feld für die neue Stadt an'; land(r.slot); A('schritt', `${plural(r.range, 'Feld', 'Felder')} weit`); A('haendler', 'oder beim Händler'); A('u-nichts', 'nicht neben Städten');
         if (none) achtung = 'Gerade passt kein Feld';
-        B('wunder', 'Lieber Weltwunder', 'mode:wonder'); nichts('Nichts bauen');
-      } else if (!r.w) { was = 'Wähle ein Weltwunder'; A('prod', `${r.prod} Produktion`, 'wichtig', 'prod'); B('wunder', 'Weltwunder ansehen', 'sheet:market', 'pri'); B('stadt', 'Lieber Stadt', 'mode:city'); nichts('Nichts bauen'); }
+        nichts('Nichts bauen');
+      } else if (!r.w) { was = 'Tippe auf „Weltwunder“ und wähle eines aus'; A('prod', `${r.prod} Produktion`, 'wichtig', 'prod'); nichts('Nichts bauen'); }
       else {
         const w = E.WONDER[r.w], rt = E.CAT_RES[w.cat], cost = E.wonderCost(g, r.w), da = r.prod >= cost;
         was = da ? `${w.name}: Tippe die Stadt an, in der es stehen soll` : `${w.name}: Setze Handelsmarker oder Rohstoffe ein`;
@@ -11613,7 +11691,6 @@ function renderDock() {
         zahl('+1');
         B(resIcon(rt), `+2 ${E.RES[rt].name}`, 'useRes', '', { aus: me.res[rt] <= 0, n: `${me.res[rt]} da` });
         g.nats.forEach((n, i) => { if (n.holder === me.id && E.NATURALS[n.def].res === rt) B(resIcon(rt), `+2 ${E.NATURALS[n.def].name}`, `useNat:${i}`, '', { aus: me.natUsed.includes(i) }); });
-        if (!r.used) B('u-tausch', 'Anderes Wunder', 'sheet:market');
         nichts('Nichts bauen');
       }
     } else if (r.type === 'wehr') {
@@ -11625,32 +11702,53 @@ function renderDock() {
           farbe('var(--buoy)', 'ziehen'); farbe('var(--blood)', 'angreifen'); farbe('var(--foam)', 'Nebel lüften');
           if (me.arm[r.sel] == null) A('stadt', 'startet in einer deiner Städte');
         }
-        if (me.arm.length > 1) me.arm.forEach((a, i) => einheit('armee', 'Armee', i, a == null ? 'im Lager' : (traegt(me.id, 'arm', i) ? 'mit Bruchstück, ' : '') + plural(r.mp[i], 'Schritt', 'Schritte'), r.mp[i] <= 0));
+        me.arm.forEach((a, i) => { const weg = r.mp[i] <= 0, name = me.arm.length > 1 ? `Armee ${i + 1}` : 'Armee'; W(wahlBild('armee', 'p-army'), name, weg ? 'ist gezogen' : a == null ? 'im Lager' : (traegt(me.id, 'arm', i) ? 'mit Bruchstück, ' : '') + plural(r.mp[i], 'Schritt', 'Schritte'), `einheit:${i}`, { an: i === r.sel, aus: weg, ok: weg, t: `${name} wählen und auf der Karte zeigen` }); });
         fertig(none && r.sel != null);
       }
-      else if (!r.mode) { was = 'Was willst du tun?'; A('kampf', `Kampfwert ${r.base} + Würfel`, '', 'kampf'); B('kampf', 'Angreifen', 'mode:attack', 'pri', { n: `${r.attacks}×` }); B('fest', 'Befestigen', 'mode:reinforce', 'pri', { n: `${r.rein} Marker` }); nichts('Nichts tun'); }
-      else if (r.mode === 'attack') {
-        was = 'Tippe ein Ziel zum Angreifen an'; A('reich', `noch ${plural(r.left, 'Angriff', 'Angriffe')}`, 'wichtig'); A('kampf', `Kampfwert ${r.base} + Würfel`, '', 'kampf'); A('schritt', `${plural(r.range, 'Feld', 'Felder')} ab deinem Gebiet`);
-        if (none) achtung = 'Gerade ist kein Ziel in Reichweite';
-        if (!r.did) B('fest', 'Lieber befestigen', 'mode:reinforce'); fertig(none);
-      } else { reinforce(); if (!r.did && !r.spent) B('kampf', 'Lieber angreifen', 'mode:attack'); fertig(r.left <= 0 || none); }
+      else {
+        const los = !!(r.did || r.spent);
+        W(wahlBild('armee', 'p-army'), 'Angreifen', `${r.attacks}×`, 'wahl:attack', { an: r.mode === 'attack', aus: los && r.mode !== 'attack', t: 'Angreifen: Ziele auf der Karte zeigen' });
+        W(wahlBild('fest', 'v-fest'), 'Befestigen', `${r.rein} Marker`, 'wahl:reinforce', { an: r.mode === 'reinforce', aus: los && r.mode !== 'reinforce', t: 'Marker befestigen: Felder auf der Karte zeigen' });
+        if (!r.mode) { was = 'Was willst du tun?'; nichts('Nichts tun'); }
+        else if (r.mode === 'attack') {
+          was = 'Tippe ein Ziel zum Angreifen an'; A('reich', `noch ${plural(r.left, 'Angriff', 'Angriffe')}`, 'wichtig'); A('kampf', `Kampfwert ${r.base} + Würfel`, '', 'kampf'); A('schritt', `${plural(r.range, 'Feld', 'Felder')} ab deinem Gebiet`);
+          if (none) achtung = 'Gerade ist kein Ziel in Reichweite';
+          fertig(none);
+        } else { reinforce(); fertig(r.left <= 0 || none); }
+      }
     } else if (r.type === 'land') {
-      if (!r.mode) { was = 'Was willst du tun?'; B('bezirk', 'Bezirk anlegen', 'mode:district', 'pri', { n: `${r.n}×` }); B('fest', 'Befestigen', 'mode:reinforce', 'pri', { n: `${r.rein} Marker` }); nichts('Nichts tun'); }
+      const los = !!(r.did || r.spent), frei = E.districtsLeft(g, pid)[0] || Object.keys(E.DISTRICTS)[0];
+      W(wahlBild('bezirk', 'v-bezirk', frei), r.n > 1 ? 'Bezirke' : 'Bezirk', r.n > 1 ? `bauen, ${r.n}×` : 'bauen', 'wahl:district', { an: r.mode === 'district', aus: los && r.mode !== 'district', t: 'Bezirk bauen: Bauplätze auf der Karte zeigen' });
+      W(wahlBild('fest', 'v-fest'), 'Befestigen', `${r.rein} Marker`, 'wahl:reinforce', { an: r.mode === 'reinforce', aus: los && r.mode !== 'reinforce', t: 'Marker befestigen: Felder auf der Karte zeigen' });
+      if (!r.mode) { was = 'Was willst du tun?'; nichts('Nichts tun'); }
       else if (r.mode === 'district') {
-        was = 'Tippe ein Feld neben deiner Stadt an'; A('bezirk', `noch ${plural(r.left, 'Bezirk', 'Bezirke')}`, 'wichtig', 'bezirk'); land(r.slot); A('u-info', 'jede Art nur einmal'); A('stadt', 'höchstens 2 je Stadt');
+        was = 'Tippe ein Feld neben deiner Stadt an'; A('bezirk', `noch ${plural(r.left, 'Bezirk', 'Bezirke')}`, 'wichtig', 'bezirk'); land(r.slot);
+        if (!none) A('<b class="v3">+3</b>', [...lohnMarken(true, new Set(E.hexOptions(g)), false, null).values()].some(l => l.ts) ? 'diese Bezirke bringen dort den vollen Ertrag' : 'voller Ertrag geht gerade nirgends');
+        A('u-info', 'jede Art nur einmal'); A('stadt', 'höchstens 2 je Stadt');
         if (none) achtung = 'Gerade passt kein Feld';
-        if (!r.did) B('fest', 'Lieber befestigen', 'mode:reinforce'); fertig(none);
-      } else { reinforce(); if (!r.did && !r.spent) B('bezirk', 'Lieber Bezirk', 'mode:district'); fertig(r.left <= 0 || none); }
+        fertig(none);
+      } else { reinforce(); fertig(r.left <= 0 || none); }
     }
   }
   if (my && g.phase === 'confirm') { B('u-zug', 'Zug beenden', 'end', 'pri aussen'); if (fertigK !== undoKey) { fertigK = undoKey; fertigSeit = Date.now(); } } else fertigK = '';
-  if (einheiten) acts = `<span class="ehn" role="group" aria-label="Einheit wählen">${einheiten}</span>` + acts;
   if (canUndo()) acts = `<button class="btn zur${g.phase === 'confirm' ? '' : ' kurz'}" data-do="undo" aria-label="Zug zurücknehmen" title="Zug zurücknehmen">${v('u-undo')}<span>Zurücknehmen</span></button>` + acts;
   if (achtung) A('u-info', achtung, 'achtung');
   if (!my && net.live) { const t = andere().find(wartet); if (t) B('u-leute', `Tisch ${t.code}: ${dranText(t)}`, 'watch:' + t.code, 'pri'); }      // die Wartezeit für eine andere Partie nutzen
   $('prompt').innerHTML = `<div class="wer"><button class="who" data-do="player:${pid}">${crestOf(pid, 'sm')}${pname(pid)}</button>${karte ? `<button class="mit" data-do="card:${karte}" title="Karte ansehen">${v('i-' + karte)}${tn(karte)}${stufe(me.lvl[karte])}</button>` : ''}</div><div class="say">${was ? `<p class="was">${was}</p>` : ''}${extra}${angaben ? `<div class="ans">${angaben}</div>` : ''}</div>`;
-  $('acts').innerHTML = acts;
+  $('acts').innerHTML = acts; renderWahl(wahl, forsch);
+  if (my && brett && g.phase === 'choose') { clearTimeout(vorratT); vorratT = setTimeout(() => { if (brett && g && !preview && g.players[pid]) for (const a of ['armee', 'haendler', 'stadt', 'fest']) bild3d(pid, a); }, 900); }      // Bilder schon zeichnen, bevor eine Karte gespielt wird
   if (zieh) { if (ziehbar()) ziehZeigen(); else ziehEnde(false); }
+}
+let vorratT = 0, wahlHtml = '', wahlHoch = 0;      // wahlHoch: so viele Bildpunkte deckt die Auswahl unten auf der Landkarte ab
+/** Bild einer Figur oder eines Bauwerks im Stil des Clans, wie auf dem 3D-Brett; leer auf der flachen Karte. */
+function bild3d(pid, art, id = '') { const s = brett && EilandBrett.bild(art, { farbe: col(pid), stil: g.players[pid].clan, id }); return s ? `<img class="wb" src="${s}" alt="" draggable="false">` : ''; }
+/** Auswahl zur gespielten Karte, unten auf der Landkarte: Einheiten oder Möglichkeiten. Beim Forschen liegt dort die Wissensscheibe. */
+function renderWahl(wahl, forsch) {
+  const el = $('wahl'), html = forsch || wahl, neu = !wahlHtml;
+  if (html !== wahlHtml) { el.innerHTML = wahlHtml = html; el.className = forsch ? 'forsch' : ''; if (html) el.classList.toggle('neu', neu); }
+  el.hidden = !html; const hoch = wahl && html ? el.offsetHeight + 8 : 0; if (hoch === wahlHoch) return;
+  wahlHoch = hoch; $('stage').style.setProperty('--wh', hoch + 'px');      // so hoch rückt, was sonst unten auf der Landkarte liegt
+  weichBis = performance.now() + 400; if (!fahrt && !(brett ? brett.nutzer : view.user)) { if (brett) brett.fit(); else fitWeich(); }      // die Insel bleibt ganz zu sehen
 }
 const endText = () => (g.sturm ? (g.sturm.ende === 'sieg' ? 'Ihr habt die Plünderer geschlagen.' : 'Die Plünderer behalten die Insel.') : `${pname(g.winner)} gewinnt die Partie.`);
 /** Was die anderen Geräte sehen, solange jemand anderes am Zug ist. */
@@ -11678,9 +11776,8 @@ function renderCoach() {
   let felder = t.felder || [], ziel = null;
   if (t.karte) {
     const z = kartenZiele(t.karte);
-    if (z.size) { ziel = EilandLehre.rat([...z.values()][0].bild, [...z.keys()], t.karte); felder = [{ k: ziel, l: 'Hierher' }]; }
-    else if (t.karte !== 'wissen') t.tun = `Zieh ${tn(t.karte)} auf die Insel.`;
-    if (t.karte === 'wissen') t.tun = 'Zieh Wissen irgendwo auf die Insel.';
+    if (z.size && SOFORT.includes(t.karte)) { ziel = EilandLehre.rat([...z.values()][0].bild, [...z.keys()], t.karte); felder = [{ k: ziel, l: 'Hierher' }]; }
+    else t.tun = `Zieh ${tn(t.karte)} irgendwo auf die Insel.`;
   }
   zeiger(felder); handZeigen(t.karte, ziel, done.length);
   const punkte = K.karten.map(k => `<i class="${done.includes(k) ? 'on' : ''}">${v('i-' + k)}</i>`).join('');
@@ -11779,7 +11876,16 @@ function run(a) {
   if (a.t === 'play') { undo = JSON.stringify(g); undoKey = g.round + ':' + g.turn; }
   const res = EilandStat.act(g, a);
   if (!res.ok) { toast(res.err); return; }
+  const neu = vorwahl(), folge = neu && a.t !== 'play' && fahrt && !fahrt.ort;
   commit(); render(); pending();
+  if (folge && neu.t === 'pick' && g.res && g.res.sel === neu.i && $('sheet').hidden) zeigeEinheit(neu.i);      // war die Karte schon bei einer Einheit, fährt sie zur nächsten mit
+}
+/** Wählt gleich das Erste vor: die nächste freie Einheit oder die erste Möglichkeit einer Karte mit zweien. Rückgabe: die Aktion dazu. */
+function vorwahl() {
+  const r = g.res; if (g.phase !== 'resolve' || !r || r.combat || !mine()) return null;
+  const p = E.cur(g), i = r.sel != null ? -1 : r.type === 'handel' ? p.car.findIndex((_, j) => !r.moved.includes(j)) : armyMode(r) ? r.mp.findIndex(m => m > 0) : -1;
+  const m = r.mode ? null : { bau: 'city', land: 'district', wehr: 'attack' }[r.type], a = i >= 0 ? { t: 'pick', i } : m ? { t: 'mode', m } : null;
+  return a && EilandStat.act(g, a).ok ? a : null;
 }
 /** Hält den neuen Stand fest: im Browser oder am Tisch. */
 function commit() { if (net.code) { net.rev++; push(); } else { verbucheHier(); save(); } }
@@ -12899,7 +13005,7 @@ function regelListe() {
   const D = E.TERRAIN;
   return [
     ['kurz', 'ziel', 'Das Ziel', pp('Auf dem Tisch liegen Siegkarten mit je zwei Zielen. Hast du auf genug Karten ein Ziel erfüllt, gewinnst du am Ende der Runde.') + `<div class="rzwei"><div><b>3 von 3</b>Karten im Grundspiel</div><div><b>4 von 5</b>Karten mit Neuland</div></div>`],
-    ['kurz', 'zug', 'Dein Zug', `<ol class="rschritt"><li><b>Karte ziehen</b>Zieh eine Fokuskarte auf die Insel, am besten gleich auf ein leuchtendes Feld. Antippen zeigt vorher, was sie kann.</li><li><b>Ausführen</b>Tippe die markierten Felder an, bis alles erledigt ist.</li><li><b>Zug beenden</b>Die gespielte Karte wandert ganz nach links. Die anderen rücken nach rechts und werden stärker.</li></ol>`],
+    ['kurz', 'zug', 'Dein Zug', `<ol class="rschritt"><li><b>Karte ziehen</b>Zieh eine Fokuskarte auf die Insel. Kultur legt ihren ersten Marker gleich auf das Feld, auf dem du sie loslässt. Antippen zeigt vorher, was eine Karte kann.</li><li><b>Ausführen</b>Wähle über den Karten eine Einheit oder was du bauen willst. Das Erste ist schon gewählt. Tippe dann die markierten Felder an.</li><li><b>Zug beenden</b>Die gespielte Karte wandert ganz nach links. Die anderen rücken nach rechts und werden stärker.</li></ol>`],
     ['kurz', 'platz', 'Der Platz ist die Stärke', pp('Die Zahl über einer Karte ist ihr Platz. Er bestimmt, wie viel sie bewirkt und welches Gelände sie höchstens erreicht.') + platzLeiste() + pp('Eine Karte auf Platz 3 erreicht also Weide, Felder und Wald.')],
     ['kurz', 'fuenf', 'Was die Karten tun', `<div class="legend">${bild('i-kultur', 'Kultur', 'vergrößert dein Gebiet.')}${bild('i-wissen', 'Wissen', 'macht deine Karten besser.')}${bild('i-handel', 'Handel', 'bringt Handelsmarker und Bündnisse.')}${bild('i-bau', 'Handwerk', 'baut Städte und Weltwunder.')}${bild('i-wehr', 'Wehr', 'greift an oder befestigt.')}${bild('i-land', 'Landbau', 'legt Bezirke an, nur in Neuland.')}</div>`],
     ['kurz', 'rund', 'Nach jeder Runde', pp('Haben alle gezogen, werden zuerst die Siegkarten geprüft. Gewinnt niemand, folgt ein Ereignis: Die Plünderer ziehen, oder ein Markttag bringt Handelsmarker. Welches kommt, steht oben links über der Insel.')],
@@ -13736,6 +13842,13 @@ const DO = {
   mode(m) { run({ t: 'mode', m }); if (m === 'wonder' && g.res && g.res.mode === 'wonder') SHEETS.market(); },
   pick(i) { run({ t: 'pick', i: +i }); },
   zeig(k) { hide(); const h = g.hex[k]; if (!h) return; const [x, y] = hx(h); if (brett) brett.nah(x / S, y / S, 2.5); else { const b = svg.getBoundingClientRect(), s = Math.max(view.s, 1); gleite(b.width / 2 - x * s, b.height / 2 - y * s, s); } setTimeout(() => zeiger([{ k, l: hexTitle(h) }]), 60); setTimeout(() => { coachSig = ''; zeiger([]); renderCoach(); }, 3800); },
+  /** Eine der beiden Möglichkeiten einer Karte. Wer sie antippt, sieht auf der Landkarte, wo es geht; das Weltwunder führt in seine Auswahl. */
+  wahl(m) {
+    const r = g.res; if (!r || !mine()) return;
+    if (m === 'wonder') return r.mode === 'wonder' ? r.used ? undefined : SHEETS.market() : DO.mode(m);
+    if (r.mode !== m) run({ t: 'mode', m });
+    if (g.res && g.res.mode === m) { const ks = E.hexOptions(g); if (ks.length) blick(ks, 1); }
+  },
   einheit(i) { if (!g.res || !mine()) return; if (g.res.sel !== +i) run({ t: 'pick', i: +i }); if (g.res && g.res.sel === +i) zeigeEinheit(+i); },
   useRes() { run({ t: 'useRes' }); }, useNat(i) { run({ t: 'useNat', i: +i }); },
   wonder(id) { hide(); run({ t: 'wonder', id }); },

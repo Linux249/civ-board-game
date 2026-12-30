@@ -54,7 +54,7 @@ const EVENT = {
   zug: ['Die Plünderer sind gezogen', 'Das geschieht immer wieder am Ende einer Runde. Sie überrennen Marker und Städte. Befestigte Marker halten sie einmal auf.'],
   markt: ['Das war ein Markttag', 'Jeder Clan bekam Handelsmarker. Sie liegen auf deinen Karten. Spielst du so eine Karte, darfst du sie einsetzen, und jeder zählt +1.'],
 };
-const card = t => `#row [data-t="${t}"]`, act = d => `#acts [data-do="${d}"]`;
+const card = t => `#row [data-t="${t}"]`, act = d => `#acts [data-do="${d}"]`, wahl = d => `#wahl [data-do="${d}"]`;
 const kursVon = g => KURSE[g.tut && g.tut.kurs] || KURSE.basis;
 const start = kurs => ({ step: 0, kurs: KURSE[kurs] ? kurs : 'basis', ev: [] });
 /** Legt die Fokuskarten so, wie die Lektion sie braucht. */
@@ -84,31 +84,31 @@ function resolving(g) {
   if (r.type === 'kultur') return r.left > 0 && !none ? { title: r.left === 1 ? 'Noch 1 Marker' : `Lege ${r.left} Marker`, text: 'Liegt auf einem Feld ein Rohstoff, bekommst du ihn dazu.', tun: 'Tippe ein leuchtendes Feld an.', felder }
     : { title: 'Alles gelegt', tun: 'Tippe auf „Fertig“.', aim: act('done') };
   if (r.type === 'bau') {
-    if (!r.mode) return { title: 'Stadt oder Weltwunder?', text: 'Weltwunder sind am Anfang noch teuer. Eine Stadt bringt dir jetzt mehr.', tun: 'Tippe auf „Stadt gründen“.', aim: act('mode:city') };
+    if (!r.mode) return { title: 'Stadt oder Weltwunder?', text: 'Weltwunder sind am Anfang noch teuer. Eine Stadt bringt dir jetzt mehr.', tun: 'Tippe auf „Stadt“.', aim: wahl('wahl:city') };
     if (r.mode === 'city') return none ? { title: 'Kein Platz', text: 'Gerade passt kein Feld für eine Stadt.', tun: 'Tippe auf „Nichts bauen“ und versuche es später.', aim: act('done') }
-      : { title: 'Wähle den Bauplatz', text: 'Gut ist viel freies Land ringsum. Eine Stadt darf nie direkt neben einer anderen oder einem Freien Ort stehen.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+      : { title: 'Wähle den Bauplatz', text: 'Gut ist viel freies Land ringsum. Eine Stadt darf nie direkt neben einer anderen oder einem Freien Ort stehen. Weltwunder sind am Anfang noch zu teuer.', tun: 'Tippe ein leuchtendes Feld an.', felder };
     return { title: 'Weltwunder', text: 'Deine Produktion muss die Kosten decken. Handelsmarker zählen +1, passende Rohstoffe +2. Reicht es nicht, tippe auf „Nichts bauen“.' };
   }
-  if (r.type === 'wissen') return { title: 'Rücke vor', text: `Du kommst ${r.adv} Felder weit.`, tun: 'Tippe auf „Vorrücken“.', aim: act('go') };
+  if (r.type === 'wissen') return { title: 'Rücke vor', text: `Du kommst ${r.adv} Felder weit. ${g.players[ME].tok.wissen ? 'Für jede Münze, die du einsetzt, geht es ein Feld weiter.' : 'Liegen Handelsmarker auf Wissen, bringt jeder ein Feld dazu.'}`, tun: `Tippe auf „${r.adv} Felder vorrücken“.`, aim: wahl('go') };
   if (r.type === 'wehr') {
     if (g.x) {
-      if (r.sel == null) return { title: 'Wähle eine Armee', tun: 'Tippe unten eine Armee an.', aim: '#acts' };
+      if (r.sel == null) return { title: 'Wähle eine Armee', tun: 'Tippe unten eine Armee an.', aim: '#wahl' };
       return none ? { title: 'Kein Weg frei', tun: 'Tippe auf „Fertig“.', aim: act('done') }
         : { title: 'Wohin mit der Armee?', text: `Sie hat ${r.mp[r.sel]} Schritte. Gelbe Felder betritt sie, auf roten kämpft sie, helle deckt sie auf. Vor dem Nebel bleibt sie stehen.`, tun: g.hex[k].fog ? 'Tippe ein helles Nebelfeld an.' : 'Tippe ein markiertes Feld an.', felder };
     }
-    if (!r.mode) return { title: 'Angreifen oder befestigen?', text: 'Dein Kampfwert ist gerade hoch, das ist die Gelegenheit. Befestigen schützt deine Marker vor Plünderern.', tun: 'Tippe auf „Angreifen“.', aim: act('mode:attack') };
+    if (!r.mode) return { title: 'Angreifen oder befestigen?', text: 'Dein Kampfwert ist gerade hoch, das ist die Gelegenheit. Befestigen schützt deine Marker vor Plünderern.', tun: 'Tippe auf „Angreifen“.', aim: wahl('wahl:attack') };
     if (r.mode === 'attack') return none ? { title: 'Kein Ziel mehr', tun: 'Tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Wähle ein Ziel', text: `Du kämpfst mit ${r.base} plus Würfel. Plünderer schützt nur ihr Gelände, sie sind leichte Beute. Ein Freier Ort verteidigt sich mit 8.`, tun: 'Tippe ein rotes Feld an.', felder };
+      : { title: 'Wähle ein Ziel', text: `Du kämpfst mit ${r.base} plus Würfel. Plünderer schützt nur ihr Gelände, sie sind leichte Beute. Ein Freier Ort verteidigt sich mit 8. Statt anzugreifen, könntest du auch deine Marker befestigen.`, tun: 'Tippe ein rotes Feld an.', felder };
     return none ? { title: 'Alles befestigt', tun: 'Tippe auf „Fertig“.', aim: act('done') } : { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an.' };
   }
   if (r.type === 'land') {
-    if (!r.mode) return { title: 'Bezirk oder Befestigung?', text: 'Je früher ein Bezirk steht, desto öfter bringt er dir etwas ein.', tun: 'Tippe auf „Bezirk anlegen“.', aim: act('mode:district') };
+    if (!r.mode) return { title: 'Bezirk oder Befestigung?', text: 'Je früher ein Bezirk steht, desto öfter bringt er dir etwas ein.', tun: 'Tippe auf „Bezirk“.', aim: wahl('wahl:district') };
     if (r.mode === 'district') return none ? { title: 'Kein Platz', tun: 'Tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände auf den Nachbarfeldern mit. Danach zeigt dir eine Liste, welcher Bezirk hier am meisten bringt.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände auf den Nachbarfeldern mit. Steht „+3“ auf einem Feld, bringen die Bezirke daneben dort den vollen Ertrag.', tun: 'Tippe ein leuchtendes Feld an.', felder };
     return { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an oder auf „Fertig“.' };
   }
   if (r.type === 'handel') {
-    if (r.sel == null) return { title: 'Wähle einen Händler', tun: 'Tippe unten einen Händler an.', aim: '#acts' };
+    if (r.sel == null) return { title: 'Wähle einen Händler', tun: 'Tippe unten einen Händler an.', aim: '#wahl' };
     return none ? { title: 'Nichts erreichbar', text: 'Für einen Handelsmarker kommt der Händler ein Feld weiter.', tun: 'Sonst tippe auf „Fertig“.', aim: act('done') }
       : g.hex[k].town != null ? { title: 'Ein Freier Ort in Reichweite', text: 'Dort bekommst du 2 Handelsmarker und die Bündniskarte. Danach kehrt der Händler heim.', tun: 'Tippe den Freien Ort an.', felder }
         : { title: 'Geh ihm entgegen', text: 'Der Freie Ort ist noch zu weit weg. Der Händler bleibt unterwegs stehen und zieht beim nächsten Mal weiter.', tun: 'Tippe ein leuchtendes Feld an.', felder };
@@ -162,7 +162,7 @@ function tip(g) {
   if (l && l.round === g.round - 1 && EVENT[l.ev] && !(g.tut.ev || []).includes(l.ev)) return { zug: 'Eben passiert', title: EVENT[l.ev][0], text: EVENT[l.ev][1], next: true };
   if (!rest.length) return abschluss(g);
   const t = rest[0];
-  return { zug, title: K.play[t][0], text: K.play[t][1], tun: `Zieh ${name(t)} auf das Feld mit dem Pfeil.`, aim: card(t), karte: t };
+  return { zug, title: K.play[t][0], text: K.play[t][1], tun: t === 'kultur' ? `Zieh ${name(t)} auf das Feld mit dem Pfeil.` : `Zieh ${name(t)} irgendwo auf die Insel.`, aim: card(t), karte: t };
 }
 /** „Weiter“ und „Zurück“ in den Tipps, die nur etwas erklären. */
 function weiter(g, d = 1) {
