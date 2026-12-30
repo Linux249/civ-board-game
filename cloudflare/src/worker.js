@@ -11,6 +11,7 @@
      *      /api/auth/…                 Anmeldung beim Anbieter, übernimmt Auth.js
      DELETE /api/me                     abmelden; ein Name ohne Passwort wird dabei frei
      GET    /api/ruhm[/MONAT[/LÄNGE]]   Bestenliste: { n, top, ich, monate }; MONAT: JJJJ-MM oder alle, LÄNGE: 1 bis 3
+     GET    /api/archiv[/KENNUNG]       eigene beendete Partien: { partien: [{ id, meta }] } oder eine davon: { meta, state }; DELETE nimmt sie aus dem eigenen Archiv
      GET    /api/tables                 aktuelle Spiele: offene Tische und laufende Partien (nur Kopfdaten)
      GET    /api/tables/CODE            ein Tisch: { meta, state }
      POST   /api/tables                 { x, n, frist, len }: Tisch eröffnen; len: Partielänge 1 bis 3; frist: Sekunden je Zug, 0 ohne Countdown
@@ -51,6 +52,10 @@ export class Tables extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS push_abos (endpoint TEXT PRIMARY KEY, uid TEXT NOT NULL, daten TEXT NOT NULL)');      // Geräte mit Push-Nachrichten, siehe push.js
     this.sql.exec('CREATE TABLE IF NOT EXISTS push_rufe (code TEXT PRIMARY KEY, daten TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS push_geheim (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS archiv (id TEXT PRIMARY KEY, at INTEGER NOT NULL, meta TEXT NOT NULL, state TEXT NOT NULL)');      // beendete Partien zum Nachschauen, siehe tische.js
+    this.sql.exec('CREATE TABLE IF NOT EXISTS archiv_wer (uid TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (uid, id))');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS archiv_id ON archiv_wer (id)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS archiv_at ON archiv (at)');
     // Lebenszeichen der Geräte beantwortet Cloudflare selbst, ohne das Objekt zu wecken.
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch (_) {}
     const all = (q, ...a) => this.sql.exec(q, ...a).toArray(), one = (q, ...a) => all(q, ...a)[0] || null, bilanz = r => r && JSON.parse(r.daten), daten = bilanz;
@@ -72,6 +77,12 @@ export class Tables extends DurableObject {
       ruhmAlle: () => all('SELECT daten FROM ruhm').map(bilanz),
       saveRuhm: (b, token) => { if (token === undefined) all('UPDATE ruhm SET daten = ? WHERE id = ?', JSON.stringify(b), b.id); else all('INSERT OR REPLACE INTO ruhm (id, token, daten) VALUES (?, ?, ?)', b.id, token, JSON.stringify(b)); },
       dropRuhm: id => { all('DELETE FROM ruhm WHERE id = ?', id); },
+      archivVon: uid => all('SELECT a.id, a.at, a.meta FROM archiv_wer w JOIN archiv a ON a.id = w.id WHERE w.uid = ? ORDER BY a.at DESC', uid).map(r => ({ id: r.id, at: r.at, meta: JSON.parse(r.meta) })),
+      archivEins: (id, uid) => { const r = one('SELECT a.meta, a.state FROM archiv_wer w JOIN archiv a ON a.id = w.id WHERE w.uid = ? AND w.id = ?', uid, id); return r && { meta: JSON.parse(r.meta), state: JSON.parse(r.state) }; },
+      saveArchiv: e => { all('INSERT OR REPLACE INTO archiv (id, at, meta, state) VALUES (?, ?, ?, ?)', e.id, e.at, JSON.stringify(e.meta), JSON.stringify(e.state)); for (const uid of e.uids) all('INSERT OR IGNORE INTO archiv_wer (uid, id) VALUES (?, ?)', uid, e.id); },
+      dropArchiv: (id, uid) => { if (uid) all('DELETE FROM archiv_wer WHERE id = ? AND uid = ?', id, uid); else all('DELETE FROM archiv_wer WHERE id = ?', id); if (!one('SELECT 1 FROM archiv_wer WHERE id = ? LIMIT 1', id)) all('DELETE FROM archiv WHERE id = ?', id); },
+      archivZahl: () => one('SELECT COUNT(*) AS n FROM archiv').n,
+      archivAlt: () => one('SELECT id FROM archiv ORDER BY at LIMIT 1').id,
       geheim: k => { const r = one('SELECT v FROM push_geheim WHERE k = ?', k); return r && r.v; },
       setzeGeheim: (k, v) => { all('INSERT OR REPLACE INTO push_geheim (k, v) VALUES (?, ?)', k, v); },
       abos: uid => all('SELECT daten FROM push_abos WHERE uid = ?', uid).map(daten),

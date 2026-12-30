@@ -719,6 +719,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .hweiter small,.hg small{display:block;font-size:14.5px;font-weight:600;line-height:1.25;margin-top:3px}
 .hweiter+.hweiter:not(.dran){background:var(--paper);box-shadow:inset 0 -4px 0 var(--paper2)}
 .hmehr{display:flex;align-items:center;gap:10px;min-height:44px;border:0;border-radius:12px;padding:7px 12px;background:var(--panel);font-weight:600;font-size:16px;text-align:left} .hmehr:hover{background:var(--raised)} .hmehr .v{width:24px;height:24px;flex:none} .hmehr b{color:var(--buoy)}
+.hklein [data-do="seite:partien"]{grid-column:1/-1}
+/* Meine Partien */
+.gspart{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0;padding:0;overflow:hidden}
+.gspart>.cart{width:calc(100% + 80px);margin-left:-80px;height:100%;border-right:4px solid var(--c)}
+.gsinn{display:grid;gap:8px;padding:11px 14px 12px;min-width:0} .gstags{display:flex;flex-wrap:wrap;gap:6px} .gskrone{width:24px;height:24px}
+@media (max-width:560px){.gspart{grid-template-columns:minmax(0,1fr)} .gspart>.cart{width:100%;margin:0;height:74px;border-right:0;border-bottom:4px solid var(--c)} .gspart .prog{flex-wrap:wrap}}
 .hg{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:13px;min-height:74px;border:0;border-radius:14px;padding:8px 14px 11px 12px;background:var(--paper);color:var(--ink);text-align:left;box-shadow:inset 0 -4px 0 var(--paper2);transition:transform .14s}
 .hg small{color:var(--ink2)}
 .hsech{display:grid;place-items:center;width:52px;height:58px;background:var(--ink);color:var(--buoy);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}

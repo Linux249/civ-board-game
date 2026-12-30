@@ -734,6 +734,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .hweiter small,.hg small{display:block;font-size:14.5px;font-weight:600;line-height:1.25;margin-top:3px}
 .hweiter+.hweiter:not(.dran){background:var(--paper);box-shadow:inset 0 -4px 0 var(--paper2)}
 .hmehr{display:flex;align-items:center;gap:10px;min-height:44px;border:0;border-radius:12px;padding:7px 12px;background:var(--panel);font-weight:600;font-size:16px;text-align:left} .hmehr:hover{background:var(--raised)} .hmehr .v{width:24px;height:24px;flex:none} .hmehr b{color:var(--buoy)}
+.hklein [data-do="seite:partien"]{grid-column:1/-1}
+/* Meine Partien */
+.gspart{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0;padding:0;overflow:hidden}
+.gspart>.cart{width:calc(100% + 80px);margin-left:-80px;height:100%;border-right:4px solid var(--c)}
+.gsinn{display:grid;gap:8px;padding:11px 14px 12px;min-width:0} .gstags{display:flex;flex-wrap:wrap;gap:6px} .gskrone{width:24px;height:24px}
+@media (max-width:560px){.gspart{grid-template-columns:minmax(0,1fr)} .gspart>.cart{width:100%;margin:0;height:74px;border-right:0;border-bottom:4px solid var(--c)} .gspart .prog{flex-wrap:wrap}}
 .hg{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:13px;min-height:74px;border:0;border-radius:14px;padding:8px 14px 11px 12px;background:var(--paper);color:var(--ink);text-align:left;box-shadow:inset 0 -4px 0 var(--paper2);transition:transform .14s}
 .hg small{color:var(--ink2)}
 .hsech{display:grid;place-items:center;width:52px;height:58px;background:var(--ink);color:var(--buoy);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
@@ -3778,7 +3784,7 @@ const CODE = /^[A-Z2-9]{4,6}$/, FREI = '-', KI = 'ki';
 const CLANS = ['morgenflut', 'hainbund', 'erzsippe', 'kornmark', 'sturmwacht', 'sternleser'];
 const FORMEN = ['insel', 'inseln', 'lagune', 'fjorde'];
 const R = EilandRuhm;
-const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_PARTIEN = 10, MAX_RUHM = 2000, TOP = 50;
+const MAX_STATE = 400000, MAX_TABLES = 500, MAX_USERS = 5000, LIST = 100, MAX_PARTIEN = 10, MAX_RUHM = 2000, TOP = 50, MAX_ARCHIV = 500, MAX_ARCHIV_ALLE = 20000;      // MAX_ARCHIV: aufgehobene Partien je Person
 const H = 36e5, DAY = 24 * H, NAME_IDLE = 7 * DAY, KONTO_IDLE = 365 * DAY;      // Namen ohne Passwort stammen aus der Zeit davor und verfallen; Konten nur, wenn der Platz ausgeht
 const TTL = { lobby: DAY, over: 2 * DAY, play: 30 * DAY };
 
@@ -4004,6 +4010,35 @@ function taten(l, n) {
   return (Array.isArray(l) ? l : []).slice(-40).filter(t => isObj(t) && Number.isInteger(t.id) && t.id > 0 && t.id < 1e9 && pid(t.an) && (t.von === null || pid(t.von)) && t.von !== t.an && TAT_ART.includes(t.art));
 }
 
+// ---------- Archiv ----------
+/* Beendete Partien bleiben für alle, die am Ende am Tisch saßen, zum Nachschauen liegen; der Tisch selbst verschwindet nach zwei Tagen.
+   Eintrag: { id, at, uids, meta, state }; meta dazu: sieger: Platz oder null, ende: 'sieg' oder 'niederlage' in der gemeinsamen Partie.
+   Am Tisch steht danach meta.archiv, damit nichts doppelt hineinkommt. Eine Partie, die einen Monat lang niemand anrührt, kommt mit ihrem letzten Stand hinein. */
+const ARCHIV_ID = /^[A-Z2-9]{4,6}-[a-z0-9]{6,12}$/;
+function archivieren(db, meta, state, now) {
+  const uids = [...new Set(meta.seats.filter(s => s && s.uid !== FREI && !s.ki).map(s => s.uid))];
+  if (!state || meta.archiv || !uids.length) return;
+  let g = null; try { g = JSON.parse(state.s); } catch (_) {}
+  if (!isObj(g)) return;
+  const id = `${meta.code}-${now.toString(36)}`, kopf = copy(meta); delete kopf.uhr; delete kopf.dran;
+  kopf.sieger = Number.isInteger(g.winner) && meta.seats[g.winner] ? g.winner : null;
+  if (isObj(g.sturm) && ['sieg', 'niederlage'].includes(g.sturm.ende)) kopf.ende = g.sturm.ende;
+  for (const uid of uids) { const l = db.archivVon(uid); for (const e of l.slice(MAX_ARCHIV - 1)) db.dropArchiv(e.id, uid); }
+  if (db.archivZahl() >= MAX_ARCHIV_ALLE) db.dropArchiv(db.archivAlt());
+  db.saveArchiv({ id, at: meta.at || now, uids, meta: kopf, state });
+  meta.archiv = id;
+}
+/** Das Archiv darf nie einen Zug oder das Aufräumen aufhalten. */
+function insArchiv(db, meta, state, now) { try { archivieren(db, meta, state, now); } catch (e) { console.error('Nicht archiviert:', meta.code, e); } }
+/** Löscht abgelaufene Tische und liefert ihre Codes. */
+function raeume(db, now) {
+  const weg = db.metas().filter(m => expired(m, now));
+  for (const m of weg) { if (m.status !== 'lobby') { const t = db.table(m.code); insArchiv(db, t.meta, t.state, now); } db.dropTable(m.code); }
+  return weg.map(m => m.code);
+}
+/** Mit einem Konto verschwindet auch sein Zugang zum Archiv. */
+function dropUser(db, id) { for (const e of db.archivVon(id)) db.dropArchiv(e.id, id); db.dropUser(id); }
+
 // ---------- Bestenliste ----------
 /** Trägt eine beendete Partie bei allen ein, die am Ende am Tisch sitzen. Sie zählt nur, wenn das mindestens zwei Personen sind. */
 function werten(db, meta, text, now) {
@@ -4029,13 +4064,14 @@ function bestenliste(db, uid, mon, len, now) {
 /** Bilanzen aus der Zeit vor den Ranglisten je Monat und Länge: Welche Partien kurz oder lang waren, steht noch an den beendeten Tischen.
     Läuft einmal, bevor diese Tische ablaufen. */
 const nachgetragen = new WeakSet();
-function nachtragen(db) {
+function nachtragen(db, now) {
   if (nachgetragen.has(db)) return;
   nachgetragen.add(db);
   for (const m of db.metas()) if (m.status === 'play' && m.dran === undefined) {      // Partien aus der Zeit, als am Tisch noch nicht stand, wer dran ist
     const t = db.table(m.code), z = t.state && amZug(t.state.s);
     db.saveTable(m.code, Object.assign(t.meta, { dran: z ? z.wer : null }), t.state);
   }
+  for (const m of db.metas()) if (m.status === 'over' && !m.archiv) { const t = db.table(m.code); insArchiv(db, t.meta, t.state, now); if (t.meta.archiv) db.saveTable(m.code, t.meta, t.state); }      // beendet, bevor es das Archiv gab
   const alte = db.ruhmAlle().filter(b => !b.teil);
   if (!alte.length) return;
   const andere = {};
@@ -4055,7 +4091,8 @@ function umziehen(db, b, u) {
 // ---------- Anfragen an den Server ----------
 /* Beide Server reichen jede Anfrage unter /api/ hier durch und kümmern sich selbst nur um Ablage und Verbindungen.
    db: { metas(), table(code), saveTable(code, meta, state), dropTable(code), userByToken(t), userByKey(k), userCount(), users(), user(id), saveUser(u), dropUser(id),
-         userByExtern(art, id) (nur wo der Server Google oder GitHub anbietet), ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token) (ohne token bleibt der alte), dropRuhm(id) }
+         userByExtern(art, id) (nur wo der Server Google oder GitHub anbietet), ruhm(id), ruhmByToken(t), ruhmAlle(), saveRuhm(bilanz, token) (ohne token bleibt der alte), dropRuhm(id),
+         archivVon(uid) (Einträge ohne state, neueste zuerst), archivEins(id, uid), saveArchiv(eintrag), dropArchiv(id, uid) (ohne uid für alle), archivZahl(), archivAlt() (älteste Kennung) }
    Nur das Passwort wird vorab gerechnet. route() läuft ohne Unterbrechung durch, zwei Anfragen können sich also nicht überholen.
    Antwort: { status, body, table: Tisch, der sich geändert hat, list: ob sich die Liste geändert hat }. */
 async function handle(db, req) {
@@ -4063,7 +4100,7 @@ async function handle(db, req) {
   catch (e) { if (!e || !e.code) throw e; return { status: HTTP[e.code] || 400, body: Object.assign({ error: e.code, text: e.message }, e.extra) }; }
 }
 function route(db, { method, parts, body, token, now, probe, extern }) {
-  try { nachtragen(db); } catch (e) { console.error('Bestenliste nicht nachgetragen:', e); }
+  try { nachtragen(db, now); } catch (e) { console.error('Bestenliste nicht nachgetragen:', e); }
   const found = typeof token === 'string' && token.length === 32 ? db.userByToken(token) : null;
   if (found && now - found.seen > H) { found.seen = now; db.saveUser(found); }
   const user = () => found || fail('anmelden', 'Bitte melde dich an.');
@@ -4079,10 +4116,10 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     }
     if (old) {
       if (fest(old) || now - old.seen <= NAME_IDLE || own(old).length) fail('name', `„${name}“ ist schon vergeben. Nimm bitte einen anderen Namen.`);
-      db.dropUser(old.id);
+      dropUser(db, old.id);
     }
     if (db.userCount() >= MAX_USERS) {
-      for (const u of db.users()) if (now - u.seen > (fest(u) ? KONTO_IDLE : NAME_IDLE) && !own(u).length) db.dropUser(u.id);
+      for (const u of db.users()) if (now - u.seen > (fest(u) ? KONTO_IDLE : NAME_IDLE) && !own(u).length) dropUser(db, u.id);
       if (db.userCount() >= MAX_USERS) fail('viele', 'Gerade gibt es zu viele Konten.');
     }
     const u = Object.assign({ id: 'n-' + random(16, HEX), name, key, token: random(32, HEX), seen: now }, womit);
@@ -4127,7 +4164,7 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
       const u = user();
       if (fest(u)) return { status: 200, body: { ok: true } };      // das Konto bleibt, der Browser vergisst nur den Schlüssel
       if (own(u).length) fail('partie', 'Verlasse zuerst deine Partien, dann kannst du dich abmelden.');
-      db.dropUser(u.id);
+      dropUser(db, u.id);
       return { status: 200, body: { ok: true } };
     }
     return { status: 405, body: { error: 'methode' } };
@@ -4138,6 +4175,16 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     if ((mon && !R.MONAT.test(mon)) || ![0, 1, 2, 3].includes(len)) fail('eingabe', 'Diese Rangliste gibt es nicht.');
     return { status: 200, body: bestenliste(db, found && found.id, mon, len, now) };
   }
+  if (parts[0] === 'archiv') {      // archiv[/KENNUNG]: nur die eigenen beendeten Partien
+    const u = user(), id = parts[1];
+    if (!id) return method === 'GET' ? { status: 200, body: { partien: db.archivVon(u.id).map(e => ({ id: e.id, meta: e.meta })) } } : { status: 405, body: { error: 'methode' } };
+    const e = ARCHIV_ID.test(id) ? db.archivEins(id, u.id) : null;
+    if (!e) fail('weg', 'Diese Partie ist nicht mehr gespeichert.');
+    if (method === 'GET') return { status: 200, body: { meta: e.meta, state: e.state } };
+    if (method !== 'DELETE') return { status: 405, body: { error: 'methode' } };
+    db.dropArchiv(id, u.id);
+    return { status: 200, body: { ok: true } };
+  }
   if (parts[0] !== 'tables') return { status: 404, body: { error: 'unbekannt' } };
 
   const code = parts[1];
@@ -4145,7 +4192,7 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     if (method === 'GET') return { status: 200, body: listOf(db.metas(), now) };
     if (method !== 'POST') return { status: 405, body: { error: 'methode' } };
     const u = user();
-    for (const m of db.metas()) if (expired(m, now)) db.dropTable(m.code);
+    raeume(db, now);
     const metas = db.metas();
     assertFree(metas, u);
     if (metas.length >= MAX_TABLES) fail('viele', 'Gerade sind alle Tische belegt. Bitte versuch es später noch einmal.');
@@ -4175,13 +4222,15 @@ function route(db, { method, parts, body, token, now, probe, extern }) {
     pruefeUhr(t.meta, body, now);
     const p = progress(t.meta, body, now);
     if (p.meta.status === 'over') try { const r = werten(db, p.meta, body.s, now); if (r) p.meta.ruhm = r; } catch (e) { console.error('Bestenliste nicht geschrieben:', code, e); }      // der Endstand wird trotzdem gespeichert
-    db.saveTable(code, p.meta, packState(body, now));
+    const st = packState(body, now);
+    if (p.meta.status === 'over') insArchiv(db, p.meta, st, now);
+    db.saveTable(code, p.meta, st);
     return { status: 200, body: { ok: true }, table: code, list: p.news };
   }
   return { status: 405, body: { error: 'methode' } };
 }
 
-return { tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, LIST, MAX_PARTIEN, ownTables, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
+return { raeume, tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUhr, newCode, cleanName, nameKey, sits, LIST, MAX_PARTIEN, ownTables, assertFree, expired, create, act, progress, okState, packState, listOf, handle };
 })();
 /* Eiland – Sync-Schicht für das Spiel an mehreren Geräten.
    Ein Tisch besteht aus zwei Dokumenten:
@@ -4191,7 +4240,7 @@ return { tatSatz, taten, CODE, CLANS, FORMEN, FREI, KI, FRISTEN, amZug, pruefeUh
      claude – die eingebaute Ablage, wenn die Seite als Claude-Seite läuft
      server – der mitgelieferte Node-Server (REST + Server-Sent Events) oder der Cloudflare-Worker (REST + WebSocket)
    Schnittstelle: { kind, me: {id, name, pw, mit} | null, uid, canWrite, login(name, pw, neu), logout(), anbieter, starten(art), einloesen(was) (Google und GitHub, nur beim Server), list(cb, err), watch(code, cb, err),
-                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), push (nur beim Server) }
+                    create({x, n, frist, len, form, sturm}), act(code, aktion), putState(code, st) (liefert false, wenn der Tisch schon weiter ist), ruhm(monat, länge) (Bestenliste, nur beim Server), archiv(), archivEins(id), archivWeg(id) (beendete Partien, nur beim Server), push (nur beim Server) }
    watch meldet { meta, state, now }; now ist die Uhr des Servers, damit der Countdown auf allen Geräten gleich läuft.
    Fehler kommen als { code, message } mit einem Text, den die Oberfläche zeigen kann. */
 const EilandNet = (() => {
@@ -4368,6 +4417,11 @@ function cleanMeta(m) {
   return { v: 1, code: m.code, host: str(m.host, 80), x: m.x === true, n, seats, status: ['lobby', 'play', 'over'].includes(m.status) ? m.status : 'lobby', round: int(m.round, 0, 9999, 0), rev: int(m.rev, 0, 1e9, 0), at: Number(m.at) || 0, dran: int(m.dran, 0, n - 1, null), ruhm: EilandRuhm.ergebnis(m.ruhm),
     ...(T.FORMEN.includes(m.form) && m.form !== 'insel' ? { form: m.form } : {}), ...(m.sturm === true ? { sturm: true } : {}), len: E.lenOf(m), frist: T.FRISTEN.includes(m.frist) ? m.frist : 0, uhr: cleanUhr(m, n) };
 }
+/** Kopf einer Partie aus dem Archiv. */
+function cleanArchiv(m) {
+  const c = cleanMeta(m);
+  return c && Object.assign(c, { sieger: int(m.sieger, 0, c.n - 1, null), ende: ['sieg', 'niederlage'].includes(m.ende) ? m.ende : null });
+}
 function cleanState(s) {
   if (!s || typeof s.s !== 'string' || s.s.length > 400000) return null;
   return { s: s.s, rev: int(s.rev, 0, 1e9, 0), by: str(s.by, 40), at: Number(s.at) || 0 };
@@ -4538,6 +4592,10 @@ async function serverBackend() {
     },
     watch(code, cb) { return stream('/stream?code=' + encodeURIComponent(code), d => cb({ meta: d.meta || null, state: d.state || null, now: d.now })); },
     ruhm(mon, len) { return req('GET', `/ruhm/${mon || 'alle'}/${len || 0}`); },
+    /** Beendete Partien des angemeldeten Kontos, die neueste zuerst: [{ id, meta }]. */
+    async archiv() { return (await req('GET', '/archiv')).partien.map(e => ({ id: String(e.id), meta: cleanArchiv(e.meta) })).filter(e => e.meta && /^[\w-]+$/.test(e.id)); },
+    async archivEins(id) { const e = await req('GET', '/archiv/' + id); return { meta: cleanArchiv(e.meta), state: cleanState(e.state) }; },
+    archivWeg(id) { return req('DELETE', '/archiv/' + id); },
     // Push-Nachrichten (melden.js); null, wenn der Server keine schickt
     push: pushKey && { key: pushKey, an: (sub, test) => req('POST', '/push', { sub, test, seite: new URL('./', location.href).href }), aus: endpoint => req('POST', '/push/aus', { endpoint }), gesehen: (code, tat) => req('POST', '/push/gesehen', { code, tat }) },
     async create(opt) { return (await req('POST', '/tables', opt)).meta; },
@@ -10188,7 +10246,7 @@ return { create };
 /* Eiland – Oberfläche: Karte, Fokusleiste, Dialoge. Spielregeln stehen in der Engine. */
 (() => {
 'use strict';
-const E = Eiland, SAVE = 'eiland.save.v1';
+const E = Eiland;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = 36, W = Math.sqrt(3) * S;
@@ -10222,7 +10280,7 @@ const kiOf = pid => { const s = net.code ? seatOf(pid) : g && g.players[pid]; re
 /** Gehört dieser Platz zu diesem Gerät? An einem Gerät gehören alle Menschen dazu. */
 const isMine = pid => (net.code ? !!(net.be && seatOf(pid) && seatOf(pid).uid === net.be.uid) : !kiOf(pid));
 /** Darf dieses Gerät gerade handeln? */
-const mine = () => (!net.code || net.live) && isMine(E.actor(g)) && !abgelaufen();
+const mine = () => (!net.code || net.live) && !g.fern && isMine(E.actor(g)) && !abgelaufen();
 /** Wessen Fokusleiste unten liegt: wer am Zug ist, sonst der eigene Platz. */
 function viewPid() {
   if (preview) return 0;
@@ -10534,7 +10592,7 @@ function flachBewegen(taten, vorherBild) {
   EilandBewegt.flach(taten, { ebene: $('fx'), ort, farbe: col, ecken: P_FULL, alt: k => vorherBild.get(k), resVon, flug: flachFlug });
 }
 let lastSpiel = '';
-const spielId = () => (film ? 'film' : (net.code || 'hier') + Object.keys(g.hex).length);
+const spielId = () => (film ? 'film' : (net.code || g.partie || 'hier') + Object.keys(g.hex).length);
 /** Der Rohstoff hüpft vom Feld zum Vorrat oder Wappen. */
 function flachFlug(was, k, pid) {
   const el = flugzielEl(pid, was); if (film || brett || !el || !g.hex[k]) return;
@@ -11348,16 +11406,16 @@ function openLehre() {
 }
 function lehre(arg) {
   const [a, kurs = 'basis'] = arg.split('.');
-  if (a === 'start' && draussen && lokal()) {      // ein Tipp im Menü soll keine laufende Partie kosten
-    show(head('Einführung starten?', `Sie ersetzt deine laufende Partie aus Runde ${g.round}.`, 'u-los') + `<div class="btns"><button class="btn pri big" data-do="lehre:los.${kurs}">${icon('u-los')}Einführung starten</button><button class="btn big" data-do="weiter">${icon('u-zurueck')}Laufende Partie weiterspielen</button></div>`); unter = true; document.body.classList.add('mitseite'); return;
+  if (a === 'start' && draussen && verlustText()) {      // nur wenn der Browser nichts speichert
+    show(head('Einführung starten?', verlustText(), 'u-los') + `<div class="btns"><button class="btn pri big" data-do="lehre:los.${kurs}">${icon('u-los')}Einführung starten</button><button class="btn big" data-do="weiter">${icon('u-zurueck')}Laufende Partie weiterspielen</button></div>`); unter = true; document.body.classList.add('mitseite'); return;
   }
   if (a === 'start' || a === 'los') { if (modal === 'setup') syncSetup(); beginGame(EilandLehre.KURSE[kurs].game, EilandLehre.LEVELS, EilandLehre.start(kurs)); return; }
   if (!g.tut) return;
   if (a === 'weiter' || a === 'zurueck') EilandLehre.weiter(g, a === 'weiter' ? 1 : -1);
   else {
     if (a !== 'aus') store.set(EilandLehre.kursVon(g).fertig, 'fertig');
-    if (a === 'neuland') return lehre('los.neuland');
     delete g.tut; undo = null;
+    if (a === 'neuland') { save(); return lehre('los.neuland'); }
     if (a === 'aus') toast('Du spielst ohne Begleiter weiter.');
   }
   save(); render();
@@ -11367,11 +11425,8 @@ function lehre(arg) {
 // ---------- Ablauf ----------
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
 function save() {
-  if (preview || net.code) return;       // Online-Partien liegen am Tisch, nicht im Browser
-  try { if (g.phase === 'over') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(g)); } catch (_) {}
-}
-function load() {
-  try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); return o && (o.v === 1 || o.v === 2) && o.hex && o.players ? o : null; } catch (_) { return null; }
+  if (preview || net.code || g.fern) return;       // Online-Partien liegen am Tisch, nicht im Browser
+  partien.sichere(g);
 }
 function run(a) {
   if (preview) return;
@@ -11445,12 +11500,12 @@ function betrachter() {
   const l = g.players.map(p => p.id).filter(isMine);
   return net.code || l.length < 2 ? l : l.filter(p => p === E.actor(g));
 }
-/** Online liegt je Partie ein Eintrag in einer Liste, der zuletzt gebrauchte vorn. */
+/** Je Partie liegt ein Eintrag in einer Liste, der zuletzt gebrauchte vorn. */
 const MERKEN = 20;
 function alleGelesen() { let l = null; try { l = JSON.parse(store.get(tatenKey())); } catch (_) {} return (Array.isArray(l) ? l : [l]).filter(o => o && Array.isArray(o.ids)); }
 /** Gelesenes: { spiel, ids }. Ohne Eintrag gilt alles vor der letzten Runde als bekannt, etwa für jemanden, der einen Platz übernimmt. */
 function gelesen() {
-  const spiel = net.code ? `${net.code}.${net.be.uid}` : 'hier', o = alleGelesen().find(x => x.spiel === spiel);
+  const spiel = net.code ? `${net.code}.${net.be.uid}` : g.partie, o = alleGelesen().find(x => x.spiel === spiel);
   return o || { spiel, ids: (g.taten || []).filter(t => t.r < g.round - 1).map(t => t.id) };
 }
 const neueTaten = () => { const alle = g.taten || []; if (!alle.length) return []; const b = betrachter(), ids = gelesen().ids; return alle.filter(t => b.includes(t.an) && !ids.includes(t.id)); };
@@ -11458,7 +11513,7 @@ function merkeTaten(l) {
   if (!l.length) return;
   const o = gelesen(), da = (g.taten || []).map(t => t.id);
   const neu = { spiel: o.spiel, ids: [...new Set([...o.ids, ...l.map(t => t.id)])].filter(i => da.includes(i)) };
-  store.set(tatenKey(), JSON.stringify(net.code ? [neu, ...alleGelesen().filter(x => x.spiel !== o.spiel)].slice(0, MERKEN) : neu));
+  store.set(tatenKey(), JSON.stringify([neu, ...alleGelesen().filter(x => x.spiel !== o.spiel)].slice(0, MERKEN)));
 }
 const tatVon = t => (t.von == null ? null : g.players[t.von].name);
 /** Was die Tat gekostet hat, als ganze Sätze. */
@@ -11492,7 +11547,7 @@ function kiRang() {
 /** Plant den nächsten Schritt eines KI-Gegners, in einem Tempo, bei dem man zusehen kann. */
 function kiSoon() {
   clearTimeout(kiTimer);
-  if (preview || draussen || g.phase === 'over' || !kiStufe(E.actor(g))) return;
+  if (preview || draussen || g.fern || g.phase === 'over' || !kiStufe(E.actor(g))) return;
   const rang = kiRang(); if (rang < 0) return;
   kiWait = 0;
   kiTimer = setTimeout(kiStep, (g.phase === 'choose' ? 700 : g.phase === 'sage' ? 900 : g.phase === 'resolve' ? 520 : 220) + rang * 3000);
@@ -11792,6 +11847,7 @@ function filmAus() {
   render(); if (!(brett ? brett.nutzer : view.user)) fit();
 }
 const filmKnopf = () => (g.phase === 'over' && EilandFilm.lohnt(g) ? `<button class="btn big" data-do="film">${v('u-los')}Zeitraffer ansehen</button>` : '');
+const archivKnopf = () => (net.code ? '' : `<button class="btn big" data-do="seite:partien">${v('u-log')}Meine Partien</button>`);
 
 // ---------- Statistik ----------
 const METRICS = { felder: ['Felder', 'feld'], staedte: ['Städte', 'stadt'], wissen: ['Wissen', 'wissen'], wunder: ['Weltwunder', 'wunder'], sieg: ['Siegkarten', 'sieg'] };
@@ -11860,7 +11916,7 @@ function openStormOver() {
   const S = g.sturm, sieg = S.ende === 'sieg', why = sieg ? `Nach ${plural(g.round, 'Runde', 'Runden')} sind ${E.razed(g)} Lager zerstört.` : S.not >= S.max ? `Die Verwüstung hat ${S.max} erreicht. ${E.razed(g)} von ${S.ziel} Lagern waren zerstört.` : `Die Frist ist um. ${E.razed(g)} von ${S.ziel} Lagern waren zerstört.`;
   const val = (ic, n, l) => `<span title="${l}">${v(ic, l)} ${n}</span>`;
   const rows = g.players.slice().sort((a, b) => S.von[b.id] - S.von[a.id] || b.kills - a.kills).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700">${val('p-camp', S.von[p.id], 'Lager zerstört')}${val('p-barb', p.kills, 'Plünderer vertrieben')}${val('stadt', E.cityKeys(g, p.id).length, 'Städte')}${val('feld', E.friendlyKeys(g, p.id).length, 'Felder')}</span></div>`).join('');
-  show(`<div class="evhead${sieg ? '' : ' bad'}">${icon(sieg ? 'v-krone' : 'p-barb')}<div style="flex:1"><h2>${sieg ? 'Gemeinsam gewonnen' : 'Gemeinsam verloren'}</h2><p>${why}</p></div></div><div class="stack">${rows}</div>${awards()}<p class="note">Gemeinsame Partien zählen nicht für die Bestenliste.</p><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
+  show(`<div class="evhead${sieg ? '' : ' bad'}">${icon(sieg ? 'v-krone' : 'p-barb')}<div style="flex:1"><h2>${sieg ? 'Gemeinsam gewonnen' : 'Gemeinsam verloren'}</h2><p>${why}</p></div></div><div class="stack">${rows}</div>${awards()}<p class="note">Gemeinsame Partien zählen nicht für die Bestenliste.</p><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}${archivKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
 }
 /** Ziel, Gefahr und Frist der gemeinsamen Partie als Balken. */
 function stormBars() {
@@ -11878,7 +11934,7 @@ function openOver() {
   if (g.sturm) return openStormOver();
   const rows = g.players.slice().sort((a, b) => (b.id === g.winner) - (a.id === g.winner) || b.done.filter(Boolean).length - a.done.filter(Boolean).length).map(p => `<div class="mw" style="padding:8px 12px">${crestOf(p.id)}<span style="flex:1">${pname(p.id)}</span><span class="sum" style="display:flex;gap:11px;font-weight:700"><span title="Siegkarten">${v('sieg', 'Siegkarten')} ${p.done.filter(Boolean).length}</span><span title="Städte">${v('stadt', 'Städte')} ${E.cityKeys(g, p.id).length}</span><span title="Weltwunder">${v('wunder', 'Weltwunder')} ${E.wondersOf(g, p.id).length}</span><span title="Felder">${v('feld', 'Felder')} ${E.friendlyKeys(g, p.id).length}</span></span></div>`).join('');
   const n = g.players[g.winner].done.filter(Boolean).length;
-  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
+  show(`${banner(g.players[g.winner].clan)}<div class="evhead">${crestOf(g.winner, 'xl')}<div><h2>${pname(g.winner)} gewinnt</h2><p>Nach ${plural(g.round, 'Runde', 'Runden')} mit ${g.x ? `${n} der fünf` : 'allen drei'} Siegkarten</p></div></div><div class="stack">${rows}</div>${awards()}<div id="ertrag">${ertragHtml()}</div><div class="btns" style="margin-top:14px"><button class="btn pri big" data-do="sheet:setup">${icon('u-wuerfel')}Neue Partie</button><button class="btn big" data-do="sheet:stats">${icon('u-stat')}Statistik der Partie</button>${filmKnopf()}${archivKnopf()}<button class="btn big" data-do="next">${icon('u-auge')}Insel ansehen</button><button class="btn big" data-do="haupt">${icon('u-haus')}Zum Hauptmenü</button></div>`, 'over');
 }
 const AG_ICON = { cities5: 'stadt', mature3: 'erschl', wonders2: 'wunder', era3: 'wunder', tech24: 'wissen', nat2: 'nat', towns2: 'dorf', kills4: 'p-barb', diplo3: 'buendnis', res3: 'r-bernstein', land18: 'feld', terr5: 'feld', forts2: 'p-fort', forttown: 'p-fort', explore3: 'nebel', newland6: 'nebel', dist4: 'bezirk', rich2: 'bezirk' };
 /** Spielstand: Rangliste, nächste Ereignisse und Wege zu den Einzelheiten. */
@@ -12011,7 +12067,7 @@ function openSolo() {
 ${block('clans', `<h3>Wie viele spielen?</h3>${countSeg()}<h3>Wer tritt an?</h3><div class="stack">${rows}</div>`)}
 ${block('insel', formHtml() + zielHtml())}
 ${block('regeln', `<h3>Wie lang soll es dauern?</h3>${lenSeg()}<h3>Was gehört dazu?</h3><div class="stack">${xToggle()}${sageToggle()}</div>`)}
-<div class="los"><span><small id="kurz">${kurz()}</small>${lokal() ? `<small class="warn">Ersetzt deine laufende Partie aus Runde ${g.round}.</small>` : ''}</span><button class="btn pri big" data-do="start">${icon('u-los')}Insel besiedeln</button></div>`, 'setup');
+<div class="los"><span><small id="kurz">${kurz()}</small>${verlustText() ? `<small class="warn">${verlustText()}</small>` : ''}</span><button class="btn pri big" data-do="start">${icon('u-los')}Insel besiedeln</button></div>`, 'setup');
 }
 
 // ---------- Online: Tische ----------
@@ -12203,12 +12259,16 @@ function dropTable() {
   Object.assign(net, { unsub: null, code: null, meta: null, live: false, dirty: false, rev: 0, srev: 0, ki: 0, warte: 0, wartend: null });
   tabStore.set('eiland.table', null);
 }
-/** Holt die Partie an diesem Gerät zurück, sonst die Insel für das Menü. */
-function holeLokal() {
-  const s = load();
-  undo = null;
-  if (s) { g = s; preview = false; seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false }; lastActor = E.actor(g); gemerkt(); }
-  else { g = previewGame(); preview = true; }
+/** Macht einen gespeicherten Stand zur offenen Partie. Was darin schon geschehen ist, gilt als gesehen; nur das Ergebnis erscheint wieder. */
+function zeigeStand(s) {
+  g = s; preview = false; undo = null;
+  seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };
+  lastActor = E.actor(g); gemerkt();
+}
+/** Holt eine Partie an diesem Gerät zurück, ohne Kennung die letzte laufende, sonst die Insel für das Menü. */
+function holeLokal(id) {
+  const s = partien.hole(id);
+  if (s) zeigeStand(s); else { g = previewGame(); preview = true; undo = null; }
 }
 /** Zurück vom Tisch in die Spieleliste. */
 function leaveTable(msg) {
@@ -12285,11 +12345,11 @@ async function flush() {
   if (net.dirty && net.code === code) net.timer = setTimeout(flush, net.fails ? Math.min(8000, 700 * net.fails) : 40);
 }
 /** Eine laufende Partie, die ich beenden darf: die an diesem Gerät oder die an meinem Tisch, nicht beim Zuschauen. */
-const abbrechbar = () => !preview && g.phase !== 'over' && (net.code ? net.live && seatedHere() : true);
+const abbrechbar = () => !preview && !g.fern && g.phase !== 'over' && (net.code ? net.live && seatedHere() : true);
 /** Löscht die Partie an diesem Gerät und zeigt das Hauptmenü wie ohne Partie. */
 function partieWeg() {
   if (!abbrechbar()) return;
-  store.set(SAVE, null); holeLokal(); zuSeite(''); lastSig = null; render(); fit(); demo();
+  partien.weg(g.partie); holeLokal(); zuSeite(''); lastSig = null; render(); fit(); demo();
   toast('Du hast die Partie abgebrochen.');
 }
 const tableOps = {
@@ -12935,6 +12995,141 @@ const melden = (() => {
   return { start, moeglich, zeile, dialog, an, aus, abschalten, ausAdresse };
 })();
 
+// ---------- Gespeicherte Partien ----------
+/* build.py setzt diese Datei in ui.js ein. Jede Partie an diesem Gerät liegt unter einem eigenen Schlüssel im Browser und trägt ihre Kennung (g.partie)
+   und die Zeit des letzten Zugs (g.zeit) in sich. Eine neue ersetzt also keine alte, auch nicht aus einem anderen Tab.
+   Laufende Partien liegen als ganzer Spielstand da. Beendete bleiben zum Nachschauen, platzsparend gepackt: { kurz: Angaben für die Liste, ruhm, s: siehe pack() in net.js }.
+   Beendete Online-Partien hebt der Server auf (siehe „Archiv“ in tische.js); geöffnet tragen sie g.fern und werden hier nie gespeichert.
+   Jeder Tab merkt sich, welche Partie er zuletzt offen hatte. ALT ist der einzige Speicherplatz von früher; was dort liegt, zieht beim Start um. */
+const partien = (() => {
+  const ALT = 'eiland.save.v1', VOR = 'eiland.partie.', TAB = 'eiland.partie';
+  let liste = null, gemeldet = false;
+  const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const gut = o => !!o && (o.v === 1 || o.v === 2) && !!o.hex && !!o.players;
+  const lies = k => { try { const o = JSON.parse(localStorage.getItem(k) || 'null'); return gut(o) || (o && o.kurz && typeof o.s === 'string') ? o : null; } catch (_) { return null; } };
+  /** Was die Liste von einer Partie zeigt. */
+  function kurz(o) {
+    if (o.kurz) return o.kurz;
+    const ich = o.players.find(p => !p.ki) || o.players[0];
+    return { id: o.partie, zeit: o.zeit || 0, round: o.round, clan: ich.clan, players: o.players.map(p => ({ name: p.name, clan: p.clan, ki: p.ki || 0 })), sturm: !!o.sturm, tut: !!o.tut, x: !!o.x, form: o.form, len: o.len,
+      vorbei: o.phase === 'over', sieger: o.winner == null ? null : o.winner, ende: (o.sturm && o.sturm.ende) || null };
+  }
+  /** Macht aus einem gepackten Eintrag wieder einen Spielstand. */
+  function auspacken(e) {
+    try { const o = N.unpack(e.s); o.players.forEach((p, i) => { p.ki = e.kurz.players[i].ki; }); return Object.assign(o, { partie: e.kurz.id, zeit: e.kurz.zeit, ruhm: e.ruhm || [] }); } catch (_) { return null; }
+  }
+  function umzug() {
+    const o = lies(ALT); if (!gut(o)) return;
+    const roh = store.get(ALT); if (!o.partie) o.partie = neueId();
+    if (!o.zeit) o.zeit = Date.now();
+    try { localStorage.removeItem(ALT); localStorage.setItem(VOR + o.partie, JSON.stringify(o)); } catch (_) { store.set(ALT, roh); return; }
+    tabStore.set(TAB, o.partie); liste = null;
+    const t = store.get('eiland.taten.hier'); if (t) store.set('eiland.taten.hier', t.replace('"spiel":"hier"', `"spiel":"${o.partie}"`));      // schon gelesene Angriffe bleiben gelesen
+  }
+  /** Alle Partien an diesem Gerät, die zuletzt gespielte vorn. */
+  function alle() {
+    if (liste) return liste;
+    liste = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(VOR)) { const o = lies(k); if (o) liste.push(kurz(o)); } } } catch (_) {}
+    return liste.sort((a, b) => b.zeit - a.zeit);
+  }
+  function sichere(o) {
+    if (!o.partie) o.partie = neueId();
+    o.zeit = Date.now(); tabStore.set(TAB, o.partie);
+    try { localStorage.setItem(VOR + o.partie, JSON.stringify(o.phase === 'over' ? { kurz: kurz(o), ruhm: o.ruhm, s: N.pack(o) } : o)); gemeldet = false; }
+    catch (_) { if (!gemeldet) toast('Der Browser hat keinen Platz mehr für diese Partie. Lösche unter „Meine Partien“ eine alte, dann klappt es wieder.'); gemeldet = true; }
+    liste = null;
+  }
+  function weg(id) { store.set(VOR + id, null); if (tabStore.get(TAB) === id) tabStore.set(TAB, null); liste = null; }
+  /** Die Partie mit dieser Kennung. Ohne Kennung die laufende, die in diesem Tab zuletzt offen war, sonst die jüngste laufende; beendet: Die im Tab darf auch zu Ende sein. */
+  function hole(id, beendet) {
+    const auf = i => { let o = lies(VOR + i); if (o && o.kurz) o = auspacken(o); if (o) tabStore.set(TAB, i); return o; };
+    if (id) return auf(id);
+    const t = tabStore.get(TAB), l = alle(), da = l.find(p => p.id === t && (beendet || !p.vorbei)) || l.find(p => !p.vorbei);
+    return da ? auf(da.id) : null;
+  }
+  /** Liegt genau dieser Stand im Browser? Sonst ginge er beim Wechseln verloren. */
+  const sicher = o => { const p = o.partie && alle().find(x => x.id === o.partie); return !!p && p.zeit >= o.zeit; };
+  window.addEventListener('storage', e => { if (e.key && !e.key.startsWith(VOR)) return; liste = null; if (draussen) { if (seite === 'partien' && !unter) neuZeigen(); else zeigeHaupt(); } });
+  return { umzug, alle, sichere, weg, hole, sicher, kurz };
+})();
+
+/** Die laufenden Partien an diesem Gerät. Lässt der Browser nichts speichern, steht wenigstens die offene da. */
+function hiesige() { const l = partien.alle().filter(p => !p.vorbei); return lokal() && !l.some(p => p.id === g.partie) ? [partien.kurz(g), ...l] : l; }
+const verlustText = () => (lokal() && !partien.sicher(g) ? `Deine Partie aus Runde ${g.round} ließ sich nicht speichern und geht dabei verloren.` : '');
+
+/** Beendete Online-Partien: null, bis sie geladen sind. */
+const archiv = { liste: null, uid: null, fehler: false };
+const archivDa = () => !!(net.be && net.be.archiv && net.be.me);
+function ladeArchiv() {
+  if (!archivDa()) { archiv.liste = null; return; }
+  const uid = net.be.uid; if (archiv.uid !== uid) Object.assign(archiv, { liste: null, uid });
+  const fertig = (liste, fehler) => { if (archiv.uid !== uid) return; Object.assign(archiv, { liste, fehler }); const el = $('beendet'); if (el && modal === 'partien') el.innerHTML = beendetHtml(); };
+  net.be.archiv().then(l => fertig(l, false), () => fertig(archiv.liste, true));
+}
+/** Kopf eines Tischs aus dem Archiv, in derselben Form wie kurz(). */
+function fernKurz({ id, meta: m }) {
+  const ich = m.seats.findIndex(s => s && s.uid === net.be.uid);
+  return { id, fern: true, zeit: m.at, round: m.round, clan: m.seats[ich < 0 ? 0 : ich].clan, ich, players: m.seats.map(s => ({ name: s.name, clan: s.clan, ki: s.ki || 0 })), sturm: !!m.sturm, x: m.x, form: m.form, len: m.len, vorbei: m.status === 'over', sieger: m.sieger, ende: m.ende };
+}
+/** Wie die Partie ausging. */
+function ausgang(p) {
+  if (!p.vorbei) return 'Nicht zu Ende gespielt';
+  if (p.sturm) return p.ende === 'sieg' ? 'Gemeinsam gewonnen' : 'Gemeinsam verloren';
+  const s = p.players[p.sieger]; if (!s) return 'Beendet';
+  const allein = p.fern || p.players.filter(x => !x.ki).length === 1;
+  return allein && s.clan === p.clan ? 'Du hast gewonnen' : `${esc(s.name)} gewinnt`;
+}
+function partieKarte(p) {
+  const C = E.CLANS[p.clan], lief = !p.fern && !p.vorbei, gut = /^Du hast|gewonnen$/.test(ausgang(p));
+  return `<div class="card gcard gspart" style="--c:${C.color}">${clanArt(p.clan)}<div class="gsinn"><div class="ghead"><b>${lief ? C.name : ausgang(p)}</b>${!lief && gut ? icon('u-krone', 'gskrone') : ''}<span class="ginfo">${lief || !p.vorbei ? `Runde ${p.round}` : `nach ${plural(p.round, 'Runde', 'Runden')}`}</span></div>
+<div class="gstags"><span class="tag">${icon(p.fern ? 'u-leute' : 'u-haus')}${p.fern ? 'Online' : 'An diesem Gerät'}</span>${p.tut ? '<span class="tag">Einführung</span>' : ''}<span class="tag">${p.x ? 'Neuland' : 'Grundspiel'}</span>${p.sturm ? `<span class="tag">${icon('p-camp')}Gemeinsam</span>` : ''}${E.FORMEN[p.form] && p.form !== 'insel' ? `<span class="tag">${E.FORMEN[p.form].name}</span>` : ''}${E.lenOf(p) !== 2 ? `<span class="tag">${E.LENGTHS[p.len]}</span>` : ''}</div>
+<div class="prog">${p.players.map(x => `<span class="pg" style="--c:${E.CLANS[x.clan].color}"><i></i>${esc(x.name)}${x.ki ? ' <small>KI</small>' : ''}</span>`).join('')}</div>
+<div class="gfoot"><small>${p.vorbei ? 'Beendet' : 'Letzter Zug'} ${ago(p.zeit || Date.now())}</small><span class="gact"><button class="btn" data-do="loesche:${p.id}" aria-label="Partie löschen: ${C.name}, Runde ${p.round}">${icon('u-x')}Löschen</button><button class="btn${lief ? ' pri' : ''}" data-do="${p.fern ? 'ansehen' : 'weiter'}:${p.id}">${icon(lief ? 'u-los' : 'u-auge')}${lief ? 'Weiterspielen' : 'Ansehen'}</button></span></div></div></div>`;
+}
+const beendete = () => [...partien.alle().filter(p => p.vorbei), ...(archivDa() && archiv.liste || []).map(fernKurz)].sort((a, b) => b.zeit - a.zeit);
+function beendetHtml() {
+  const l = beendete(), laedt = archivDa() && !archiv.liste && !archiv.fehler;
+  const hinweis = archiv.fehler && archivDa() ? 'Deine Online-Partien ließen sich gerade nicht laden.' : laedt ? 'Online-Partien werden geladen …' : net.be && net.be.archiv && !net.be.me ? 'Melde dich an, dann stehen hier auch deine Online-Partien.' : '';
+  return `<h3>Beendet <span class="gcount">${l.length}</span></h3>${l.length ? `<div class="stack">${l.map(partieKarte).join('')}</div>` : laedt ? '' : '<p class="note">Noch keine. Jede Partie, die du zu Ende spielst, bleibt hier mit Ergebnis, Insel und Zeitraffer stehen.</p>'}${hinweis ? `<p class="note">${hinweis}</p>` : ''}`;
+}
+/** Menüseite mit allen Partien: laufende an diesem Gerät und online, darunter die beendeten zum Nachschauen. */
+function openPartien() {
+  const l = hiesige(), on = ownTables(), n = l.length + on.length;
+  show(head('Meine Partien', 'Spiel weiter oder schau dir an, wie es ausging.', 'u-log')
+    + (n ? `<h3>Laufend <span class="gcount">${n}</span></h3><div class="stack">${on.map(t => gameCard(t, true)).join('')}${l.map(partieKarte).join('')}</div>` : '')
+    + `<div id="beendet">${beendetHtml()}</div>`, 'partien');
+  ladeArchiv();
+}
+/** Zeigt eine beendete Online-Partie: Ergebnis, Insel, Statistik und Zeitraffer. Ziehen kann man darin nicht. */
+function ansehen(id) {
+  if (!archivDa() || !/^[\w-]+$/.test(id)) return;
+  return guard(async () => {
+    const { meta, state } = await net.be.archivEins(id);
+    let ng = null; try { ng = N.unpack(state.s); } catch (_) {}
+    if (!meta || !ng || ng.players.length !== meta.seats.filter(Boolean).length) { toast('Der Spielstand dieser Partie ist nicht lesbar.'); return; }
+    if (net.code) dropTable();
+    ng.players.forEach((p, i) => { p.name = meta.seats[i].name; p.ki = meta.seats[i].ki || 0; });
+    zeigeStand(Object.assign(ng, { fern: id, ruhm: meta.ruhm }));
+    geheRein(); lastSig = null; render(); fit(); pending();
+    if (g.phase !== 'over') toast('Diese Partie wurde nicht zu Ende gespielt. Du siehst ihren letzten Stand.');
+  });
+}
+/** Fragt erst nach, mit „ja.“ davor wird gelöscht. */
+function loesche(arg) {
+  const ja = arg.startsWith('ja.'), id = ja ? arg.slice(3) : arg, p = [...hiesige(), ...beendete()].find(x => x.id === id);
+  if (!p) return neuZeigen();
+  if (!ja) {
+    const text = p.fern ? 'Sie verschwindet nur aus deiner Liste, bei den anderen bleibt sie stehen.' : 'Sie lässt sich danach nicht zurückholen.';
+    show(head('Partie löschen?', `${E.CLANS[p.clan].name}, Runde ${p.round}. ${text}`, 'u-x') + `<div class="btns"><button class="btn red big" data-do="loesche:ja.${id}">${icon('u-x')}Partie löschen</button><button class="btn big" data-do="seite:partien">${icon('u-zurueck')}Behalten</button></div>`);
+    unter = true; zeigeHaupt(); return;
+  }
+  if (p.fern) return guard(async () => { await net.be.archivWeg(id); archiv.liste = (archiv.liste || []).filter(e => e.id !== id); zuSeite('partien'); toast('Partie gelöscht.'); });
+  partien.weg(id);
+  if (!net.code && g.partie === id) { holeLokal(); lastSig = null; render(); fit(); }
+  zuSeite('partien'); demo(); toast('Partie gelöscht.');
+}
+
 // ---------- Hauptmenü ----------
 /* build.py setzt diese Datei in ui.js ein, sie benutzt also dessen Helfer.
    Außerhalb einer Partie („draussen“) steht links die Menüspalte (#haupt), daneben die gewählte Seite im selben Dialogfeld wie im Spiel (#sheet).
@@ -12945,12 +13140,12 @@ const SEITEN = {
   online() { tab = 'online'; openSetup(); },
   clans() { show(head('Die Clans', 'Tippe auf ein Bild und lies, wer dort lebt und wie der Clan spielt.', 'u-krone') + gallery(), null, 'wide'); },
   ruhm() { halle.ort = net.st === 'none' ? 'geraet' : 'online'; halle.mon = null; halle.len = 0; openHalle(); },
-  regeln() { openRegeln(); }, lehre: openLehre,
+  regeln() { openRegeln(); }, lehre: openLehre, partien: openPartien,
   opt: openOptionen, konto: openKonto,
 };
 /** Merkt sich für diesen Tab, dass man in einer Partie oder an einem Tisch ist: Neu laden führt dann zurück und nicht ins Menü. */
 const DRIN = 'eiland.drin';
-function merkeOrt() { try { if (!draussen || net.code) sessionStorage.setItem(DRIN, '1'); else sessionStorage.removeItem(DRIN); } catch (_) {} }
+function merkeOrt() { try { if ((!draussen && !g.fern) || net.code) sessionStorage.setItem(DRIN, '1'); else sessionStorage.removeItem(DRIN); } catch (_) {} }
 const warDrin = () => { try { return sessionStorage.getItem(DRIN) === '1'; } catch (_) { return false; } };
 
 /** Verlässt das Spielbrett. Eine Partie an diesem Gerät steht still, bis man zurückkommt. */
@@ -12968,6 +13163,7 @@ function geheRein() {
 /** Öffnet eine Seite des Menüs, ohne Namen das Menü selbst. */
 function zuSeite(s) {
   if (modal === 'setup') syncSetup();
+  if (g.fern) { holeLokal(); lastSig = null; render(); }      // eine Partie aus dem Online-Archiv war nur zu Besuch
   geheRaus(); seite = SEITEN[s] ? s : '';
   if (seite) SEITEN[seite](); else hide();
   zeigeHaupt();
@@ -12979,9 +13175,13 @@ function insMenue() {
   if (net.code && net.live) return guard(async () => { await settle(); leaveTable(); zuSeite(''); });
   zuSeite('');
 }
-const lokal = () => !preview && !net.code && g.phase !== 'over' && !g.players.every(p => kiOf(p.id));
-function weiter() {
-  if (preview || net.code) return;
+const lokal = () => !preview && !net.code && !g.fern && g.phase !== 'over' && !g.players.every(p => kiOf(p.id));
+/** Zurück in eine Partie an diesem Gerät, ohne Kennung in die offene. Hat ein anderer Tab an ihr weitergespielt, gilt der neuere Stand. */
+function weiter(id = g.partie) {
+  if (net.code) { if (net.live) return guard(async () => { await settle(); dropTable(); holeLokal(id); weiter(); }); dropTable(); }
+  const s = partien.alle().find(p => p.id === id);
+  if (s && (preview || g.partie !== id || s.zeit > g.zeit)) holeLokal(id);
+  if (preview || g.partie !== id) return neuZeigen();
   geheRein(); lastSig = null; render(); fit(); pending();
 }
 
@@ -12990,7 +13190,7 @@ function mitWem(t) {
   const l = t.seats.filter(s => s && s.uid !== N.FREI && s.uid !== net.be.uid).map(s => esc(s.name) + (s.ki ? ' (KI)' : ''));
   return l.length ? `${t.sturm ? 'mit' : 'gegen'} ${l.length > 2 ? `${l[0]} und ${l.length - 1} weitere` : l.join(' und ')}` : 'gerade ohne Mitspieler';
 }
-/** Karten zum Weiterspielen: die eigenen Tische, wartende zuerst, und die Partie an diesem Gerät. Ab dem dritten Tisch führt ein Knopf zur ganzen Liste. */
+/** Karten zum Weiterspielen: die eigenen Tische, wartende zuerst, und die zuletzt gespielte an diesem Gerät. Ab dem dritten Tisch und zu den übrigen Partien hier führt je ein Knopf zur ganzen Liste. */
 function weiterHtml() {
   const karte = (act, k, titel, text, dran) => `<button class="hweiter${dran ? ' dran' : ''}" data-do="${act}" style="--c:${E.CLANS[k].color}">${clanArt(k)}<span><b>${titel}</b><small>${text}</small></span>${v('u-los')}</button>`;
   const hier = net.code && net.meta && net.meta.status !== 'over' ? net.meta : null, tische = [...(hier ? [hier] : []), ...andere()], rest = tische.splice(2);
@@ -13000,7 +13200,9 @@ function weiterHtml() {
     o += karte(t === hier ? 'seite:online' : 'watch:' + t.code, (s || t.seats.find(Boolean) || { clan: 'morgenflut' }).clan, lobby ? 'Zum Tisch' : da ? dranText(t) : 'Weiterspielen', lobby ? `Tisch ${t.code} wartet auf den Start` : `Tisch ${t.code}, Runde ${t.round || 1}, ${mitWem(t)}${da ? '' : '. ' + esc(dranText(t))}`, da);
   }
   if (rest.length) { const n = rest.filter(wartet).length; o += `<button class="hmehr" data-do="${net.code ? 'leave' : 'seite:online'}">${v('u-leute')}<span>${plural(rest.length, 'weitere Partie', 'weitere Partien')}${n ? `, <b>${n === 1 ? '1 wartet' : n + ' warten'} auf dich</b>` : ''}</span></button>`; }
-  if (lokal()) { const p = g.players.find(x => !kiOf(x.id)); o += karte('weiter', p.clan, g.tut ? 'Einführung fortsetzen' : 'Weiterspielen', `${g.sturm ? 'Gemeinsam' : 'An diesem Gerät'}, ${E.CLANS[p.clan].name}, Runde ${g.round}`); }
+  const [p, ...mehr] = hiesige();
+  if (p) o += karte('weiter:' + p.id, p.clan, p.tut ? 'Einführung fortsetzen' : 'Weiterspielen', `${p.sturm ? 'Gemeinsam' : 'An diesem Gerät'}, ${E.CLANS[p.clan].name}, Runde ${p.round}`);
+  if (mehr.length) o += `<button class="hmehr" data-do="seite:partien">${v('u-wuerfel')}<span>${plural(mehr.length, 'weitere Partie', 'weitere Partien')} an diesem Gerät</span></button>`;
   return o;
 }
 function onlineText() {
@@ -13017,7 +13219,7 @@ function zeigeHaupt() {
   const klein = (s, ic, titel) => `<button class="hk" data-do="seite:${s}"${an(s)}>${v(ic)}<span>${titel}</span></button>`;
   const html = `<h1><button data-do="seite:" aria-label="Eiland, Hauptmenü">Ei<span>l</span>and</button></h1><p class="hspruch">Eine Insel, sechs Clans und viel Nebel.</p>
 <nav aria-label="Hauptmenü">${w}${lehreTop()}${gross('solo', 'u-wuerfel', 'Neue Partie', 'Gegen die KI oder reihum an einem Gerät')}${gross('online', 'u-leute', 'Online spielen', onlineText())}
-<div class="hklein">${neu ? '' : klein('lehre', 'u-kompass', 'Einführung')}${klein('clans', 'u-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-buch', 'Regeln')}${klein('opt', 'u-regler', 'Einstellungen')}${neu ? '' : klein('konto', 'u-person', 'Konto')}</div></nav>
+<div class="hklein">${me || partien.alle().length ? klein('partien', 'u-log', 'Meine Partien') : ''}${neu ? '' : klein('lehre', 'u-kompass', 'Einführung')}${klein('clans', 'u-krone', 'Clans')}${klein('ruhm', 'u-pokal', 'Ruhmeshalle')}${klein('regeln', 'u-buch', 'Regeln')}${klein('opt', 'u-regler', 'Einstellungen')}${neu ? '' : klein('konto', 'u-person', 'Konto')}</div></nav>
 <button class="hich" data-do="seite:konto"${an('konto')}>${me ? `<i class="hda"></i><span>Angemeldet als <b>${esc(me.name)}</b></span>` : `<i></i><span>${net.st === 'none' ? 'Du spielst ohne Konto' : net.st === 'ready' ? 'Nicht angemeldet. <b>Anmelden</b>' : 'Verbindung wird gesucht …'}</span>`}</button>`;
   document.body.classList.toggle('mitseite', !!seite);
   $('hzurueck').lastElementChild.textContent = unter ? 'Zurück' : 'Hauptmenü';
@@ -13080,8 +13282,9 @@ function beginGame(cfg, kis, tut) {
   g.players.forEach((p, i) => { p.ki = kis[i]; });
   if (tut) { g.tut = tut; EilandLehre.richte(g); }
   undo = null; lastActor = -1; seen = { combat: 0, event: 0, sage: 0, over: false };
-  store.set(tatenKey(), JSON.stringify({ spiel: 'hier', ids: [] }));
-  gemerkt(); lastSig = null; dealt = null; hide(); save(); render(); fit(); pending();
+  gemerkt(); lastSig = null; dealt = null; hide(); save();
+  store.set(tatenKey(), JSON.stringify([{ spiel: g.partie, ids: [] }, ...alleGelesen()].slice(0, MERKEN)));
+  render(); fit(); pending();
   if (g.sturm && $('sheet').hidden) openStorm();
 }
 
@@ -13107,7 +13310,7 @@ const DO = {
   district(d) { hide(); run({ t: 'district', k: spot, d }); },
   attack() { hide(); run({ t: 'hex', k: spot }); },
   undo() { if (!canUndo()) return; g = JSON.parse(undo); undo = null; upSeen = ''; upZug.k = ''; gemerkt(true); commit(); render(); toast('Zug zurückgenommen.'); },
-  seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter,
+  seite(s) { net.stale = false; if (net.be && !net.code) watchList(true); zuSeite(s); }, haupt: insMenue, weiter, loesche, ansehen,
   teil(n) { teil = TEILE[n] ? n : 'clans'; gedrueckt('teil', teil); document.querySelectorAll('#panel [data-teil]').forEach(x => { x.hidden = x.dataset.teil !== teil; }); $('panel').scrollTop = 0; },
   neuOffen() { syncSetup(); neuOffen = !neuOffen; $('newbox').innerHTML = newTableHtml(); },
   spiele(k) { teil = 'clans'; tab = 'local'; chooseClan(0, k); $('panel').scrollTop = 0; toast(`Du spielst ${E.CLANS[k].name}.`); },
@@ -13172,14 +13375,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && ['myname', 
 // ---------- Start ----------
 function start(data) {
   const ruf = (data && data.table) || melden.ausAdresse(), drin = warDrin();      // ruf: eine Nachricht führt direkt an den Tisch
+  partien.umzug();
   store.set('eiland.table', null);      // lag früher für alle Tabs gemeinsam im Browser
   if (!drin && !ruf) tabStore.set('eiland.table', null);
   const code = ruf || tabStore.get('eiland.table');
-  const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : load());
+  const s = (data && data.g && (data.g.v === 1 || data.g.v === 2) ? data.g : null) || (code ? null : partien.hole(null, drin));
   if (s) {
-    g = s; preview = false;
-    seen = { combat: g.combatLog ? g.combatLog.id : 0, event: g.eventLog ? g.eventLog.id : 0, sage: g.sageLog ? g.sageLog.id : 0, over: false };
-    lastActor = E.actor(g); gemerkt();
+    zeigeStand(s);
     if (drin || (data && data.g)) { merkeOrt(); render(); fit(); pending(); }
     else { render(); zuSeite(''); }
   } else {

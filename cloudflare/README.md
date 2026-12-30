@@ -55,7 +55,7 @@ Für `wrangler dev` stehen sie in `.dev.vars` (von Git ausgenommen); als Rücksp
   Die aktuellen Grenzen stehen in der Cloudflare-Dokumentation zu Durable Objects (Limits und Preise).
 - **Anmeldung:** Google, GitHub oder Benutzername und Passwort (nur als gesalzener Hash gespeichert). Zuschauen kann jeder, der die Adresse kennt; ändern kann einen
   Tisch nur, wer daran sitzt.
-- **Aufräumen:** Offene Tische verschwinden nach 1 Tag ohne Änderung, laufende Partien nach 30 Tagen ohne Zug.
+- **Aufräumen:** Offene Tische verschwinden nach 1 Tag ohne Änderung, laufende Partien nach 30 Tagen ohne Zug. Beendete bleiben zum Nachschauen in der Ablage, bis zu 500 je Person.
 - **Einmalig:** Beim ersten Start dieser Fassung werden Tische aus der Zeit vor den Benutzernamen gelöscht.
 - **Geprüft** ist der Worker lokal in der Cloudflare-Laufzeit (`wrangler dev`, wrangler 4.177): zwei Spieler
   und ein Zuschauer über eine ganze Partie, Wiedereinstieg nach Neuladen, Weiterspielen nach einer Pause und
