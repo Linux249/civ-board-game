@@ -1814,8 +1814,8 @@ function isMature(g, k) {
 const matureCount = (g, pid) => cityKeys(g, pid).filter(k => isMature(g, k)).length;
 function adjReinforced(g, pid, k) { return neighbors(g, k).filter(n => g.hex[n].owner === pid && g.hex[n].rf).length; }
 function nearFriendly(g, pid, k, range) { return friendlyKeys(g, pid).some(f => dist(f, k) <= range); }
-/** Ertrag eines Bezirks der Art d auf Feld k: 1 plus 1 je passendem Nachbarfeld, höchstens 3. */
-function districtYield(g, k, d) { return Math.min(3, 1 + neighbors(g, k).filter(n => !g.hex[n].fog && DISTRICTS[d].f(g.hex[n])).length); }
+/** Ertrag eines Bezirks der Art d auf Feld k: 1 je passendem Feld, das eigene mitgezählt, höchstens 3. Einen Grundertrag gibt es nicht. */
+function districtYield(g, k, d) { return Math.min(3, [k, ...neighbors(g, k)].filter(n => !g.hex[n].fog && DISTRICTS[d].f(g.hex[n])).length); }
 
 // ---------- Protokoll ----------
 function log(g, pid, text) { g.log.push({ r: g.round, p: pid, t: text }); if (g.log.length > 250) g.log.shift(); }
@@ -3321,7 +3321,7 @@ function resolving(g) {
   if (r.type === 'land') {
     if (!r.mode) return { title: 'Bezirk oder Befestigung?', text: 'Je früher ein Bezirk steht, desto öfter bringt er dir etwas ein.', tun: 'Tippe auf „Bezirk“.', aim: wahl('wahl:district') };
     if (r.mode === 'district') return none ? { title: 'Kein Platz', tun: 'Tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände auf den Nachbarfeldern mit. Steht „+3“ auf einem Feld, bringen die Bezirke daneben dort den vollen Ertrag.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände mit, auf dem Feld selbst und daneben. Steht „+3“ auf einem Feld, bringen die Bezirke daneben dort den vollen Ertrag.', tun: 'Tippe ein leuchtendes Feld an.', felder };
     return { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an oder auf „Fertig“.' };
   }
   if (r.type === 'handel') {
@@ -10722,7 +10722,7 @@ const GLOSS = {
   armee: ['armee', 'Armee', 'Zieht über Land und kämpft. Gibt ihrem Feld +2 Schutz.', 'neuland.armeen'],
   haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit. In Neuland lüftet er auch den Nebel.', 'karten.handel'],
   schritt: ['schritt', 'Weite', 'So viele Felder weit kommt eine Figur, oder so weit reicht eine Karte.', ''],
-  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker auf eine bestimmte Karte: 1, plus 1 je passendem Nachbarfeld, höchstens 3.', 'neuland.bezirke'],
+  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker auf eine bestimmte Karte: 1 je passendem Feld, das eigene und die Nachbarfelder, höchstens 3.', 'neuland.bezirke'],
   stadt: ['stadt', 'Stadt', 'Mittelpunkt deines Gebiets. Darf nie neben einer anderen Stadt oder einem Freien Ort stehen.', 'stadt.gruenden'],
   haupt: ['p-cap', 'Hauptstadt', 'Hier beginnt dein Clan. Sie kann nicht erobert oder zerstört werden, verliert aber bei einer Niederlage Handelsmarker.', 'kampf.schutz'],
   erschl: ['erschl', 'Erschlossene Stadt', 'Auf allen Nachbarfeldern liegen deine Marker. Sie bringt am Markttag 1 Handelsmarker mehr.', 'stadt.erschlossen'],
@@ -12102,19 +12102,19 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${preview ? '' : lohnQuellen(pid, type)}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte je passendem Feld, das eigene und die Nachbarfelder, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${preview ? '' : lohnQuellen(pid, type)}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
 }
 const DADJ = { kultur: 'feld', wissen: 'berg', handel: 'wasser', bau: 'wald', wehr: 'huegel' };      // Gelände, das ein Bezirk mitzählt
-/** Ertrag eines Bezirks als Rechnung: 1 Grundertrag plus passende Nachbarfelder. */
+/** Ertrag eines Bezirks als Rechnung: passende Felder, das eigene und die Nachbarn. */
 function distSum(k, d) {
-  const n = E.neighbors(g, k).filter(x => !g.hex[x].fog && E.DISTRICTS[d].f(g.hex[x])).length, m = Math.min(2, n);
-  return `<span class="dsum"><b>1</b>${m ? '+' + hexIcon(DADJ[d]).repeat(m) : ''}<em>= ${1 + m}</em></span>`;
+  const m = Math.min(3, [k, ...E.neighbors(g, k)].filter(x => !g.hex[x].fog && E.DISTRICTS[d].f(g.hex[x])).length);
+  return `<span class="dsum">${hexIcon(DADJ[d]).repeat(m)}<em>= ${m}</em></span>`;
 }
 /** Die fünf Bezirksarten mit Wirkung. has: Arten, die der Clan schon hat. */
-const distGuide = has => `<div class="dgd">${Object.keys(E.DISTRICTS).map(d => `<div class="${has.includes(d) ? 'has' : ''}"><span class="em">${icon('i-' + d)}</span><span><b>${E.DISTRICTS[d].name}</b><small>${v('marker')} auf ${tn(d)}</small></span><span class="dad" title="Je Nachbarfeld dieser Art +1">+1 je ${hexIcon(DADJ[d])}</span>${has.includes(d) ? icon('u-ok', 'u-ok') : ''}</div>`).join('')}</div>`;
+const distGuide = has => `<div class="dgd">${Object.keys(E.DISTRICTS).map(d => `<div class="${has.includes(d) ? 'has' : ''}"><span class="em">${icon('i-' + d)}</span><span><b>${E.DISTRICTS[d].name}</b><small>${v('marker')} auf ${tn(d)}</small></span><span class="dad" title="Je Feld dieser Art +1, das eigene und die Nachbarfelder">+1 je ${hexIcon(DADJ[d])}</span>${has.includes(d) ? icon('u-ok', 'u-ok') : ''}</div>`).join('')}</div>`;
 const distHas = pid => E.districtKeys(g, pid).map(k => g.hex[k].dist);
 const distFree = k => E.legal(g).filter(a => a.t === 'district' && a.k === k).map(a => a.d);
 function openDistrict(k) {
@@ -12122,7 +12122,7 @@ function openDistrict(k) {
   const free = distFree(k), all = Object.keys(E.DISTRICTS).map(d => [d, E.districtYield(g, k, d)]).sort((a, b) => free.includes(b[0]) - free.includes(a[0]) || b[1] - a[1]);
   const cards = all.map(([d, y]) => {
     const D = E.DISTRICTS[d], ok = free.includes(d);
-    return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Nachbarfeld ${D.adj}</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
+    return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Feld ${D.adj}, das eigene mitgezählt</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
   }).join('');
   show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + eskil('Nimm den obersten. Er bringt an diesem Platz am meisten.') + `<div class="stack">${cards}</div>`);
 }
@@ -13053,7 +13053,7 @@ function regelListe() {
     ['neuland', 'armeen', 'Armeen', regelKarte('wehr', pp('Wehr bewegt Armeen. Sie starten in einer deiner Städte. Betritt eine ein gegnerisches Feld, wird gekämpft.'), 'armee') + ul(['Siegt die Armee, rückt sie ein. Verliert sie, sammelt sie sich im Lager.', 'Sie gibt ihrem Feld +2 Schutz.', 'Plünderer meiden Felder mit Armeen.'])],
     ['neuland', 'nebel', 'Nebel aufdecken', pp('Armeen und Händler lüften den Nebel immer mit ihrem letzten Schritt.') + `<div class="rechn"><span>${v('schritt')}<b>1</b>Land</span><i>›</i><span>${v('schritt')}<b>2</b>Land</span><i>›</i><span class="sum">${v('nebel')}<b>3</b>Nebel</span></div>` + pp('Wer 3 Felder weit kommt, zieht also bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen. Du bekommst 1 Handelsmarker. Vom Wasser aus geht es nicht.')],
     ['neuland', 'festungen', 'Festungen', pp(`Sie liegen im Nebel und verteidigen sich mit ${E.FORT_GUARD}. Nimmst du eine mit einer Armee ein, wird sie zu deiner Stadt. Neben Festungen entstehen keine Städte.`)],
-    ['neuland', 'bezirke', 'Bezirke', pp('Sie kommen auf ein freies Feld direkt neben einer deiner Städte. Das Feld gehört dann dir. Du brauchst dort keinen Marker.') + distGuide([]) + pp('Am Markttag bringt ein Bezirk 1 Handelsmarker, plus 1 je passendem Nachbarfeld, höchstens 3. Jeder Clan baut jede Art nur einmal und höchstens doppelt so viele Bezirke, wie er Städte hat.')],
+    ['neuland', 'bezirke', 'Bezirke', pp('Sie kommen auf ein freies Feld direkt neben einer deiner Städte. Das Feld gehört dann dir. Du brauchst dort keinen Marker.') + distGuide([]) + pp('Am Markttag bringt ein Bezirk 1 Handelsmarker je passendem Feld, höchstens 3. Mit zählen das Feld, auf dem er steht, und seine Nachbarfelder. Steht kein passendes Feld daneben, bringt er nichts. Jeder Clan baut jede Art nur einmal und höchstens doppelt so viele Bezirke, wie er Städte hat.')],
     ['neuland', 'regierung', 'Regierungsformen', pp('Beim Regierungswechsel darfst du eine deiner beiden linken Karten wählen. Sie wirkt ab dann einen Platz stärker, bis du eine andere wählst. Mehr als Platz 5 geht nicht.')],
 
     ['arten', 'formen', 'Inselformen', `<ul>${Object.values(E.FORMEN).map(f => `<li><b>${f.name}:</b> ${f.text}</li>`).join('')}</ul>` + pp('Nur auf der Inselgruppe ändern sich Regeln: Händler und Armeen fahren über Wasser, jedes Wasserfeld kostet einen Schritt, und niemand bleibt darauf stehen. Städte dürfen am anderen Ufer liegen, wenn die Weite reicht. Plünderer rudern über ein einzelnes Wasserfeld. Armeen von Haus Morgenflut ziehen hier 1 Feld weiter.')],
