@@ -305,17 +305,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .bar i{height:9px;border-radius:5px;background:rgba(8,28,35,.16);overflow:hidden;box-shadow:0 0 0 1.5px var(--ink)}
 .bar i::after{content:"";display:block;height:100%;width:var(--w);background:var(--c)}
 .bar .u-ok{width:15px;height:15px}
-/* Siegkarten aus Sicht des eigenen Clans: erfüllt grün, das andere Ziel blass, der eigene Balken und das eigene Siegel umrandet */
+/* Siegkarten aus Sicht des eigenen Clans: erfüllt grün, das andere Ziel blass, der eigene Balken umrandet, das eigene Siegel weiß umrissen */
 .vc.erfuellt .top{background:#bfe39a}
 .goal{position:relative}
 .goal.blass>.v,.goal.blass>span{opacity:.45;filter:grayscale(.8)} .goal.blass .bars{opacity:.7}
-.goal .haken{position:absolute;right:-6px;top:-6px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#3fae4a;color:#fff;box-shadow:0 0 0 2px var(--ink);transform:rotate(-8deg)}
-.goal .haken .u-ok{width:16px;height:16px}
-.goal.geschafft>span{padding-right:22px}
 .bar.ich i{height:11px;box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--c)}
 .bar.ich b{font-weight:800}
-.vc .top .ich{display:inline-grid;place-items:center;padding:3px;border-radius:9px;background:var(--paper);box-shadow:0 0 0 2px var(--ink)}
-.vc .top .ich .crest{margin:0}
+/* Das Siegel ist mit clip-path ausgeschnitten, ein Rand ginge verloren: Die Schatten am Rahmen darum folgen seiner Form. */
+.vc .top .ich{display:inline-grid;margin:0 5px;filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(1px 1px 0 #fff) drop-shadow(-1px -1px 0 #fff)}
 .orline{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2)}
 .orline::before,.orline::after{content:"";flex:1;border-top:1.5px solid rgba(8,28,35,.2)}
 .wc{--t:#ffab1a}
@@ -12416,12 +12413,12 @@ const SHEETS = {
   victory() {
     if (g.sturm) return openStorm();
     if (g.krone) return openKrone();
-    // Aus Sicht des eigenen Clans: Erfüllte Karten rücken ans Ende, sind oben grün und zeigen, welches Ziel es war. Der eigene Clan ist überall umrandet.
+    // Aus Sicht des eigenen Clans: Erfüllte Karten rücken ans Ende und sind oben grün, das nicht erfüllte Ziel wird blass. Der eigene Clan ist überall hervorgehoben.
     const me = viewPid(), ring = pid => (pid === me ? ' ich' : ''), oben = pid => (pid === me ? `<span class="ich">${crestOf(pid)}</span>` : crestOf(pid));
     const cards = g.victory.map((vi, i) => ({ vi, i, mein: g.players[me].done[i] })).sort((x, y) => x.mein - y.mein).map(({ vi, i, mein }) => {
       const V = E.VICTORY[vi], done = g.players.filter(p => p.done[i]);
       const ok = V.ag.map(a => E.agendaProgress(g, me, a).ok), teil = mein && ok.some(Boolean);      // teil: Ein Ziel ist gerade erfüllt, das andere wird blass
-      return `<div class="pc vc${mein ? ' erfuellt' : ''}"><div class="top"><h3>${V.name}</h3>${done.map(p => oben(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map((a, j) => `<div class="goal${teil ? (ok[j] ? ' geschafft' : ' blass') : ''}">${teil && ok[j] ? `<span class="haken" role="img" aria-label="Erfüllt">${icon('u-ok', 'u-ok')}</span>` : ''}${v(AG_ICON[a] || 'sieg')}<span>${E.agendaText(g, a)}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar${ring(p.id)}" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}${p.id === me ? ' (du)' : ''}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
+      return `<div class="pc vc${mein ? ' erfuellt' : ''}"><div class="top"><h3>${V.name}</h3>${done.map(p => oben(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map((a, j) => `<div class="goal${teil ? (ok[j] ? ' geschafft' : ' blass') : ''}">${v(AG_ICON[a] || 'sieg')}<span>${E.agendaText(g, a)}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar${ring(p.id)}" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}${p.id === me ? ' (du)' : ''}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
     }).join('');
     show(head('Siegkarten', `Wer am Ende einer Runde auf ${g.x ? 'vier der fünf Karten' : 'jeder Karte'} ein Ziel erfüllt hat, gewinnt. Partielänge: ${E.LENGTHS[E.lenOf(g)].toLowerCase()}.`, 'v-sieg') + `${vulkanKasten()}<div class="minis" style="margin-bottom:14px">${g.players.map(p => who(p.id)).join('')}</div><div class="grid2 g3">${cards}</div>`, null, 'wide');
   },
