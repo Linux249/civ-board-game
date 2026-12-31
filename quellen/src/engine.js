@@ -644,11 +644,26 @@ function checkAgendas(g) {
     p.done[i] = true; log(g, p.id, `erfüllt „${v.name}“: ${agendaText(g, hit)}.`);
   });
   const count = p => p.done.filter(Boolean).length;
-  const fin = g.players.filter(p => count(p) >= need);
+  const fin = g.players.filter(p => count(p) >= need).sort((a, b) => besser(g, a, b));
   if (!fin.length) return;
-  fin.sort((a, b) => count(b) - count(a) || wondersOf(g, b.id).length - wondersOf(g, a.id).length || friendlyKeys(g, b.id).length - friendlyKeys(g, a.id).length || a.id - b.id);
   g.winner = fin[0].id;
   log(g, g.winner, `hat auf ${need === 3 ? 'allen drei' : count(fin[0]) + ' der fünf'} Siegkarten ein Ziel erfüllt und gewinnt.`);
+}
+
+/** Gleichstand bei den Siegkarten: erst mehr Weltwunder, dann mehr Felder, dann die Sitzreihenfolge. */
+const STICH = [['wunder', (g, p) => wondersOf(g, p.id).length], ['feld', (g, p) => friendlyKeys(g, p.id).length]];
+function besser(g, a, b) {
+  const karten = p => p.done.filter(Boolean).length;
+  return STICH.reduce((d, [, f]) => d || f(g, b) - f(g, a), karten(b) - karten(a)) || a.id - b.id;
+}
+/** Was hat bei Gleichstand entschieden? { was: 'wunder', 'feld' oder 'platz', ids: gleichauf liegende Clans, der Sieger zuerst }, sonst null. */
+function stichentscheid(g) {
+  if (g.winner == null || g.krone || g.sturm) return null;
+  const w = P(g, g.winner), karten = p => p.done.filter(Boolean).length;
+  const gleich = g.players.filter(p => karten(p) === karten(w)).sort((a, b) => besser(g, a, b));
+  if (gleich.length < 2) return null;
+  const art = STICH.find(([, f]) => f(g, gleich[0]) !== f(g, gleich[1]));
+  return { was: art ? art[0] : 'platz', ids: gleich.map(p => p.id) };
 }
 
 // ---------- Handelsmarker ----------
@@ -1385,7 +1400,7 @@ function legal(g) {
 
 return {
   DIRS, DIR_NAME, TYPES, X_TYPES, SLOTS_X, TYPE_NAME, TERRAIN, SLOT_TERRAIN, ROMAN, CARDS, CLANS, CATS, RES, CAT_RES, ERA_NAME,
-  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, FORMEN, SZENEN, szeneOf, blocked, crownHome, crownLoad, crownAt, nextEruption, LAVA_TAKT, ASCHE, events, boats, sailor, razed, sturmPlan, won, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
+  WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, FORMEN, SZENEN, szeneOf, blocked, crownHome, crownLoad, crownAt, nextEruption, LAVA_TAKT, ASCHE, events, boats, sailor, razed, sturmPlan, won, stichentscheid, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
   hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,
