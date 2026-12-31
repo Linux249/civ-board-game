@@ -256,8 +256,14 @@ function isMature(g, k) {
 const matureCount = (g, pid) => cityKeys(g, pid).filter(k => isMature(g, k)).length;
 function adjReinforced(g, pid, k) { return neighbors(g, k).filter(n => g.hex[n].owner === pid && g.hex[n].rf).length; }
 function nearFriendly(g, pid, k, range) { return friendlyKeys(g, pid).some(f => dist(f, k) <= range); }
-/** Ertrag eines Bezirks der Art d auf Feld k: 1 plus 1 je passendem Nachbarfeld, höchstens 3. */
-function districtYield(g, k, d) { return Math.min(3, 1 + neighbors(g, k).filter(n => !g.hex[n].fog && DISTRICTS[d].f(g.hex[n])).length); }
+/** Ertrag eines Bezirks der Art d auf Feld k: 1 plus 1 je passendem Nachbarfeld, das dem Clan gehört, höchstens 3.
+    Wasser gehört nie jemandem und zählt deshalb immer. Vor dem Bau rechnet es für den Clan am Zug. */
+function districtYield(g, k, d) {
+  const pid = g.hex[k].owner != null ? g.hex[k].owner : cur(g).id;
+  return Math.min(3, 1 + neighbors(g, k).filter(n => yieldsFor(g, pid, n, d)).length);
+}
+/** Zählt Feld n für einen Bezirk der Art d des Clans pid mit? */
+function yieldsFor(g, pid, n, d) { const h = g.hex[n]; return !h.fog && DISTRICTS[d].f(h) && (h.t === 'wasser' || friendly(g, pid, n)); }
 
 // ---------- Protokoll ----------
 function log(g, pid, text) { g.log.push({ r: g.round, p: pid, t: text }); if (g.log.length > 250) g.log.shift(); }
@@ -1388,7 +1394,7 @@ return {
   WONDERS, WONDER, TOWNS, NATURALS, DISTRICTS, GOV, TECH, TECH_LOOP, EVENTS, EVENTS_X, EVENT_NAME, FORMEN, SZENEN, szeneOf, blocked, crownHome, crownLoad, crownAt, nextEruption, LAVA_TAKT, ASCHE, events, boats, sailor, razed, sturmPlan, won, AGENDA, LENGTHS, lenOf, goalOf, agendaText, techSteps, VICTORY, MAX_CITIES, ARMY_GUARD, FORT_GUARD,
   key, parse, dist, neighbors, newGame, act, legal, actor, cur, P, T, mods, tokenCap, room, diff, friendly,
   friendlyKeys, cityKeys, wondersOf, districtKeys, fortKeys, isMature, matureCount, barbAt, armiesAt, rawSlot, slotOf, cardDef,
-  hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield,
+  hexOptions, reach, traderInfo, scout, armyInfo, agendaProgress, okCulture, okCity, okAttack, okDistrict, districtsLeft, districtRoom, districtYield, yieldsFor,
   nearFriendly, wonderCost, wonderExit, WONDER_MARKS, WONDER_ROUNDS, nextEvent, govOptions, target, sageNow, sageApply,
 };
 })();
