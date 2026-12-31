@@ -256,8 +256,8 @@ function isMature(g, k) {
 const matureCount = (g, pid) => cityKeys(g, pid).filter(k => isMature(g, k)).length;
 function adjReinforced(g, pid, k) { return neighbors(g, k).filter(n => g.hex[n].owner === pid && g.hex[n].rf).length; }
 function nearFriendly(g, pid, k, range) { return friendlyKeys(g, pid).some(f => dist(f, k) <= range); }
-/** Ertrag eines Bezirks der Art d auf Feld k: 1 plus 1 je passendem Nachbarfeld, höchstens 3. */
-function districtYield(g, k, d) { return Math.min(3, 1 + neighbors(g, k).filter(n => !g.hex[n].fog && DISTRICTS[d].f(g.hex[n])).length); }
+/** Ertrag eines Bezirks der Art d auf Feld k: 1 je passendem Feld, das eigene mitgezählt, höchstens 3. Einen Grundertrag gibt es nicht. */
+function districtYield(g, k, d) { return Math.min(3, [k, ...neighbors(g, k)].filter(n => !g.hex[n].fog && DISTRICTS[d].f(g.hex[n])).length); }
 
 // ---------- Protokoll ----------
 function log(g, pid, text) { g.log.push({ r: g.round, p: pid, t: text }); if (g.log.length > 250) g.log.shift(); }

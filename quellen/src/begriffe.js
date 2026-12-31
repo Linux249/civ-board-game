@@ -11,7 +11,7 @@ const GLOSS = {
   armee: ['armee', 'Armee', 'Zieht über Land und kämpft. Gibt ihrem Feld +2 Schutz.', 'neuland.armeen'],
   haendler: ['haendler', 'Händler', 'Zieht zu Freien Orten und fremden Städten und bringt von dort Handelsmarker mit. In Neuland lüftet er auch den Nebel.', 'karten.handel'],
   schritt: ['schritt', 'Weite', 'So viele Felder weit kommt eine Figur, oder so weit reicht eine Karte.', ''],
-  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker auf eine bestimmte Karte: 1, plus 1 je passendem Nachbarfeld, höchstens 3.', 'neuland.bezirke'],
+  bezirk: ['bezirk', 'Bezirk', 'Bringt an jedem Markttag Handelsmarker auf eine bestimmte Karte: 1 je passendem Feld, das eigene und die Nachbarfelder, höchstens 3.', 'neuland.bezirke'],
   stadt: ['stadt', 'Stadt', 'Mittelpunkt deines Gebiets. Darf nie neben einer anderen Stadt oder einem Freien Ort stehen.', 'stadt.gruenden'],
   haupt: ['p-cap', 'Hauptstadt', 'Hier beginnt dein Clan. Sie kann nicht erobert oder zerstört werden, verliert aber bei einer Niederlage Handelsmarker.', 'kampf.schutz'],
   erschl: ['erschl', 'Erschlossene Stadt', 'Auf allen Nachbarfeldern liegen deine Marker. Sie bringt am Markttag 1 Handelsmarker mehr.', 'stadt.erschlossen'],

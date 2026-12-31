@@ -1354,19 +1354,19 @@ function openCard(type) {
 ${p.gov === type ? `<p class="gline">${v('krone')}<span>${E.GOV[type]}: wirkt wie auf Platz ${slot}.</span></p>` : ''}
 <div class="effs">${effs}</div>
 <ul class="lad">${levels}</ul>
-${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte, plus 1 je passendem Nachbarfeld, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${preview ? '' : lohnQuellen(pid, type)}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
+${type === 'land' ? `<h3>Bezirke</h3><p class="note">Jeder bringt am Markttag 1 Handelsmarker auf seine Karte je passendem Feld, das eigene und die Nachbarfelder, höchstens 3.</p>${distGuide(distHas(pid))}` : ''}${preview ? '' : lohnQuellen(pid, type)}<button class="btn regelk" data-do="regel:karten.${type}">${v('u-log')}Regeln zu ${tn(type)}</button>${playable ? `<button class="btn pri big" data-do="play:${type}">${icon('u-los')}Karte ausspielen</button>` : ''}</div></div>`, null, 'wide');
 }
 function openHex(k) {
   show(`<div class="hexsheet">${hexHead(k, '<button class="x" data-do="close" aria-label="Schließen">×</button>')}<div class="hx-b">${hexFacts(k, true)}${reachBy(k)}</div></div>`);
 }
 const DADJ = { kultur: 'feld', wissen: 'berg', handel: 'wasser', bau: 'wald', wehr: 'huegel' };      // Gelände, das ein Bezirk mitzählt
-/** Ertrag eines Bezirks als Rechnung: 1 Grundertrag plus passende Nachbarfelder. */
+/** Ertrag eines Bezirks als Rechnung: passende Felder, das eigene und die Nachbarn. */
 function distSum(k, d) {
-  const n = E.neighbors(g, k).filter(x => !g.hex[x].fog && E.DISTRICTS[d].f(g.hex[x])).length, m = Math.min(2, n);
-  return `<span class="dsum"><b>1</b>${m ? '+' + hexIcon(DADJ[d]).repeat(m) : ''}<em>= ${1 + m}</em></span>`;
+  const m = Math.min(3, [k, ...E.neighbors(g, k)].filter(x => !g.hex[x].fog && E.DISTRICTS[d].f(g.hex[x])).length);
+  return `<span class="dsum">${hexIcon(DADJ[d]).repeat(m)}<em>= ${m}</em></span>`;
 }
 /** Die fünf Bezirksarten mit Wirkung. has: Arten, die der Clan schon hat. */
-const distGuide = has => `<div class="dgd">${Object.keys(E.DISTRICTS).map(d => `<div class="${has.includes(d) ? 'has' : ''}"><span class="em">${icon('i-' + d)}</span><span><b>${E.DISTRICTS[d].name}</b><small>${v('marker')} auf ${tn(d)}</small></span><span class="dad" title="Je Nachbarfeld dieser Art +1">+1 je ${hexIcon(DADJ[d])}</span>${has.includes(d) ? icon('u-ok', 'u-ok') : ''}</div>`).join('')}</div>`;
+const distGuide = has => `<div class="dgd">${Object.keys(E.DISTRICTS).map(d => `<div class="${has.includes(d) ? 'has' : ''}"><span class="em">${icon('i-' + d)}</span><span><b>${E.DISTRICTS[d].name}</b><small>${v('marker')} auf ${tn(d)}</small></span><span class="dad" title="Je Feld dieser Art +1, das eigene und die Nachbarfelder">+1 je ${hexIcon(DADJ[d])}</span>${has.includes(d) ? icon('u-ok', 'u-ok') : ''}</div>`).join('')}</div>`;
 const distHas = pid => E.districtKeys(g, pid).map(k => g.hex[k].dist);
 const distFree = k => E.legal(g).filter(a => a.t === 'district' && a.k === k).map(a => a.d);
 function openDistrict(k) {
@@ -1374,7 +1374,7 @@ function openDistrict(k) {
   const free = distFree(k), all = Object.keys(E.DISTRICTS).map(d => [d, E.districtYield(g, k, d)]).sort((a, b) => free.includes(b[0]) - free.includes(a[0]) || b[1] - a[1]);
   const cards = all.map(([d, y]) => {
     const D = E.DISTRICTS[d], ok = free.includes(d);
-    return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Nachbarfeld ${D.adj}</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
+    return `<button class="dcard" data-do="district:${d}"${ok ? '' : ' disabled'}><span class="em">${icon('i-' + d)}</span><span class="dtx"><b>${D.name}</b><small>${ok ? `Jeden Markttag Handelsmarker auf <strong>${tn(d)}</strong>` : 'Hast du schon gebaut'}</small><small>+1 je Feld ${D.adj}, das eigene mitgezählt</small></span><span class="dy" role="img" aria-label="${plural(y, 'Handelsmarker', 'Handelsmarker')} je Markttag"><span>${v('marker').repeat(y)}</span>${distSum(k, d)}</span></button>`;
   }).join('');
   show(head('Welcher Bezirk?', 'Handelsmarker zählen je +1, wenn du die Karte ausspielst. Der ertragreichste Bezirk steht oben.', 'v-bezirk') + eskil('Nimm den obersten. Er bringt an diesem Platz am meisten.') + `<div class="stack">${cards}</div>`);
 }

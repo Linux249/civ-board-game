@@ -104,7 +104,7 @@ function resolving(g) {
   if (r.type === 'land') {
     if (!r.mode) return { title: 'Bezirk oder Befestigung?', text: 'Je früher ein Bezirk steht, desto öfter bringt er dir etwas ein.', tun: 'Tippe auf „Bezirk“.', aim: wahl('wahl:district') };
     if (r.mode === 'district') return none ? { title: 'Kein Platz', tun: 'Tippe auf „Fertig“.', aim: act('done') }
-      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände auf den Nachbarfeldern mit. Steht „+3“ auf einem Feld, bringen die Bezirke daneben dort den vollen Ertrag.', tun: 'Tippe ein leuchtendes Feld an.', felder };
+      : { title: 'Wähle den Platz', text: 'Jede Art zählt ein anderes Gelände mit, auf dem Feld selbst und daneben. Steht „+3“ auf einem Feld, bringen die Bezirke daneben dort den vollen Ertrag.', tun: 'Tippe ein leuchtendes Feld an.', felder };
     return { title: 'Befestige Marker', text: 'Befestigte Marker schützen auch ihre Nachbarn.', tun: 'Tippe eigene Marker an oder auf „Fertig“.' };
   }
   if (r.type === 'handel') {
