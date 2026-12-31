@@ -290,6 +290,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .bar i{height:9px;border-radius:5px;background:rgba(8,28,35,.16);overflow:hidden;box-shadow:0 0 0 1.5px var(--ink)}
 .bar i::after{content:"";display:block;height:100%;width:var(--w);background:var(--c)}
 .bar .u-ok{width:15px;height:15px}
+/* Siegkarten aus Sicht des eigenen Clans: erfüllt grün, das andere Ziel blass, der eigene Balken und das eigene Siegel umrandet */
+.vc.erfuellt .top{background:#bfe39a}
+.goal{position:relative}
+.goal.blass>.v,.goal.blass>span{opacity:.45;filter:grayscale(.8)} .goal.blass .bars{opacity:.7}
+.goal .haken{position:absolute;right:-6px;top:-6px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#3fae4a;color:#fff;box-shadow:0 0 0 2px var(--ink);transform:rotate(-8deg)}
+.goal .haken .u-ok{width:16px;height:16px}
+.goal.geschafft>span{padding-right:22px}
+.bar.ich i{height:11px;box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--c)}
+.bar.ich b{font-weight:800}
+.vc .top .ich{display:inline-grid;place-items:center;padding:3px;border-radius:9px;background:var(--paper);box-shadow:0 0 0 2px var(--ink)}
+.vc .top .ich .crest{margin:0}
 .orline{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2)}
 .orline::before,.orline::after{content:"";flex:1;border-top:1.5px solid rgba(8,28,35,.2)}
 .wc{--t:#ffab1a}

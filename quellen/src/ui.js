@@ -1657,9 +1657,12 @@ const SHEETS = {
   victory() {
     if (g.sturm) return openStorm();
     if (g.krone) return openKrone();
-    const cards = g.victory.map((vi, i) => {
+    // Aus Sicht des eigenen Clans: Erfüllte Karten rücken ans Ende, sind oben grün und zeigen, welches Ziel es war. Der eigene Clan ist überall umrandet.
+    const me = viewPid(), ring = pid => (pid === me ? ' ich' : ''), oben = pid => (pid === me ? `<span class="ich">${crestOf(pid)}</span>` : crestOf(pid));
+    const cards = g.victory.map((vi, i) => ({ vi, i, mein: g.players[me].done[i] })).sort((x, y) => x.mein - y.mein).map(({ vi, i, mein }) => {
       const V = E.VICTORY[vi], done = g.players.filter(p => p.done[i]);
-      return `<div class="pc vc"><div class="top"><h3>${V.name}</h3>${done.map(p => crestOf(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map(a => `<div class="goal">${v(AG_ICON[a] || 'sieg')}<span>${E.agendaText(g, a)}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
+      const ok = V.ag.map(a => E.agendaProgress(g, me, a).ok), teil = mein && ok.some(Boolean);      // teil: Ein Ziel ist gerade erfüllt, das andere wird blass
+      return `<div class="pc vc${mein ? ' erfuellt' : ''}"><div class="top"><h3>${V.name}</h3>${done.map(p => oben(p.id)).join('')}</div><div class="in">${V.keep ? '<small>Zählt nur, solange das Ziel erfüllt bleibt.</small>' : ''}${V.ag.map((a, j) => `<div class="goal${teil ? (ok[j] ? ' geschafft' : ' blass') : ''}">${teil && ok[j] ? `<span class="haken" role="img" aria-label="Erfüllt">${icon('u-ok', 'u-ok')}</span>` : ''}${v(AG_ICON[a] || 'sieg')}<span>${E.agendaText(g, a)}</span><div class="bars">${g.players.map(p => { const pr = E.agendaProgress(g, p.id, a); return `<div class="bar${ring(p.id)}" style="--c:${col(p.id)};--w:${Math.round(pr.have / pr.need * 100)}%" title="${pname(p.id)}${p.id === me ? ' (du)' : ''}"><i></i><b>${pr.ok ? icon('u-ok', 'u-ok') : `${pr.have}/${pr.need}`}</b></div>`; }).join('')}</div></div>`).join('<div class="orline">oder</div>')}</div></div>`;
     }).join('');
     show(head('Siegkarten', `Wer am Ende einer Runde auf ${g.x ? 'vier der fünf Karten' : 'jeder Karte'} ein Ziel erfüllt hat, gewinnt. Partielänge: ${E.LENGTHS[E.lenOf(g)].toLowerCase()}.`, 'v-sieg') + `${vulkanKasten()}<div class="minis" style="margin-bottom:14px">${g.players.map(p => who(p.id)).join('')}</div><div class="grid2 g3">${cards}</div>`, null, 'wide');
   },
