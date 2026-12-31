@@ -339,6 +339,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .side .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;font-weight:700;font-size:15px}
 .side .sum span{display:flex;align-items:center;gap:3px}
 .side .tot{font:800 56px/.9 var(--display)}
+.side .vorrat{display:flex;align-items:center;gap:5px;font-weight:700;font-size:13px;padding:3px 9px;border-radius:99px;background:rgba(8,28,35,.08);box-shadow:inset 0 0 0 1.5px rgba(8,28,35,.25)}
+.side .vorrat .mz{margin-right:0}
+.side .vorrat .mz .v{width:16px;height:16px}
+.side .vorrat.leer{opacity:.6;font-weight:600}
 .side.win{box-shadow:0 0 0 2.5px var(--ink),0 0 0 6px var(--buoy)}
 .side.lose{filter:brightness(.68) saturate(.6)}
 .vs{align-self:center}
