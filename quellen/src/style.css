@@ -977,7 +977,8 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 .wz.an{background:var(--paper);color:var(--ink);box-shadow:0 0 0 2px var(--ink),0 0 0 5.5px var(--buoy),0 8px 18px rgba(4,14,18,.55)} .wz.an small{color:var(--ink2)} .wz.an .wb:not(.flach){transform:scale(1.12);transform-origin:50% 90%}
 .wz:disabled{cursor:default} .wz:disabled .wb,.wz:disabled span{opacity:.5;filter:grayscale(.7)} .wok{position:absolute;right:6px;top:6px;width:22px;height:22px;padding:3px;border-radius:50%;background:var(--weide);color:var(--ink)}
 @media (hover:hover){.wz:hover:not(:disabled){transform:translateY(-3px)}}
-@media (max-width:639px){#wahl{gap:7px}.wz{flex-basis:104px;width:104px;border-radius:12px;padding:4px 5px 6px}.wb{width:62px;height:62px;margin-top:-16px}.wb.flach{width:42px;height:42px}.wz span{font-size:14px}.wz small{font-size:12px}}
+/* Handy hochkant: flache Knöpfe mit kleinem Bild und Text daneben, damit die Landkarte frei bleibt; zu viele für eine Zeile brechen um */
+@media (max-width:639px){#wahl{left:8px;right:8px;bottom:7px;transform:none;max-width:none;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:none}.wz{pointer-events:auto;display:flex;align-items:center;gap:6px;flex:0 1 auto;width:auto;border-radius:12px;padding:3px 10px 4px 5px;text-align:left}.wb,.wb.flach{width:38px;height:38px;margin-top:0}.wz.an .wb:not(.flach){transform:none}.wok{position:static;width:20px;height:20px}.wz span{font-size:14px}.wz small{font-size:12px}}
 /* was sonst unten auf der Landkarte liegt, rückt darüber */
 #stage #toast{bottom:calc(12px + var(--wh,0px))} #stage #lohn{bottom:calc(12px + var(--wh,0px))}
 @media (max-width:1179px){#stage #meldungen{bottom:calc(10px + var(--wh,0px))}}
