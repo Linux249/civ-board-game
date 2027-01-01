@@ -353,6 +353,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .side .vorrat .mz{margin-right:0}
 .side .vorrat .mz .v{width:16px;height:16px}
 .side .vorrat.leer{opacity:.6;font-weight:600}
+.side .vorrat .vt{white-space:nowrap}
+@media (max-width:639px){.side .vorrat{gap:4px;padding:3px 7px}.side .vorrat .mz .v+.v{display:none}}      /* am Handy reicht ein Symbol, die Zahl steht daneben */
 .side.win{box-shadow:0 0 0 2.5px var(--ink),0 0 0 6px var(--buoy)}
 .side.lose{filter:brightness(.68) saturate(.6)}
 #panel.wartet .btns{opacity:.45;transition:opacity .2s}
@@ -991,7 +993,7 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 @media (min-width:900px){.coached #wahl:not(.forsch){left:calc(50% + 190px)}.coached #stage #vorrat{bottom:calc(10px + var(--wh,0px))}}
 .imfilm #wahl,.draussen #wahl{display:none}
 /* Forschen: Wissensscheibe über der Landkarte, Handelsmarker als Münzen zum Antippen */
-#wahl.forsch{inset:0;margin:auto;transform:none;width:min(580px,calc(100% - 20px));height:fit-content;max-width:none;max-height:calc(100% - 14px);overflow:auto;z-index:4;display:grid;gap:10px;padding:15px 18px 18px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 3px var(--ink),0 0 0 6px #a78bfa,0 22px 50px rgba(4,14,18,.7)} #wahl.forsch[hidden]{display:none}
+#wahl.forsch{pointer-events:auto;inset:0;margin:auto;transform:none;width:min(580px,calc(100% - 20px));height:fit-content;max-width:none;max-height:calc(100% - 14px);overflow:auto;z-index:4;display:grid;gap:10px;padding:15px 18px 18px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 3px var(--ink),0 0 0 6px #a78bfa,0 22px 50px rgba(4,14,18,.7)} #wahl.forsch[hidden]{display:none}
 .foh{display:flex;align-items:center;gap:10px} .foh>.v{width:34px;height:34px} .foh h3{margin:0;font-size:29px;line-height:1} .fon{margin-left:auto;display:flex;align-items:baseline;gap:5px;font:800 34px/1 var(--display);color:var(--buoy)} .fon small{font:700 14px/1 var(--body);color:var(--mist)}
 #wahl .fl{max-width:none;margin:29px 0 19px} #wahl .fmehr{margin:0;color:var(--mist)} #wahl .upv{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;font-size:16px;font-weight:600}
 .fok{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:14px;font-weight:600} .fok span{color:var(--mist);margin-right:2px} .fok i{display:flex;align-items:center;gap:5px;font-style:normal;border-radius:7px;padding:3px 9px 3px 6px;background:var(--sea)} .fok .v{width:17px;height:17px}
