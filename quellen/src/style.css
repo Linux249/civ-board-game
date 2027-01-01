@@ -290,6 +290,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .bar i{height:9px;border-radius:5px;background:rgba(8,28,35,.16);overflow:hidden;box-shadow:0 0 0 1.5px var(--ink)}
 .bar i::after{content:"";display:block;height:100%;width:var(--w);background:var(--c)}
 .bar .u-ok{width:15px;height:15px}
+/* Siegkarten aus Sicht des eigenen Clans: erfüllt grün, das andere Ziel blass, der eigene Balken umrandet, das eigene Siegel weiß umrissen */
+.vc.erfuellt .top{background:#bfe39a}
+.goal{position:relative}
+.goal.blass>.v,.goal.blass>span{opacity:.45;filter:grayscale(.8)} .goal.blass .bars{opacity:.7}
+.bar.ich i{height:11px;box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--c)}
+.bar.ich b{font-weight:800}
+/* Das Siegel ist mit clip-path ausgeschnitten, ein Rand ginge verloren: Die Schatten am Rahmen darum folgen seiner Form. */
+.vc .top .ich{display:inline-grid;margin:0 5px;filter:drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(1px 1px 0 #fff) drop-shadow(-1px -1px 0 #fff)}
 .orline{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink2)}
 .orline::before,.orline::after{content:"";flex:1;border-top:1.5px solid rgba(8,28,35,.2)}
 .wc{--t:#ffab1a}
