@@ -518,16 +518,19 @@ function hexAction(k) {
   if (r.type === 'bau' && r.mode === 'city') {
     if (ok) return Y('stadt', `Stadt gründen${asche}${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`);
     if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || h.nat != null || (h.owner != null && h.owner !== me.id)) return null;
+    if (h.dist) return Nn('Auf einem Bezirk geht keine Stadt');
     if (fund) return Nn('Hier liegt ein Bruchstück der Krone');
     if (E.neighbors(g, k).some(n => g.hex[n].city || g.hex[n].town != null || g.hex[n].fort)) return Nn('Zu nah an einer Stadt oder einem Ort');
     if (E.diff(g, me.id, k, true) > r.slot) return Nn(`Zu schwierig, du kommst bis ${terrName(r.slot)}`);
     return Nn(E.barbAt(g, k) ? 'Plünderer besetzen das Feld' : 'Zu weit von deinem Gebiet');
   }
   if (r.type === 'bau' && ok) return Y('wunder', `${E.WONDER[r.w].name} hier errichten`);
-  if (r.type === 'land' && ok) return r.mode === 'district' ? Y('bezirk', `Bezirk anlegen${asche}${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`) : Y('fest', 'Feld befestigen');
+  if (r.type === 'land' && ok) return r.mode === 'district' ? Y('bezirk', `Bezirk anlegen${asche}${h.res ? `, bringt ${E.RES[h.res].name}` : ''}${h.owner === me.id && h.rf ? ', die Befestigung geht verloren' : ''}`) : Y('fest', 'Feld befestigen');
   if (r.type === 'land' && r.mode === 'district') {
     if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || r.left <= 0 || E.districtRoom(g, me.id) <= 0) return null;
-    if (h.owner != null || h.nat != null) return Nn(h.nat != null ? 'Auf Naturwundern geht kein Bezirk' : 'Bezirke brauchen ein freies Feld');
+    if (h.nat != null) return Nn('Auf Naturwundern geht kein Bezirk');
+    if (h.dist && h.owner === me.id) return Nn('Hier steht schon ein Bezirk');
+    if (h.owner != null && h.owner !== me.id) return Nn('Bezirke brauchen ein freies oder eigenes Feld');
     if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
     return Nn(E.diff(g, me.id, k, true) > r.slot ? `Zu schwierig, du kommst bis ${terrName(r.slot)}` : 'Liegt nicht neben deiner Stadt');
   }

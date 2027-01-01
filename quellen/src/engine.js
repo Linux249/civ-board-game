@@ -672,7 +672,7 @@ function okCulture(g, pid, k, r) {
 function okCity(g, pid, k, r) {
   const h = g.hex[k];
   if (h.t === 'wasser' || h.fog || h.fort || h.city || h.town != null || h.nat != null || blocked(g, k) || crownAt(g, k).length || barbAt(g, k) || rivalArmy(g, pid, k)) return false;
-  if (h.owner != null && h.owner !== pid) return false;
+  if ((h.owner != null && h.owner !== pid) || h.dist) return false;      // auf eigene Marker ja, auf eigene Bezirke nicht
   if (diff(g, pid, k, true) > r.slot) return false;
   if (neighbors(g, k).some(n => g.hex[n].city || g.hex[n].town != null || g.hex[n].fort)) return false;
   return P(g, pid).car.includes(k) || nearFriendly(g, pid, k, r.range);
@@ -683,8 +683,14 @@ function okAttack(g, pid, k) {
   const target = barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid) || (h.town != null && g.towns[h.town].lord !== pid);
   return !!target && nearFriendly(g, pid, k, r.range);
 }
-/** Bezirke kommen wie Marker auf freie Felder, aber nur direkt neben eigene Städte und nicht auf Naturwunder. */
-function okDistrict(g, pid, k, r) { return g.hex[k].nat == null && okCulture(g, pid, k, { reach: r.slot }) && neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid); }
+/** Bezirke kommen wie Marker auf freie Felder, aber nur direkt neben eigene Städte und nicht auf Naturwunder.
+    Ein eigenes Feld, auf dem nur ein Marker liegt, geht auch; seine Befestigung geht dabei verloren. */
+function okDistrict(g, pid, k, r) {
+  const h = g.hex[k];
+  if (h.nat != null || !neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid)) return false;
+  if (h.owner !== pid) return okCulture(g, pid, k, { reach: r.slot });
+  return !h.dist && !h.city && !h.fort && h.town == null && !blocked(g, k) && !barbAt(g, k) && !rivalArmy(g, pid, k) && diff(g, pid, k, true) <= r.slot;
+}
 /** Bezirksarten, die der Clan noch nicht hat: Jede darf er nur einmal bauen. */
 function districtsLeft(g, pid) { const have = new Set(districtKeys(g, pid).map(k => g.hex[k].dist)); return Object.keys(DISTRICTS).filter(d => !have.has(d)); }
 const districtRoom = (g, pid) => Math.min(districtsLeft(g, pid).length, 2 * cityKeys(g, pid).length - districtKeys(g, pid).length);

@@ -2230,7 +2230,7 @@ function okCulture(g, pid, k, r) {
 function okCity(g, pid, k, r) {
   const h = g.hex[k];
   if (h.t === 'wasser' || h.fog || h.fort || h.city || h.town != null || h.nat != null || blocked(g, k) || crownAt(g, k).length || barbAt(g, k) || rivalArmy(g, pid, k)) return false;
-  if (h.owner != null && h.owner !== pid) return false;
+  if ((h.owner != null && h.owner !== pid) || h.dist) return false;      // auf eigene Marker ja, auf eigene Bezirke nicht
   if (diff(g, pid, k, true) > r.slot) return false;
   if (neighbors(g, k).some(n => g.hex[n].city || g.hex[n].town != null || g.hex[n].fort)) return false;
   return P(g, pid).car.includes(k) || nearFriendly(g, pid, k, r.range);
@@ -2241,8 +2241,14 @@ function okAttack(g, pid, k) {
   const target = barbAt(g, k) || (h.owner != null && h.owner !== pid) || (h.city && h.city.o !== pid) || (h.town != null && g.towns[h.town].lord !== pid);
   return !!target && nearFriendly(g, pid, k, r.range);
 }
-/** Bezirke kommen wie Marker auf freie Felder, aber nur direkt neben eigene Städte und nicht auf Naturwunder. */
-function okDistrict(g, pid, k, r) { return g.hex[k].nat == null && okCulture(g, pid, k, { reach: r.slot }) && neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid); }
+/** Bezirke kommen wie Marker auf freie Felder, aber nur direkt neben eigene Städte und nicht auf Naturwunder.
+    Ein eigenes Feld, auf dem nur ein Marker liegt, geht auch; seine Befestigung geht dabei verloren. */
+function okDistrict(g, pid, k, r) {
+  const h = g.hex[k];
+  if (h.nat != null || !neighbors(g, k).some(n => g.hex[n].city && g.hex[n].city.o === pid)) return false;
+  if (h.owner !== pid) return okCulture(g, pid, k, { reach: r.slot });
+  return !h.dist && !h.city && !h.fort && h.town == null && !blocked(g, k) && !barbAt(g, k) && !rivalArmy(g, pid, k) && diff(g, pid, k, true) <= r.slot;
+}
 /** Bezirksarten, die der Clan noch nicht hat: Jede darf er nur einmal bauen. */
 function districtsLeft(g, pid) { const have = new Set(districtKeys(g, pid).map(k => g.hex[k].dist)); return Object.keys(DISTRICTS).filter(d => !have.has(d)); }
 const districtRoom = (g, pid) => Math.min(districtsLeft(g, pid).length, 2 * cityKeys(g, pid).length - districtKeys(g, pid).length);
@@ -11266,16 +11272,19 @@ function hexAction(k) {
   if (r.type === 'bau' && r.mode === 'city') {
     if (ok) return Y('stadt', `Stadt gründen${asche}${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`);
     if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || h.nat != null || (h.owner != null && h.owner !== me.id)) return null;
+    if (h.dist) return Nn('Auf einem Bezirk geht keine Stadt');
     if (fund) return Nn('Hier liegt ein Bruchstück der Krone');
     if (E.neighbors(g, k).some(n => g.hex[n].city || g.hex[n].town != null || g.hex[n].fort)) return Nn('Zu nah an einer Stadt oder einem Ort');
     if (E.diff(g, me.id, k, true) > r.slot) return Nn(`Zu schwierig, du kommst bis ${terrName(r.slot)}`);
     return Nn(E.barbAt(g, k) ? 'Plünderer besetzen das Feld' : 'Zu weit von deinem Gebiet');
   }
   if (r.type === 'bau' && ok) return Y('wunder', `${E.WONDER[r.w].name} hier errichten`);
-  if (r.type === 'land' && ok) return r.mode === 'district' ? Y('bezirk', `Bezirk anlegen${asche}${h.res ? `, bringt ${E.RES[h.res].name}` : ''}`) : Y('fest', 'Feld befestigen');
+  if (r.type === 'land' && ok) return r.mode === 'district' ? Y('bezirk', `Bezirk anlegen${asche}${h.res ? `, bringt ${E.RES[h.res].name}` : ''}${h.owner === me.id && h.rf ? ', die Befestigung geht verloren' : ''}`) : Y('fest', 'Feld befestigen');
   if (r.type === 'land' && r.mode === 'district') {
     if (h.fog || h.t === 'wasser' || h.city || h.town != null || h.fort || r.left <= 0 || E.districtRoom(g, me.id) <= 0) return null;
-    if (h.owner != null || h.nat != null) return Nn(h.nat != null ? 'Auf Naturwundern geht kein Bezirk' : 'Bezirke brauchen ein freies Feld');
+    if (h.nat != null) return Nn('Auf Naturwundern geht kein Bezirk');
+    if (h.dist && h.owner === me.id) return Nn('Hier steht schon ein Bezirk');
+    if (h.owner != null && h.owner !== me.id) return Nn('Bezirke brauchen ein freies oder eigenes Feld');
     if (E.barbAt(g, k)) return Nn('Plünderer besetzen das Feld');
     return Nn(E.diff(g, me.id, k, true) > r.slot ? `Zu schwierig, du kommst bis ${terrName(r.slot)}` : 'Liegt nicht neben deiner Stadt');
   }
@@ -13053,7 +13062,7 @@ function regelListe() {
     ['neuland', 'armeen', 'Armeen', regelKarte('wehr', pp('Wehr bewegt Armeen. Sie starten in einer deiner Städte. Betritt eine ein gegnerisches Feld, wird gekämpft.'), 'armee') + ul(['Siegt die Armee, rückt sie ein. Verliert sie, sammelt sie sich im Lager.', 'Sie gibt ihrem Feld +2 Schutz.', 'Plünderer meiden Felder mit Armeen.'])],
     ['neuland', 'nebel', 'Nebel aufdecken', pp('Armeen und Händler lüften den Nebel immer mit ihrem letzten Schritt.') + `<div class="rechn"><span>${v('schritt')}<b>1</b>Land</span><i>›</i><span>${v('schritt')}<b>2</b>Land</span><i>›</i><span class="sum">${v('nebel')}<b>3</b>Nebel</span></div>` + pp('Wer 3 Felder weit kommt, zieht also bis zu 2 über Land und deckt mit dem dritten auf. Die Figur bleibt vor dem Nebel stehen. Du bekommst 1 Handelsmarker. Vom Wasser aus geht es nicht.')],
     ['neuland', 'festungen', 'Festungen', pp(`Sie liegen im Nebel und verteidigen sich mit ${E.FORT_GUARD}. Nimmst du eine mit einer Armee ein, wird sie zu deiner Stadt. Neben Festungen entstehen keine Städte.`)],
-    ['neuland', 'bezirke', 'Bezirke', pp('Sie kommen auf ein freies Feld direkt neben einer deiner Städte. Das Feld gehört dann dir. Du brauchst dort keinen Marker.') + distGuide([]) + pp('Am Markttag bringt ein Bezirk 1 Handelsmarker, plus 1 je passendem Nachbarfeld, höchstens 3. Jeder Clan baut jede Art nur einmal und höchstens doppelt so viele Bezirke, wie er Städte hat.')],
+    ['neuland', 'bezirke', 'Bezirke', pp('Sie kommen auf ein freies Feld direkt neben einer deiner Städte. Das Feld gehört dann dir. Du brauchst dort keinen Marker, darfst aber auch ein Feld nehmen, auf dem schon dein Marker liegt. War es befestigt, ist die Befestigung danach weg.') + distGuide([]) + pp('Am Markttag bringt ein Bezirk 1 Handelsmarker, plus 1 je passendem Nachbarfeld, höchstens 3. Jeder Clan baut jede Art nur einmal und höchstens doppelt so viele Bezirke, wie er Städte hat.')],
     ['neuland', 'regierung', 'Regierungsformen', pp('Beim Regierungswechsel darfst du eine deiner beiden linken Karten wählen. Sie wirkt ab dann einen Platz stärker, bis du eine andere wählst. Mehr als Platz 5 geht nicht.')],
 
     ['arten', 'formen', 'Inselformen', `<ul>${Object.values(E.FORMEN).map(f => `<li><b>${f.name}:</b> ${f.text}</li>`).join('')}</ul>` + pp('Nur auf der Inselgruppe ändern sich Regeln: Händler und Armeen fahren über Wasser, jedes Wasserfeld kostet einen Schritt, und niemand bleibt darauf stehen. Städte dürfen am anderen Ufer liegen, wenn die Weite reicht. Plünderer rudern über ein einzelnes Wasserfeld. Armeen von Haus Morgenflut ziehen hier 1 Feld weiter.')],
