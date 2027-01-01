@@ -612,7 +612,7 @@ function blick(ks, weit) {
 }
 /** Ist die Karte fertig gespielt, geht der Blick zurück auf die ganze Insel. */
 function fahrtEnde() {
-  if (!fahrt || fahrt.ort || (g.phase === 'resolve' && g.res && !preview)) return;
+  if (!fahrt || fahrt.ort || (g.phase === 'resolve' && g.res && !preview) || modal === 'combat' || modal === 'combatEnd') return;      // solange ein Kampfdialog offen ist, bleibt der Blick beim Kampfort
   const f = fahrt; fahrt = null; if (!f.frei) return;
   if (f.d3) { if (brett && brett.steht(f.d3)) brett.fit(); }
   else if (!brett && view.x === f.d2.x && view.y === f.d2.y && view.s === f.d2.s) { weichBis = performance.now() + 400; fitWeich(); }
@@ -1148,10 +1148,13 @@ function commit() { if (net.code) { net.rev++; push(); } else { verbucheHier(); 
 function pending() {
   if (preview || draussen) return;
   EilandTon.sieh(g); pluenderSpot(); const w = erstZusehen();
-  if (w > 60) { if (modal === 'combat') hide(); clearTimeout(kino); kino = setTimeout(() => { kino = 0; if (!preview && !draussen) nextDialog(); }, w); } else if (!kino) nextDialog();
+  if (w > 60) { if (modal === 'combat') kampfWartet(); clearTimeout(kino); kino = setTimeout(() => { kino = 0; if (!preview && !draussen) nextDialog(); }, w); } else if (!kino) nextDialog();
   kiSoon();
 }
 let kino = 0;      // Uhr, solange ein Dialog auf die Karte wartet
+/** Der Kampf ist entschieden, die Karte zeigt gerade das Ergebnis: Der Kampfdialog bleibt stehen, bis das Ergebnis ihn ersetzt.
+    Schließen und wieder öffnen ließe kurz die ganze Insel aufblitzen. Seine Knöpfe gelten nicht mehr und ruhen. */
+function kampfWartet() { const p = $('panel'); p.classList.add('wartet'); for (const b of p.querySelectorAll('button')) b.disabled = true; }
 /** Ziehen oder kehren Plünderer zurück, tritt die Karte kurz zurück und nur die Plünderer leuchten, solange sie sich bewegen. */
 function pluenderSpot() {
   const e = g.eventLog; if (!e || e.id <= spotEv) return; spotEv = e.id;
@@ -1440,7 +1443,9 @@ function openCombat(c, final) {
   else if (c.stage === 'att') foot = (eskil(lead ? `Du liegst mit ${aT} zu ${dT} vorn. Greif an.` : E.cur(g).tok.wehr ? `Dir fehlen ${dT - aT + 1}. Jeder Handelsmarker auf Wehr zählt +1.` : `Mit ${aT} zu ${dT} reicht es diesmal nicht. ${armyMode(r) ? 'Die Armee sammelt sich im Lager.' : 'Das kostet dich nur den Angriff.'}`) || `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>`) + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
   else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
   show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat', 'kampf');
-  kampfOrt(c.k, `${final ? c.id : g.round + '.' + g.turn + '.' + c.k}`);
+  const ort = `${final ? c.id : g.round + '.' + g.turn + '.' + c.k}`;
+  if (final && kampfFeld === c.k) kampfOrtK = ort;      // das Ergebnis ersetzt den laufenden Kampf, die Karte steht schon richtig
+  kampfOrt(c.k, ort);
 }
 let kampfOrtK = '', kampfFeld = null;      // kampfFeld: leuchtet auf der Karte, solange der Kampfdialog offen ist
 /** Der Kampfdialog steht links (am Handy unten). Einmal je Kampf fährt die Karte zum Kampfort, zoomt heran und rückt ihn in den freien Teil daneben.
@@ -2232,7 +2237,8 @@ const DO = {
     if (modal === 'combatEnd') { seen.combat = g.combatLog.id; merkeTaten(neueTaten().filter(t => t.id === g.combatLog.id)); }
     else if (modal === 'sageEnd') seen.sage = g.sageLog.id;
     else if (modal === 'over') seen.over = true;
-    hide(); pending();
+    const kampf = modal === 'combatEnd';
+    hide(); if (kampf) fahrtEnde(); pending();
   },
   meldOrt: meldungen.zumOrt, meldWeg: meldungen.schliesse,
   dreh() { if (brett) brett.dreh(Math.PI / 3); },

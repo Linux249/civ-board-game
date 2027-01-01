@@ -351,6 +351,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .side .tot{font:800 56px/.9 var(--display)}
 .side.win{box-shadow:0 0 0 2.5px var(--ink),0 0 0 6px var(--buoy)}
 .side.lose{filter:brightness(.68) saturate(.6)}
+#panel.wartet .btns{opacity:.45;transition:opacity .2s}
 .vs{align-self:center}
 .vs svg{width:44px;height:44px}
 .die{width:62px;height:62px}
