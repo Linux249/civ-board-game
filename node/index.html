@@ -364,6 +364,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .side .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;font-weight:700;font-size:15px}
 .side .sum span{display:flex;align-items:center;gap:3px}
 .side .tot{font:800 56px/.9 var(--display)}
+.side .vorrat{display:flex;align-items:center;gap:5px;font-weight:700;font-size:13px;padding:3px 9px;border-radius:99px;background:rgba(8,28,35,.08);box-shadow:inset 0 0 0 1.5px rgba(8,28,35,.25)}
+.side .vorrat .mz{margin-right:0}
+.side .vorrat .mz .v{width:16px;height:16px}
+.side .vorrat.leer{opacity:.6;font-weight:600}
+.side .vorrat .vt{white-space:nowrap}
+@media (max-width:639px){.side .vorrat{gap:4px;padding:3px 7px}.side .vorrat .mz .v+.v{display:none}}      /* am Handy reicht ein Symbol, die Zahl steht daneben */
 .side.win{box-shadow:0 0 0 2.5px var(--ink),0 0 0 6px var(--buoy)}
 .side.lose{filter:brightness(.68) saturate(.6)}
 #panel.wartet .btns{opacity:.45;transition:opacity .2s}
@@ -992,7 +998,8 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 .wz.an{background:var(--paper);color:var(--ink);box-shadow:0 0 0 2px var(--ink),0 0 0 5.5px var(--buoy),0 8px 18px rgba(4,14,18,.55)} .wz.an small{color:var(--ink2)} .wz.an .wb:not(.flach){transform:scale(1.12);transform-origin:50% 90%}
 .wz:disabled{cursor:default} .wz:disabled .wb,.wz:disabled span{opacity:.5;filter:grayscale(.7)} .wok{position:absolute;right:6px;top:6px;width:22px;height:22px;padding:3px;border-radius:50%;background:var(--weide);color:var(--ink)}
 @media (hover:hover){.wz:hover:not(:disabled){transform:translateY(-3px)}}
-@media (max-width:639px){#wahl{gap:7px}.wz{flex-basis:104px;width:104px;border-radius:12px;padding:4px 5px 6px}.wb{width:62px;height:62px;margin-top:-16px}.wb.flach{width:42px;height:42px}.wz span{font-size:14px}.wz small{font-size:12px}}
+/* Handy hochkant: flache Knöpfe mit kleinem Bild und Text daneben, damit die Landkarte frei bleibt; zu viele für eine Zeile brechen um */
+@media (max-width:639px){#wahl{left:8px;right:8px;bottom:7px;transform:none;max-width:none;gap:6px;flex-wrap:wrap;justify-content:center;pointer-events:none}.wz{pointer-events:auto;display:flex;align-items:center;gap:6px;flex:0 1 auto;width:auto;border-radius:12px;padding:3px 10px 4px 5px;text-align:left}.wb,.wb.flach{width:38px;height:38px;margin-top:0}.wz.an .wb:not(.flach){transform:none}.wok{position:static;width:20px;height:20px}.wz span{font-size:14px}.wz small{font-size:12px}}
 /* was sonst unten auf der Landkarte liegt, rückt darüber */
 #stage #toast{bottom:calc(12px + var(--wh,0px))} #stage #lohn{bottom:calc(12px + var(--wh,0px))}
 @media (max-width:1179px){#stage #meldungen{bottom:calc(10px + var(--wh,0px))}}
@@ -1001,7 +1008,7 @@ button.lq{cursor:pointer}button.lq>.v:last-child{width:17px;height:17px;opacity:
 @media (min-width:900px){.coached #wahl:not(.forsch){left:calc(50% + 190px)}.coached #stage #vorrat{bottom:calc(10px + var(--wh,0px))}}
 .imfilm #wahl,.draussen #wahl{display:none}
 /* Forschen: Wissensscheibe über der Landkarte, Handelsmarker als Münzen zum Antippen */
-#wahl.forsch{inset:0;margin:auto;transform:none;width:min(580px,calc(100% - 20px));height:fit-content;max-width:none;max-height:calc(100% - 14px);overflow:auto;z-index:4;display:grid;gap:10px;padding:15px 18px 18px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 3px var(--ink),0 0 0 6px #a78bfa,0 22px 50px rgba(4,14,18,.7)} #wahl.forsch[hidden]{display:none}
+#wahl.forsch{pointer-events:auto;inset:0;margin:auto;transform:none;width:min(580px,calc(100% - 20px));height:fit-content;max-width:none;max-height:calc(100% - 14px);overflow:auto;z-index:4;display:grid;gap:10px;padding:15px 18px 18px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 3px var(--ink),0 0 0 6px #a78bfa,0 22px 50px rgba(4,14,18,.7)} #wahl.forsch[hidden]{display:none}
 .foh{display:flex;align-items:center;gap:10px} .foh>.v{width:34px;height:34px} .foh h3{margin:0;font-size:29px;line-height:1} .fon{margin-left:auto;display:flex;align-items:baseline;gap:5px;font:800 34px/1 var(--display);color:var(--buoy)} .fon small{font:700 14px/1 var(--body);color:var(--mist)}
 #wahl .fl{max-width:none;margin:29px 0 19px} #wahl .fmehr{margin:0;color:var(--mist)} #wahl .upv{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;font-size:16px;font-weight:600}
 .fok{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:14px;font-weight:600} .fok span{color:var(--mist);margin-right:2px} .fok i{display:flex;align-items:center;gap:5px;font-style:normal;border-radius:7px;padding:3px 9px 3px 6px;background:var(--sea)} .fok .v{width:17px;height:17px}
@@ -12214,7 +12221,13 @@ function openCombat(c, final) {
   const aT = c.aRoll + c.aBonus + c.aSpent, dT = c.dRoll + c.dBonus + c.dSpent, lead = aT > dT;
   const ka = `${g.round}.${g.turn}.${c.k}.${c.aRoll}.${!!c.aRe}`, kd = `${g.round}.${g.turn}.${c.k}.${c.dRoll}.${!!c.dRe}`, ra = !final && ka !== lastDice.a, rd = !final && kd !== lastDice.d;
   if (!final) lastDice = { a: ka, d: kd };
-  const side = (color, ink, em, name, roll, spin, ic, bonus, spent, tot, end) => `<div class="side ${end}" style="--c:${color};--k:${ink}"><div class="hd"><svg class="em" aria-hidden="true" style="color:${ink}"><use href="${em}"/></svg>${name}</div>${die(roll, spin)}<div class="sum"><span>${v('wuerfel', 'Wurf')}${roll}</span><span>${v(ic, ic === 'kampf' ? 'Kampfwert' : 'Schutz')}+${bonus}</span>${spent ? `<span>${v('marker', 'Handelsmarker')}+${spent}</span>` : ''}</div><div class="tot">${tot}</div></div>`;
+  /** Was eine Seite noch nachlegen kann: ihre Handelsmarker auf Wehr. Nur solange der Kampf läuft und nur bei Clans. */
+  const vorrat = pid => {
+    if (final || pid == null) return '';
+    const n = g.players[pid].tok.wehr;
+    return `<div class="vorrat${n ? '' : ' leer'}" title="Handelsmarker auf Wehr: jeder zählt +1${g.x ? ' oder kauft einen neuen Wurf' : ''}"><span class="mz" aria-hidden="true">${v('marker').repeat(Math.max(1, Math.min(n, 5)))}</span><span class="vt">${n} auf Wehr</span></div>`;
+  };
+  const side = (pid, color, ink, em, name, roll, spin, ic, bonus, spent, tot, end) => `<div class="side ${end}" style="--c:${color};--k:${ink}"><div class="hd"><svg class="em" aria-hidden="true" style="color:${ink}"><use href="${em}"/></svg>${name}</div>${die(roll, spin)}<div class="sum"><span>${v('wuerfel', 'Wurf')}${roll}</span><span>${v(ic, ic === 'kampf' ? 'Kampfwert' : 'Schutz')}+${bonus}</span>${spent ? `<span>${v('marker', 'Handelsmarker')}+${spent}</span>` : ''}</div><div class="tot">${tot}</div>${vorrat(pid)}</div>`;
   const choices = (n, used, passLabel) => `<div class="btns ${g.x ? '' : 'two'}"><button class="btn big${n ? ' nutz' : ''}" data-do="spend"${n ? '' : ' disabled'}>${v('marker')}<span>+1 einsetzen</span><small class="da">${n ? `<span class="mz" aria-hidden="true">${v('marker').repeat(n)}</span>` : ''}${n} da</small></button>${g.x ? `<button class="btn big" data-do="reroll"${n && !used ? '' : ' disabled'}>${v('wuerfel')}${used ? 'Schon neu gewürfelt' : `<span>Neu würfeln</span><small class="da">kostet 1</small>`}</button>` : ''}<button class="btn pri big" data-do="pass">${v(/abbrechen/.test(passLabel) ? 'u-x' : 'u-ok')}${passLabel}</button></div>`;
   let foot;
   const mich = final && (g.taten || []).find(t => t.id === c.id && betrachter().includes(t.an));
@@ -12222,7 +12235,7 @@ function openCombat(c, final) {
   else if (!mine()) foot = `<p>${pname(c.stage === 'att' ? att : c.def)} entscheidet, ob noch Handelsmarker fließen. Bei Gleichstand hält die Verteidigung.</p>`;
   else if (c.stage === 'att') foot = (eskil(lead ? `Du liegst mit ${aT} zu ${dT} vorn. Greif an.` : E.cur(g).tok.wehr ? `Dir fehlen ${dT - aT + 1}. Jeder Handelsmarker auf Wehr zählt +1.` : `Mit ${aT} zu ${dT} reicht es diesmal nicht. ${armyMode(r) ? 'Die Armee sammelt sich im Lager.' : 'Das kostet dich nur den Angriff.'}`) || `<p>${pname(att)} entscheidet. Bei Gleichstand hält die Verteidigung.</p>`) + choices(E.cur(g).tok.wehr, c.aRe, lead ? 'So angreifen' : 'Angriff abbrechen');
   else foot = `<p><b>${pname(c.def)}</b> darf nachlegen.${net.code || g.players.filter(p => !kiOf(p.id)).length < 2 ? '' : ' Gib das Gerät weiter.'}</p>` + choices(g.players[c.def].tok.wehr, c.dRe, lead ? 'Hinnehmen' : 'So verteidigen');
-  show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat', 'kampf');
+  show(`<div class="sh">${hexIcon(hexKind(h), h.t).replace('class="hexi"', 'style="width:50px;height:54px;flex:none"')}<div style="flex:1"><h2>${title}</h2><p class="sub">${E.TERRAIN[h.t].name}${c.guard ? ', von einer Armee gedeckt' : ''}</p></div></div><div class="duel">${side(att, col(att), clan(att).ink, `#c-${g.players[att].clan}`, pname(att), c.aRoll, ra, 'kampf', c.aBonus, c.aSpent, aT, final ? (c.win ? 'win' : 'lose') : '')}<div class="vs" role="img" aria-label="gegen"><svg><use href="#v-kampf"/></svg></div>${side(c.kind === 'barb' ? null : c.def, dCol, dInk, dEm, dName, c.dRoll, rd, 'schutz', c.dBonus, c.dSpent, dT, final ? (c.win ? 'lose' : 'win') : '')}</div>${foot}`, final ? 'combatEnd' : 'combat', 'kampf');
   const ort = `${final ? c.id : g.round + '.' + g.turn + '.' + c.k}`;
   if (final && kampfFeld === c.k) kampfOrtK = ort;      // das Ergebnis ersetzt den laufenden Kampf, die Karte steht schon richtig
   kampfOrt(c.k, ort);
